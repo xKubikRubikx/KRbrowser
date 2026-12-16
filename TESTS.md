@@ -7,3 +7,4 @@
 - native/src git apply --reverse --check ../matte.patch и git diff --check -- chrome прошли. Компиляция этим не проверяется.
 node webui-test.cjs — сгенерированные ресурсы Chromium WebUI на localhost без расширения. IndexedDB, добавление, перезагрузка, правка, раздел и папка прошли. Протокол chrome:// и доступ к favicon не проверены.
 node proxy-test.cjs. Два локальных HTTP-сервера, тестовый резолвер для *.kr.test. Проверены 4 фактических пути запросов в режимах only и except. Внешних сетей, DNS, WebRTC и отказа прокси тест не касается.
+17.12.2026 02:02. gn gen out\KR --fail-on-unused-args успешно, 37231 цель, 5131 файл. node replay-test.cjs — наложение изменений панели и Media Hunter на чистые исходники дважды без расхождений. Это не проверяет выполнение C++.

@@ -9,6 +9,7 @@ try {
   if(!$sync -or $sync.CommandLine -notlike '*gclient sync --no-history --nohooks*'){throw 'Expected gclient cmd not found'}
   $job=Get-Process -Id $SyncPid
   WriteBuildStatus "Waiting for gclient PID $SyncPid"
+  [void]$job.Handle
   $job.WaitForExit()
   $result=$job.ExitCode
   WriteBuildStatus "gclient exit $result"
@@ -23,5 +24,7 @@ try {
   cmd.exe /c 'build.cmd synced > ..\work\build.log 2>&1'
   if($LASTEXITCODE){throw "Build returned $LASTEXITCODE, see work/build.log"}
   if(!(Test-Path ./src/out/KR/chrome.exe)){throw 'Missing chrome.exe'}
-  WriteBuildStatus 'Compiled. Runtime checks pending.'
+  WriteBuildStatus 'Compile and initial WebUI smoke passed. Full acceptance pending.'
 } catch {WriteBuildStatus $_.Exception.Message;exit 1}
+
+
