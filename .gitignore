@@ -6,3 +6,6 @@ app/Data/
 *.exe
 bin/
 obj/
+native/src/
+native/depot_tools/
+native/.gclient*

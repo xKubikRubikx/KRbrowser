@@ -1,0 +1,72 @@
+diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+index a692124..36befc9 100644
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -587,7 +587,7 @@ std::unique_ptr<views::Background> LocationBarView::CreateRoundRectBackground(
+     SkBlendMode blend_mode,
+     bool antialias,
+     bool should_border_scale) {
+-  const int radius = ComputeBorderRadius(size);
++  const int radius = size.height() / 2;
+   auto painter =
+       stroke_color == SK_ColorTRANSPARENT
+           ? views::Painter::CreateSolidRoundRectPainter(
+@@ -1539,7 +1539,9 @@ void LocationBarView::RefreshBackground() {
+     background_color_ = gfx::Tween::ColorValueBetween(opacity, normal, hovered);
+   }
+ 
+-  SkColor border_color = SK_ColorTRANSPARENT;
++  SkColor border_color = is_caret_visible
++                             ? SkColorSetARGB(180, 168, 207, 224)
++                             : SkColorSetARGB(74, 112, 133, 152);
+   if (high_contrast) {
+     // High contrast schemes get a border stroke even on a rounded omnibox.
+     border_color =
+diff --git a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
+index eb4c423..350db96 100644
+--- a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
++++ b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
+@@ -88,7 +88,8 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
+                                   scale;
+ 
+   // Selected, hover, and inactive tab fills are a detached squarcle tab.
+-  if (path_type == TabStyle::PathType::kHighlight ||
++  if (path_type == TabStyle::PathType::kActiveTab ||
++      path_type == TabStyle::PathType::kHighlight ||
+       path_type == TabStyle::PathType::kHitTest) {
+     float top_left_corner_radius = content_corner_radius;
+     float top_right_corner_radius = content_corner_radius;
+@@ -163,6 +164,17 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
+       }
+     }
+ 
++    // KRbrowser: keep the full pointer target, round only painted edges.
++    if (path_type != TabStyle::PathType::kHitTest) {
++      const float r = tab_height * 0.5f;
++      if (top_left_corner_radius > 0) {
++        top_left_corner_radius = bottom_left_corner_radius = r;
++      }
++      if (top_right_corner_radius > 0) {
++        top_right_corner_radius = bottom_right_corner_radius = r;
++      }
++    }
++
+     // Radii are clockwise from top left.
+     const SkVector radii[4] = {
+         SkVector(top_left_corner_radius, top_left_corner_radius),
+@@ -787,6 +799,15 @@ void HorizontalTabStyleViews::PaintTabBackgroundFill(
+                      flags);
+   }
+ 
++  if (!fill_id && selection_state == TabStyle::TabSelectionState::kActive) {
++    cc::PaintFlags rim;
++    rim.setAntiAlias(true);
++    rim.setStyle(cc::PaintFlags::kStroke_Style);
++    rim.setStrokeWidth(2.0f * scale);
++    rim.setColor(SkColorSetARGB(72, 168, 207, 224));
++    canvas->DrawPath(fill_path, rim);
++  }
++
+   BrowserWindowInterface* const browser_window =
+       fill_id.has_value() ? delegate_->GetBrowserWindowInterface() : nullptr;
+   const BrowserView* const browser_view =
