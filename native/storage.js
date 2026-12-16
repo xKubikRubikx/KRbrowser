@@ -19,6 +19,25 @@ const boardStore={
    tx.onabort=()=>reject(tx.error)
   })
  },
+ async updateTiles(change){
+  const db=await dbReady
+  return new Promise((resolve,reject)=>{
+   // Keep both the read and the write in the same transaction across windows.
+   const tx=db.transaction('board','readwrite',{durability:'strict'})
+   const store=tx.objectStore('board')
+   const read=store.get('tiles')
+   let failure
+   read.onsuccess=()=>{
+    try{
+     const rows=read.result??[]
+     change(rows)
+     store.put(rows,'tiles')
+    }catch(err){failure=err;tx.abort()}
+   }
+   tx.onabort=()=>reject(failure||tx.error||Error('Не удалось сохранить табло'))
+   tx.oncomplete=()=>{resolve();channel.postMessage('refresh');draw()}
+  })
+ },
  async set(values){
   const db=await dbReady
   return new Promise((resolve,reject)=>{

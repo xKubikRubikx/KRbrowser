@@ -10,7 +10,7 @@ $('#search').onsubmit=e=>{e.preventDefault();let s=$('#q').value.trim();if(!s)re
 function form(title,items,save){
 $('#heading').textContent=title;$('#fields').replaceChildren()
 let inputs=items.map(([name,value,type='text'])=>{let l=el('label',$('#fields'),name),a=el('input',l);a.type=type;if(type==='file')a.accept='image/png,image/jpeg,image/webp';else a.value=value;return a})
-$('#edit').onsubmit=async e=>{e.preventDefault();try{await save(...await Promise.all(inputs.map(async a=>a.type==='file'?picture(a.files[0]):a.value.trim())));dialog.close()}catch(err){alert(err.message)}}
+$('#edit').onsubmit=async e=>{e.preventDefault();if($('#ok').disabled)return;$('#ok').disabled=true;try{await save(...await Promise.all(inputs.map(async a=>a.type==='file'?picture(a.files[0]):a.value.trim())));dialog.close()}catch(err){alert(err.message)}finally{$('#ok').disabled=false}}
 dialog.showModal()
 }
 async function picture(f){if(!f)return '';if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>4000000)throw Error('PNG, JPG или WebP до 4 МБ');return new Promise((r,j)=>{let a=new FileReader;a.onload=()=>r(a.result);a.onerror=j;a.readAsDataURL(f)})}
@@ -18,19 +18,29 @@ $('#cancel').onclick=()=>dialog.close()
 $('#settings').onclick=()=>{form('Вид табло',[['Столбцы · 1–10',data.cols,'number'],['Высота плитки · 84–220',data.size,'number'],['Акцент',data.ice,'color'],['Фон','','file']],(c,s,i,b)=>local.set({cols:Math.min(10,Math.max(1,Math.round(+c))),size:Math.min(220,Math.max(84,Math.round(+s))),ice:i,bg:b||data.bg}))
 el('button',$('#fields'),'Сбросить фон').onclick=e=>{e.preventDefault();local.remove('bg');dialog.close()}}
 $('#add').onclick=()=>edit()
-async function mutate(fn){let {tiles=[]}=await local.get('tiles');fn(tiles);await local.set({tiles})}
+async function mutate(fn){if(local.updateTiles)return local.updateTiles(fn);let {tiles=[]}=await local.get('tiles');fn(tiles);await local.set({tiles})}
 function edit(x={}){form(x.id?'Изменить сайт':'Добавить сайт',[['Адрес',x.url||''],['Название',x.name||''],['Раздел',x.group||''],['Папка',x.folder||''],['Своя иконка','','file']],async (s,n,g,f,p)=>{
 let u=url(s),item={id:x.id||crypto.randomUUID(),url:u,name:n||new URL(u).hostname,group:g,folder:f,pic:p||x.pic||''}
-await mutate(a=>{let i=a.findIndex(y=>y.id===x.id);if(i<0)a.push(item);else a[i]=item})})
-if(x.id)el('button',$('#fields'),'Удалить сайт').onclick=async e=>{e.preventDefault();if(confirm('Удалить плитку?')){await mutate(a=>{let i=a.findIndex(y=>y.id===x.id);if(i>=0)a.splice(i,1)});dialog.close()}}}
+await mutate(a=>{let i=a.findIndex(y=>y.id===x.id);if(!x.id)a.push(item);else{
+ if(i<0||JSON.stringify(a[i])!==JSON.stringify(x))throw Error('Плитка изменена в другом окне. Открой её заново.')
+ a[i]=item
+}})})
+if(x.id)el('button',$('#fields'),'Удалить сайт').onclick=async e=>{e.preventDefault();if(confirm('Удалить плитку?')){try{await mutate(a=>{let i=a.findIndex(y=>y.id===x.id);if(i>=0){
+ if(JSON.stringify(a[i])!==JSON.stringify(x))throw Error('Плитка изменена в другом окне. Открой её заново.')
+ a.splice(i,1)
+}});dialog.close()}catch(err){alert(err.message)}}}}
 function tile(parent,x){
 let box=el('div',parent);box.className='tile';let a=el('a',box);a.href=x.url;a.title=x.url
 let img=el('img',a);img.src=x.pic||chrome.runtime.getURL('_favicon/?size=64&pageUrl='+encodeURIComponent(x.url));el('span',a,x.name)
 let b=el('button',box,'•••');b.className='more';b.onclick=()=>edit(x)
 box.draggable=true;box.ondragstart=e=>{drag=x.id;e.dataTransfer.setData('text/plain',x.id)};box.ondragend=()=>drag=null;box.ondragover=e=>e.preventDefault();box.ondrop=e=>{e.preventDefault();let id=drag;if(!id||id===x.id)return;mutate(t=>{let i=t.findIndex(y=>y.id===id),j=t.findIndex(y=>y.id===x.id);if(i<0||j<0)return;let [m]=t.splice(i,1);t.splice(j,0,{...m,group:x.group,folder:x.folder})})}
 }
+let drawVersion=0
 async function draw(){
-data=await local.get({tiles:[],cols:5,size:112,ice:'#a8cfe0',bg:'',engine:0})
+const version=++drawVersion
+const state=await local.get({tiles:[],cols:5,size:112,ice:'#a8cfe0',bg:'',engine:0})
+if(version!==drawVersion)return
+data=state
 let st=document.body.style;st.setProperty('--cols',data.cols);st.setProperty('--size',data.size+'px');st.setProperty('--ice',data.ice);st.background=data.bg?'linear-gradient(#10121688,#101216aa),url('+data.bg+') center/cover fixed':''
 $('#engine').selectedIndex=data.engine
 let board=$('#board');board.replaceChildren()

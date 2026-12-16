@@ -12,7 +12,7 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r))
 let browser=await chromium.launch({executablePath:path.resolve('app/core/chrome.exe'),chromiumSandbox:true,headless:true})
 try{
 let page=await browser.newPage(),url='http://127.0.0.1:'+server.address().port+'/home.html'
-page.setDefaultTimeout(3500)
+page.setDefaultTimeout(12000)
 page.on('pageerror',e=>console.log(e.message))
 await page.goto(url);await page.waitForSelector('.empty')
 await page.click('#add');await page.fill('#fields input >> nth=0','example.com');await page.fill('#fields input >> nth=1','Sample');await page.click('#ok')
@@ -21,5 +21,48 @@ assert.equal(await page.locator('.tile a').getAttribute('href'),'https://example
 await page.hover('.tile');await page.click('.more');await page.fill('#fields input >> nth=1','Edited');await page.fill('#fields input >> nth=2','Group');await page.fill('#fields input >> nth=3','Folder');await page.click('#ok')
 await page.getByText('Folder').click();assert.equal(await page.locator('.tile a').innerText(),'Edited')
 console.log('IndexedDB add, reload, edit, grouping, folder OK')
+const second=await page.context().newPage()
+second.setDefaultTimeout(12000)
+await second.goto(url);await second.getByText('Folder').waitFor()
+const burst=(p,prefix)=>p.evaluate(async prefix=>{
+ await Promise.all(Array.from({length:40},(_,i)=>mutate(rows=>rows.push({id:prefix+i,url:'https://example.org/',name:prefix+i,group:'Burst'}))))
+},prefix)
+await Promise.all([burst(page,'A'),burst(second,'B')])
+for(const p of [page,second]){
+ await p.waitForFunction(()=>document.querySelectorAll('.tile a').length===80)
+ const ids=await p.evaluate(async()=>(await boardStore.get('tiles')).tiles.map(x=>x.id))
+ assert.equal(ids.length,81)
+ assert.equal(new Set(ids).size,81)
+}
+console.log('Parallel insert from two pages OK')
+const formFor=async(p,name)=>{
+ let tile=p.locator('.tile').filter({has:p.getByText(name,{exact:true})})
+ await tile.hover()
+ await tile.locator('.more').click()
+}
+await Promise.all([formFor(page,'A0'),formFor(second,'A0')])
+await page.fill('#fields input >> nth=1','First')
+await page.click('#ok')
+await second.getByText('First',{exact:true}).waitFor()
+let msg=''
+second.on('dialog',async d=>{msg=d.message();await d.accept()})
+await second.fill('#fields input >> nth=1','Stale')
+await second.click('#ok')
+await second.waitForFunction(()=>!document.querySelector('#ok').disabled)
+assert.match(msg,/другом окне/)
+await second.click('#cancel')
+await Promise.all([formFor(page,'First'),formFor(second,'First')])
+page.once('dialog',d=>d.accept())
+await page.getByText('Удалить сайт').click()
+await second.getByText('First',{exact:true}).waitFor({state:'detached'})
+msg=''
+await second.click('#ok')
+await second.waitForFunction(()=>!document.querySelector('#ok').disabled)
+assert.match(msg,/другом окне/)
+await second.reload();await second.getByText('Folder').waitFor()
+assert.equal(await second.locator('.tile a').count(),79)
+console.log('Stale edit rejected after update and delete; persisted OK')
+
 }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exit(1)})
+
