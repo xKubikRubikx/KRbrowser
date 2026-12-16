@@ -9,3 +9,6 @@ obj/
 native/src/
 native/depot_tools/
 native/.gclient*
+native/.gcs_entries
+native/.cipd*
+native/.git_cache*

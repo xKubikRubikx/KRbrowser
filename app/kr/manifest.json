@@ -1,0 +1,53 @@
+{
+  "manifest_version": 3,
+  "name": "KRbrowser",
+  "author": "Kubik Rubik",
+  "version": "0.1.0",
+  "permissions": [
+    "storage",
+    "tabs",
+    "favicon",
+    "contextMenus",
+    "downloads",
+    "webRequest",
+    "proxy",
+    "privacy",
+    "declarativeNetRequest",
+    "sidePanel"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "chrome_url_overrides": {
+    "newtab": "home.html"
+  },
+  "side_panel": {
+    "default_path": "home.html"
+  },
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "action": {
+    "default_popup": "panel.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "darkreader.js",
+        "site.js"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxhRsjBxhf7LCdbymWB9mg6d9MgYdiXN1OOfVO1M+0D93N8jctqbPbTPLzexqLXd9AUZs47WgWisQ5cawulrm0LOcnee8tGuZCOcJ7qETmUik7mfHf4pBuvpshOZ4BKB4qdSJBJPxHWgmQrsokX5L971W9RjFR6yqmdj2iUd4yUIPaKbqv/mNrOaMZUFKyX55K3aR4NcSa7DkNUOeKJTmUuNmNUupZFMlDCJ6GZIgkdczol6j1cW/AWk8Tl7pj4o/a/40ap6cCMDqlJAS5T98w/7U7VhN/Q5Qcqt3aaZwLMfiQa3gdXfDDiGweOh5UKnQDe6iUpdyz0aITnBFr8ptoQIDAQAB",
+  "icons": {
+    "16": "16.png",
+    "48": "48.png",
+    "128": "128.png"
+  }
+}

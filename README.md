@@ -1,1 +1,14 @@
-KRbrowser • Kubik Rubik • Твой интернет. Твои правила. Windows x64. Статус разработки см. PROGRESS.md.
+# KRbrowser · Kubik Rubik
+Твой интернет. Твои правила.
+
+Проект в разработке. Для повседневного использования пока не готов.
+
+- START_KRBROWSER.bat запускает только экспериментальный стенд ungoogled в app с профилем app/Data. На первом старте дождитесь табло. Меню расширений → KRbrowser открывает панель. В контекстном меню страницы есть добавление сайта. Настройки табло открываются шестерёнкой. Наведите на плитку для редактирования.
+- Целевое приложение собирается отдельно в native/src/out/KR. Не устанавливайте эту сборку в систему до замены оставшихся регистрационных идентификаторов Chromium и проверки.
+- Не чистите work целиком. Здесь установлена Visual Studio Build Tools 2026, удаляется только через Visual Studio Installer.
+- Полный запрос в SPEC.md, фактический статус в PROGRESS.md, критерии в TESTS.md.
+
+## Сборка
+Из корня выполнить npm ci --ignore-scripts --cache work/npm, node icons.cjs. Для стенда при отсутствии app/core выполнить core.ps1. Для теста подготовить work/sample.mp4 командой из TESTS.md.
+Исходники уже находятся в native/src. Для новой копии клонировать depot_tools в native/depot_tools, в native выполнить gclient config https://chromium.googlesource.com/chromium/src.git и git clone --depth 1 --branch 159.0.8154.107 -c core.autocrlf=false -c core.longpaths=true https://chromium.googlesource.com/chromium/src.git src. Указать текущую папку depot_tools в PATH. Требуются NTFS, SDK и средства из DEPENDENCIES.md.
+Запуск native/build.cmd из PowerShell. Параметр synced пропускает синхронизацию только после успешного sync.ps1. Журнал синхронизации work/sync.log. При обновлении выбрать проверенный стабильный тег, сменить контрольный commit в sync.ps1, перенести matte.patch и brand.cjs в чистое дерево и прогнать тесты до смены ядра. Никогда не запускать два sync одновременно.

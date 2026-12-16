@@ -1,0 +1,34 @@
+const channel=new BroadcastChannel('kr-board')
+const dbReady=new Promise((resolve,reject)=>{
+ const req=indexedDB.open('KRbrowser',1)
+ req.onupgradeneeded=()=>req.result.createObjectStore('board')
+ req.onsuccess=()=>resolve(req.result)
+ req.onerror=()=>reject(req.error)
+})
+const boardStore={
+ async get(defaults){
+  const db=await dbReady
+  const result=typeof defaults==='string'?{[defaults]:undefined}:{...defaults}
+  return new Promise((resolve,reject)=>{
+   let tx=db.transaction('board')
+   for(const key of Object.keys(result)){
+    const r=tx.objectStore('board').get(key)
+    r.onsuccess=()=>{if(r.result!==undefined)result[key]=r.result}
+   }
+   tx.oncomplete=()=>resolve(result)
+   tx.onabort=()=>reject(tx.error)
+  })
+ },
+ async set(values){
+  const db=await dbReady
+  return new Promise((resolve,reject)=>{
+   const tx=db.transaction('board','readwrite'),store=tx.objectStore('board')
+   for(let [key,value] of Object.entries(values))value===undefined?store.delete(key):store.put(value,key)
+   tx.oncomplete=()=>{resolve();channel.postMessage('refresh');draw()}
+   tx.onabort=()=>reject(tx.error)
+  })
+ },
+ remove:key=>boardStore.set({[key]:undefined})
+}
+channel.onmessage=()=>draw()
+

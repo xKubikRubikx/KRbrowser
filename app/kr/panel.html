@@ -1,0 +1,5 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="ui.css"><body class="panel"><strong><img src="32.png"> KRbrowser</strong><p id="host"></p><div id="media"></div><div id="actions"></div>
+<details><summary>Маршрутизация • прокси</summary><small>Только браузер. Без гарантий от утечек DNS и WebRTC. Не вводи ключи или пароли.</small><p id="status"></p><form id="route">
+<select id="mode"><option value="system">Настройки системы</option><option value="direct">Напрямую</option><option value="only">Через прокси только список</option><option value="except">Через прокси кроме списка</option></select>
+<input id="server" placeholder="socks5://127.0.0.1:1080"><input id="domains" placeholder="Домены через запятую"><button>Применить</button></form></details>
+<script src="panel.js"></script>

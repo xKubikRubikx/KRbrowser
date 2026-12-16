@@ -1,18 +1,27 @@
 @echo off
-cd /d "%~dp0"
 setlocal
+cd /d "%~dp0"
 set "PATH=%CD%\depot_tools;%PATH%"
 set DEPOT_TOOLS_WIN_TOOLCHAIN=0
+set DEPOT_TOOLS_UPDATE=0
 set GYP_MSVS_VERSION=2026
+set "vs2026_install=%CD%\..\work\VS18"
 set "TEMP=%CD%\..\work"
 set "TMP=%TEMP%"
-if not exist .gclient call gclient config https://chromium.googlesource.com/chromium/src.git
+set "CIPD_CACHE_DIR=%TEMP%\cipd"
 if not exist src\chrome\VERSION exit /b 2
-call gclient sync --no-history --revision src@159.0.8154.107 --jobs 4 || exit /b 3
+if /i not "%~1"=="synced" (
+ pwsh.exe -NoProfile -File sync.ps1 || exit /b 3
+)
+if not exist src\buildtools\win\gn.exe echo GN will be provisioned by hooks
+node brand.cjs || exit /b 4
+node webui.cjs || exit /b 4
+call gclient runhooks || exit /b 5
 cd src
-git apply --check ../matte.patch && git apply ../matte.patch
-git apply --reverse --check ../matte.patch || exit /b 4
+git apply --reverse --check ../matte.patch || exit /b 6
 if not exist out\KR mkdir out\KR
 copy /y ..\args.gn out\KR\args.gn
-call gn gen out\KR --fail-on-unused-args || exit /b 5
+call gn gen out\KR --fail-on-unused-args || exit /b 7
 call autoninja -C out\KR -j 8 chrome
+exit /b %errorlevel%
+
