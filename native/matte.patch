@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/browser/ui/views/location_bar/location_bar_view.cc
-index a692124..36befc9 100644
+index a6921243f5..36befc92eb 100644
 --- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
 +++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
 @@ -587,7 +587,7 @@ std::unique_ptr<views::Background> LocationBarView::CreateRoundRectBackground(
@@ -23,10 +23,18 @@ index a692124..36befc9 100644
      // High contrast schemes get a border stroke even on a rounded omnibox.
      border_color =
 diff --git a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
-index eb4c423..350db96 100644
+index eb4c423198..b77683a13a 100644
 --- a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
 +++ b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
-@@ -88,7 +88,8 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
+@@ -12,6 +12,7 @@
+ #include "base/memory/raw_ptr.h"
+ #include "base/numerics/safe_conversions.h"
+ #include "cc/paint/paint_flags.h"
++#include "cc/paint/paint_shader.h"
+ #include "chrome/browser/themes/theme_properties.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+@@ -88,7 +89,8 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
                                    scale;
  
    // Selected, hover, and inactive tab fills are a detached squarcle tab.
@@ -36,7 +44,7 @@ index eb4c423..350db96 100644
        path_type == TabStyle::PathType::kHitTest) {
      float top_left_corner_radius = content_corner_radius;
      float top_right_corner_radius = content_corner_radius;
-@@ -163,6 +164,17 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
+@@ -163,6 +165,17 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
        }
      }
  
@@ -54,10 +62,27 @@ index eb4c423..350db96 100644
      // Radii are clockwise from top left.
      const SkVector radii[4] = {
          SkVector(top_left_corner_radius, top_left_corner_radius),
-@@ -787,6 +799,15 @@ void HorizontalTabStyleViews::PaintTabBackgroundFill(
+@@ -787,6 +800,32 @@ void HorizontalTabStyleViews::PaintTabBackgroundFill(
                       flags);
    }
  
++  // KRbrowser: draw a subtle reflection inside the clipped active surface.
++  if (!fill_id && selection_state == TabStyle::TabSelectionState::kActive &&
++      !fill_path.isEmpty()) {
++    const auto bounds = fill_path.getBounds();
++    const SkPoint axis[] = {{0.f, bounds.top()}, {0.f, bounds.bottom()}};
++    const SkColor4f stops[] = {{0.86f, 0.94f, 1.f, 0.14f},
++                               {0.68f, 0.84f, 0.94f, 0.04f},
++                               {0.25f, 0.34f, 0.44f, 0.f},
++                               {0.01f, 0.04f, 0.08f, 0.12f}};
++    const SkScalar offsets[] = {0.f, 0.18f, 0.58f, 1.f};
++    cc::PaintFlags finish;
++    finish.setAntiAlias(true);
++    finish.setShader(cc::PaintShader::MakeLinearGradient(
++        axis, stops, offsets, 4, SkTileMode::kClamp));
++    canvas->DrawPath(fill_path, finish);
++  }
++
 +  if (!fill_id && selection_state == TabStyle::TabSelectionState::kActive) {
 +    cc::PaintFlags rim;
 +    rim.setAntiAlias(true);
@@ -70,3 +95,49 @@ index eb4c423..350db96 100644
    BrowserWindowInterface* const browser_window =
        fill_id.has_value() ? delegate_->GetBrowserWindowInterface() : nullptr;
    const BrowserView* const browser_view =
+diff --git a/chrome/browser/ui/views/tabs/common/vertical_tab_style_views.cc b/chrome/browser/ui/views/tabs/common/vertical_tab_style_views.cc
+index c758b78002..aea3e51c15 100644
+--- a/chrome/browser/ui/views/tabs/common/vertical_tab_style_views.cc
++++ b/chrome/browser/ui/views/tabs/common/vertical_tab_style_views.cc
+@@ -7,6 +7,7 @@
+ #include <optional>
+ #include <string>
+ 
++#include "cc/paint/paint_shader.h"
+ #include "chrome/browser/themes/theme_properties.h"
+ #include "chrome/browser/ui/layout_constants.h"
+ #include "chrome/browser/ui/views/frame/browser_frame_view.h"
+@@ -158,6 +159,23 @@ void VerticalTabStyleViews::PaintTabBackgroundFill(
+                      flags);
+   }
+ 
++  // KRbrowser: draw a subtle reflection inside the clipped active surface.
++  if (!fill_id && selection_state == TabStyle::TabSelectionState::kActive &&
++      !fill_path.isEmpty()) {
++    const auto bounds = fill_path.getBounds();
++    const SkPoint axis[] = {{0.f, bounds.top()}, {0.f, bounds.bottom()}};
++    const SkColor4f stops[] = {{0.86f, 0.94f, 1.f, 0.14f},
++                               {0.68f, 0.84f, 0.94f, 0.04f},
++                               {0.25f, 0.34f, 0.44f, 0.f},
++                               {0.01f, 0.04f, 0.08f, 0.12f}};
++    const SkScalar offsets[] = {0.f, 0.18f, 0.58f, 1.f};
++    cc::PaintFlags finish;
++    finish.setAntiAlias(true);
++    finish.setShader(cc::PaintShader::MakeLinearGradient(
++        axis, stops, offsets, 4, SkTileMode::kClamp));
++    canvas->DrawPath(fill_path, finish);
++  }
++
+   if (fill_id.has_value()) {
+     const ui::ThemeProvider* const theme_provider =
+         delegate_->GetView()->GetThemeProvider();
+@@ -217,6 +235,9 @@ TabStyle::TabSelectionState VerticalTabStyleViews::GetSelectionState() const {
+ }
+ 
+ SkScalar VerticalTabStyleViews::GetCornerRadius() const {
++  if (!delegate_->IsSplit()) {
++    return delegate_->GetView()->height() * 0.5f;
++  }
+   return SkIntToScalar(
+       GetLayoutConstant(LayoutConstant::kVerticalTabCornerRadius) +
+       (delegate_->IsSplit() ? delegate_->GetView()->GetInsets().height() : 0));

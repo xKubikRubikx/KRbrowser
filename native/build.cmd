@@ -22,6 +22,9 @@ git apply --reverse --check ../matte.patch || exit /b 6
 if not exist out\KR mkdir out\KR
 copy /y ..\args.gn out\KR\args.gn
 call gn gen out\KR --fail-on-unused-args || exit /b 7
-call autoninja -C out\KR -j 8 chrome
+call autoninja -C out\KR -j 8 chrome || exit /b 8
+cd /d "%~dp0"
+node smoke.cjs > ..\work\native-test.log 2>&1 || exit /b 9
 exit /b %errorlevel%
+
 

@@ -6,3 +6,4 @@
 - Визуальный просмотр work/home.png с одной плиткой при 1250×760. Нативный UI не оценивался.
 - native/src git apply --reverse --check ../matte.patch и git diff --check -- chrome прошли. Компиляция этим не проверяется.
 node webui-test.cjs — сгенерированные ресурсы Chromium WebUI на localhost без расширения. IndexedDB, добавление, перезагрузка, правка, раздел и папка прошли. Протокол chrome:// и доступ к favicon не проверены.
+node proxy-test.cjs. Два локальных HTTP-сервера, тестовый резолвер для *.kr.test. Проверены 4 фактических пути запросов в режимах only и except. Внешних сетей, DNS, WebRTC и отказа прокси тест не касается.
