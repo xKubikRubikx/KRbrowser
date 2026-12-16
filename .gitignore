@@ -1,0 +1,8 @@
+work/
+release/
+node_modules/
+app/core/
+app/Data/
+*.exe
+bin/
+obj/
