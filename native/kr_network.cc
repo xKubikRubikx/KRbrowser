@@ -1,0 +1,320 @@
+// Copyright 2026 Kubik Rubik.
+#include "chrome/browser/ui/webui/new_tab_page_third_party/kr_network.h"
+
+#include <windows.h>
+
+#include <array>
+#include <memory>
+#include <string>
+#include <utility>
+
+#include "base/base_paths.h"
+#include "base/command_line.h"
+#include "base/files/file_path.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/json/json_reader.h"
+#include "base/json/json_writer.h"
+#include "base/memory/weak_ptr.h"
+#include "base/path_service.h"
+#include "base/process/launch.h"
+#include "base/process/process.h"
+#include "base/strings/string_number_conversions.h"
+#include "base/supports_user_data.h"
+#include "base/task/thread_pool.h"
+#include "base/threading/platform_thread.h"
+#include "base/threading/sequence_bound.h"
+#include "base/time/time.h"
+#include "base/values.h"
+#include "base/win/scoped_handle.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/common/pref_names.h"
+#include "chrome/common/webui_url_constants.h"
+#include "components/prefs/pref_service.h"
+#include "components/proxy_config/proxy_config_dictionary.h"
+#include "components/proxy_config/proxy_config_pref_names.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/storage_partition.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_ui.h"
+#include "content/public/browser/web_ui_message_handler.h"
+#include "services/network/public/mojom/network_context.mojom.h"
+
+namespace {
+constexpr char kSessionKey = 0;
+constexpr char kRtcPolicy[] = "disable_non_proxied_udp";
+constexpr auto* kProxyKey = proxy_config::prefs::kProxy;
+
+base::DictValue Error(std::string reason) {
+  base::DictValue result;
+  result.Set("ok", false);
+  result.Set("error", std::move(reason));
+  return result;
+}
+
+// All pipe I/O lives on a single blocking sequence. Child handles only.
+// No socket is opened for management, and no command is placed on the CLI.
+class KrPipe {
+ public:
+  explicit KrPipe(base::FilePath directory) : directory_(std::move(directory)) {}
+  ~KrPipe() { Reset(); }
+
+  base::DictValue Request(std::string command) {
+    if (!process_.IsValid() || !process_.IsRunning()) {
+      Reset();
+      if (!Launch()) {
+        return Error("core-unavailable");
+      }
+    }
+    command.push_back('\n');
+    DWORD sent = 0;
+    if (!::WriteFile(input_.get(), command.data(),
+                     static_cast<DWORD>(command.size()), &sent, nullptr) ||
+        sent != command.size()) {
+      Reset();
+      return Error("write-failed");
+    }
+    std::string reply;
+    const auto deadline = base::TimeTicks::Now() + base::Seconds(40);
+    while (base::TimeTicks::Now() < deadline && reply.size() < 1024 * 1024) {
+      DWORD available = 0;
+      if (!::PeekNamedPipe(output_.get(), nullptr, 0, nullptr, &available, nullptr)) {
+        break;
+      }
+      if (!available) {
+        base::PlatformThread::Sleep(base::Milliseconds(25));
+        continue;
+      }
+      std::array<char, 4096> chunk;
+      DWORD n = 0;
+      if (!::ReadFile(output_.get(), chunk.data(), static_cast<DWORD>(chunk.size()),
+                      &n, nullptr) || !n) {
+        break;
+      }
+      reply.append(chunk.data(), n);
+      if (reply.ends_with('\n')) {
+        auto value = base::JSONReader::ReadDict(reply, base::JSON_PARSE_RFC);
+        if (value) {
+          return std::move(*value);
+        }
+        break;
+      }
+    }
+    Reset();
+    return Error("core-unavailable");
+  }
+
+ private:
+  void Reset() {
+    input_.Close();
+    output_.Close();
+    if (process_.IsValid()) {
+      if (!process_.WaitForExitWithTimeout(base::Seconds(2), nullptr)) {
+        process_.Terminate(1, false);
+      }
+      process_.Close();
+    }
+  }
+
+  bool Launch() {
+    base::FilePath dir;
+    if (!base::PathService::Get(base::DIR_EXE, &dir)) {
+      return false;
+    }
+    dir = dir.AppendASCII("KRNet");
+    base::CommandLine command(dir.AppendASCII("KRNet.exe"));
+    command.AppendArgPath(directory_);
+    HANDLE read_end = nullptr;
+    HANDLE write_end = nullptr;
+    if (!::CreatePipe(&read_end, &write_end, nullptr, 65536)) {
+      return false;
+    }
+    base::win::ScopedHandle child_input(read_end);
+    input_.Set(write_end);
+    if (!::CreatePipe(&read_end, &write_end, nullptr, 65536)) {
+      return false;
+    }
+    output_.Set(read_end);
+    base::win::ScopedHandle child_output(write_end);
+    base::win::ScopedHandle null_output(::CreateFileW(
+        L"NUL", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+        nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+    if (!null_output.is_valid()) {
+      return false;
+    }
+    base::LaunchOptions options;
+    options.start_hidden = true;
+    options.current_directory = dir;
+    options.stdin_handle = child_input.get();
+    options.stdout_handle = child_output.get();
+    options.stderr_handle = null_output.get();
+    options.handles_to_inherit = {child_input.get(), child_output.get(),
+                                  null_output.get()};
+    process_ = base::LaunchProcess(command, options);
+    return process_.IsValid();
+  }
+
+  const base::FilePath directory_;
+  base::win::ScopedHandle input_;
+  base::win::ScopedHandle output_;
+  base::Process process_;
+};
+
+bool OwnsProxy(PrefService* prefs) {
+  return prefs->GetDict(kProxyKey).FindBool("kr_enabled").value_or(false);
+}
+
+void SetRoute(Profile* profile, int port) {
+  auto* service = profile->GetPrefs();
+  const bool owns = OwnsProxy(service);
+  const bool restore_rtc = owns
+      ? service->GetDict(kProxyKey).FindBool("kr_restore_rtc").value_or(false)
+      : service->FindPreference(prefs::kWebRTCIPHandlingPolicy)->IsDefaultValue();
+  if (port == 0) {
+    if (!owns) {
+      return;
+    }
+    service->ClearPref(kProxyKey);
+    if (restore_rtc &&
+        service->GetString(prefs::kWebRTCIPHandlingPolicy) == kRtcPolicy) {
+      service->ClearPref(prefs::kWebRTCIPHandlingPolicy);
+    }
+  } else {
+    if (restore_rtc) {
+      service->SetString(prefs::kWebRTCIPHandlingPolicy, kRtcPolicy);
+    }
+    auto config = ProxyConfigDictionary::CreateFixedServers(
+        port < 0 ? "https://127.0.0.1:1"
+                 : "http://127.0.0.1:" + base::NumberToString(port),
+        "<-loopback>");
+    config.Set("kr_enabled", true);
+    config.Set("kr_restore_rtc", restore_rtc);
+    service->SetDict(kProxyKey, std::move(config));
+  }
+  profile->GetDefaultStoragePartition()->GetNetworkContext()->CloseAllConnections(
+      base::DoNothing());
+}
+
+class KrSession final : public base::SupportsUserData::Data {
+ public:
+  explicit KrSession(Profile* profile)
+      : profile_(profile->GetWeakPtr()),
+        pipe_(base::ThreadPool::CreateSequencedTaskRunner(
+                  {base::MayBlock(), base::TaskPriority::USER_VISIBLE}),
+              profile->GetPath().AppendASCII("KRNet")) {}
+  ~KrSession() override = default;
+  using Reply = base::OnceCallback<void(base::DictValue)>;
+
+  void Send(const base::DictValue& command, Reply reply) {
+    const auto* op = command.FindString("op");
+    auto encoded = base::WriteJson(command);
+    if (!profile_ || !op || !encoded || encoded->size() > 49152 ||
+        (*op != "list" && *op != "status" && *op != "check" &&
+         *op != "put" && *op != "remove" && *op != "start" && *op != "stop")) {
+      std::move(reply).Run(Error("invalid-request"));
+      return;
+    }
+    if (busy_) {
+      std::move(reply).Run(Error("busy"));
+      return;
+    }
+    auto* service = profile_->GetPrefs();
+    if (*op == "start") {
+      auto* setting = service->FindPreference(kProxyKey);
+      auto* rtc = service->FindPreference(prefs::kWebRTCIPHandlingPolicy);
+      if (!setting || !rtc || !setting->IsUserModifiable() ||
+          (!setting->IsDefaultValue() && !OwnsProxy(service)) ||
+          (!rtc->IsDefaultValue() && service->GetString(prefs::kWebRTCIPHandlingPolicy) != kRtcPolicy)) {
+        std::move(reply).Run(Error("preference-conflict"));
+        return;
+      }
+      SetRoute(profile_.get(), -1);
+    }
+    busy_ = true;
+    pipe_.AsyncCall(&KrPipe::Request).WithArgs(std::move(*encoded)).Then(
+        base::BindOnce(&KrSession::Finish, weak_.GetWeakPtr(), *op,
+                       std::move(reply)));
+  }
+
+ private:
+  void Finish(std::string op, Reply reply, base::DictValue result) {
+    busy_ = false;
+    if (!profile_) {
+      return;
+    }
+    auto* service = profile_->GetPrefs();
+    if (op == "stop" && OwnsProxy(service)) {
+      SetRoute(profile_.get(), 0);
+    } else if (op == "start" && result.FindBool("ok").value_or(false)) {
+      int port = result.FindInt("port").value_or(0);
+      if (!OwnsProxy(service) || port <= 0 || port > 65535) {
+        result = Error("preference-conflict");
+      } else {
+        SetRoute(profile_.get(), port);
+      }
+    } else if (op == "status" && OwnsProxy(service) &&
+               !result.FindBool("running").value_or(false)) {
+      const auto* server = service->GetDict(kProxyKey).FindString("server");
+      if (!server || *server != "https://127.0.0.1:1") {
+        SetRoute(profile_.get(), -1);
+      }
+    }
+    result.Set("routed", OwnsProxy(service));
+    std::move(reply).Run(std::move(result));
+  }
+
+  base::WeakPtr<Profile> profile_;
+  base::SequenceBound<KrPipe> pipe_;
+  bool busy_ = false;
+  base::WeakPtrFactory<KrSession> weak_{this};
+};
+
+class KrNetworkHandler final : public content::WebUIMessageHandler {
+ public:
+  void RegisterMessages() override {
+    web_ui()->RegisterMessageCallback(
+        "krNetwork", base::BindRepeating(&KrNetworkHandler::OnCommand,
+                                         base::Unretained(this)));
+  }
+  void OnJavascriptDisallowed() override { weak_.InvalidateWeakPtrs(); }
+
+ private:
+  void OnCommand(const base::ListValue& args) {
+    auto* profile = Profile::FromWebUI(web_ui());
+    auto* contents = web_ui()->GetWebContents();
+    if (args.size() != 2 || !args[0].is_int() || !args[1].is_dict() ||
+        !profile || profile->IsOffTheRecord() || profile->IsChild() ||
+        !contents->GetLastCommittedURL().EqualsIgnoringRef(
+            GURL(chrome::kChromeUINewTabPageThirdPartyURL))) {
+      return;
+    }
+    AllowJavascript();
+    int token = args[0].GetInt();
+    const auto& cmd = args[1].GetDict();
+    const auto* op = cmd.FindString("op");
+    if (!op || ((*op != "status" && *op != "list") &&
+                !contents->GetPrimaryMainFrame()->HasTransientUserActivation())) {
+      Reply(token, Error("gesture-required"));
+      return;
+    }
+    if (!profile->GetUserData(&kSessionKey)) {
+      profile->SetUserData(&kSessionKey, std::make_unique<KrSession>(profile));
+    }
+    auto* session = static_cast<KrSession*>(profile->GetUserData(&kSessionKey));
+    session->Send(cmd, base::BindOnce(&KrNetworkHandler::Reply,
+                                     weak_.GetWeakPtr(), token));
+  }
+
+  void Reply(int token, base::DictValue result) {
+    if (IsJavascriptAllowed()) {
+      CallJavascriptFunction("krNetworkReply", base::ValueView(token),
+                             base::ValueView(result));
+    }
+  }
+  base::WeakPtrFactory<KrNetworkHandler> weak_{this};
+};
+}  // namespace
+
+void RegisterKrNetwork(content::WebUI* web_ui) {
+  web_ui->AddMessageHandler(std::make_unique<KrNetworkHandler>());
+}
