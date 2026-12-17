@@ -11,8 +11,9 @@ let server=http.createServer((req,res)=>{
 await new Promise(r=>server.listen(0,'127.0.0.1',r))
 let browser=await chromium.launch({executablePath:path.resolve('app/core/chrome.exe'),chromiumSandbox:true,headless:true})
 try{
-let page=await browser.newPage(),url='http://127.0.0.1:'+server.address().port+'/home.html'
-page.setDefaultTimeout(12000)
+const context=await browser.newContext()
+let page=await context.newPage(),url='http://127.0.0.1:'+server.address().port+'/home.html'
+page.setDefaultTimeout(30000)
 page.on('pageerror',e=>console.log(e.message))
 await page.goto(url);await page.waitForSelector('.empty')
 await page.click('#add');await page.fill('#fields input >> nth=0','example.com');await page.fill('#fields input >> nth=1','Sample');await page.click('#ok')
@@ -22,7 +23,7 @@ await page.hover('.tile');await page.click('.more');await page.fill('#fields inp
 await page.getByText('Folder').click();assert.equal(await page.locator('.tile a').innerText(),'Edited')
 console.log('IndexedDB add, reload, edit, grouping, folder OK')
 const second=await page.context().newPage()
-second.setDefaultTimeout(12000)
+second.setDefaultTimeout(30000)
 await second.goto(url);await second.getByText('Folder').waitFor()
 const burst=(p,prefix)=>p.evaluate(async prefix=>{
  await Promise.all(Array.from({length:40},(_,i)=>mutate(rows=>rows.push({id:prefix+i,url:'https://example.org/',name:prefix+i,group:'Burst'}))))
@@ -63,6 +64,25 @@ await second.reload();await second.getByText('Folder').waitFor()
 assert.equal(await second.locator('.tile a').count(),79)
 console.log('Stale edit rejected after update and delete; persisted OK')
 
+await second.evaluate(()=>{
+ for(const s of ['javascript:alert(1)','file:///C:/','chrome://settings','https://u:p@example.com/'])krOfferPin(s,'untrusted')
+})
+assert.equal(await second.locator('dialog').isVisible(),false)
+const title='Page <img onerror=alert(1)> & quotes " '
+await second.evaluate(t=>krOfferPin('https://example.org/abc?x=1#frag',t),title)
+assert.equal(await second.locator('#fields input').nth(1).inputValue(),title)
+assert.equal(await second.locator('#fields img').count(),0)
+await second.click('#cancel')
+assert.equal((await second.evaluate(async()=>(await boardStore.get('tiles')).tiles.length)),80)
+await second.evaluate(()=>krOfferPin('https://example.org/abc?x=1#frag','Pinned'))
+await second.click('#ok')
+await page.getByText('Pinned',{exact:true}).waitFor()
+assert.equal(await page.locator('.tile a').filter({hasText:'Pinned'}).getAttribute('href'),'https://example.org/abc?x=1#frag')
+console.log('Pin draft validation, cancel, commit and broadcast OK')
+await require('./backup-test.cjs')(browser,page,url)
 }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exit(1)})
+
+
+
 

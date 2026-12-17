@@ -51,3 +51,13 @@ const boardStore={
 }
 channel.onmessage=()=>draw()
 
+
+// Only display a draft. No navigation or write occurs before confirmation.
+function krOfferPin(address,title){
+ if(typeof address!=='string'||typeof title!=='string'||dialog.open)return
+ try{
+  const parsed=new URL(address)
+  if(!['http:','https:'].includes(parsed.protocol)||parsed.username||parsed.password)return
+  edit({url:parsed.href,name:title||parsed.hostname})
+ }catch{return}
+}
