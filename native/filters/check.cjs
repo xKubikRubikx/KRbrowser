@@ -34,6 +34,9 @@ for(const sub of ['services/network/public/mojom','chrome/common']){
  }
 }
 const checks=[
+ ['chrome/browser','core','chrome_content_browser_client'],
+ ['third_party/blink/renderer/core','core','frame_painter'],
+ ['third_party/blink/renderer/platform','platform','dark_mode_filter'],
  ['chrome/renderer','renderer','chrome_render_frame_observer'],
  ['chrome/browser/ui/tabs','impl','tab_features'],
  ['services/network','network_service','kr_matcher'],
@@ -44,7 +47,8 @@ const checks=[
  ['chrome/browser/ui/webui/new_tab_page_third_party','impl','kr_network']
 ]
 for(const [dir,target,name] of checks){
- if(!fs.existsSync(path.join(stage,dir,name+'.cc')))continue
+ const source=path.join(stage,dir,name==='frame_painter'?'paint':name==='dark_mode_filter'?'graphics':'',name+'.cc')
+ if(!fs.existsSync(source))throw Error('Missing staged source '+source)
  if(process.argv[3]&&process.argv[3]!==name)continue
  const ninja=fs.readFileSync('obj/'+dir+'/'+target+'.ninja','utf8')
  const vars=Object.fromEntries([...ninja.matchAll(/^(\w+) = (.*)$/gm)].map(m=>[m[1],m[2].replaceAll('$:',':')]))
@@ -52,10 +56,11 @@ for(const [dir,target,name] of checks){
  const flags=rule.slice(rule.indexOf('/nologo'),rule.indexOf('/Fd')).replace('/showIncludes:user','').replace(/\x24\{(\w+)\}/g,(_,key)=>vars[key])
  if(flags.includes('undefined'))throw Error('Unresolved ninja flags')
  const rsp=stage+'/'+name+'.rsp'
- fs.writeFileSync(rsp,'/Zs /I"'+stage+'/gen" /I"'+stage+'" '+flags+' "'+stage+'/'+dir+'/'+name+'.cc"')
+ fs.writeFileSync(rsp,'/Zs /I"'+stage+'/gen" /I"'+stage+'" '+flags+' "'+source+'"')
  run('../../third_party/llvm-build/Release+Asserts/bin/clang-cl.exe',['@'+rsp])
  console.log('Clang OK',name)
 }
+
 
 
 

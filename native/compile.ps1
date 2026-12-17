@@ -24,9 +24,23 @@ function InvokeStage([string]$id,[string]$command) {
 try{
  $objects=@('views/toolbar/impl/toolbar_view','tabs/impl/tab_features','tabs/impl/kr_media','views/location_bar/impl/location_bar_view','views/tabs/common/impl/horizontal_tab_style_views','views/tabs/common/impl/vertical_tab_style_views','color/mixers/material_tab_strip_color_mixer','webui/new_tab_page/impl/new_tab_page_ui','webui/new_tab_page_third_party/impl/new_tab_page_third_party_ui') | ForEach-Object {"obj/chrome/browser/ui/$_.obj"}
  $objects+='obj/chrome/browser/search/search/search.obj'
+ $objects+=@(
+  'obj/chrome/browser/core/chrome_content_browser_client.obj',
+  'obj/chrome/renderer/renderer/chrome_render_frame_observer.obj',
+  'obj/chrome/browser/net/impl/profile_network_context_service.obj',
+  'obj/chrome/browser/net/impl/proxy_config_monitor.obj',
+  'obj/third_party/blink/renderer/platform/platform/dark_mode_filter.obj',
+  'obj/components/autofill/core/common/common/autofill_prefs.obj',
+  'obj/third_party/blink/renderer/core/core/frame_painter.obj',
+  'obj/services/network/network_service/network_context.obj',
+  'obj/services/network/network_service/network_service_network_delegate.obj',
+  'obj/services/network/network_service/kr_matcher.obj',
+  'obj/chrome/browser/ui/webui/new_tab_page_third_party/impl/kr_network.obj'
+ )
  InvokeStage 'kr-objects' "autoninja -C out\KR -j 8 $($objects -join ' ')"
  InvokeStage 'kr-chrome' 'autoninja -C out\KR -j 8 chrome'
  if(!(Test-Path out/KR/chrome.exe)){throw 'No chrome.exe'}
  InvokeStage 'native-test' 'node ..\smoke.cjs'
 } catch {WriteStage $_.Exception.Message;exit 1}
+
 

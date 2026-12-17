@@ -1,4 +1,4 @@
-// This observer carries only an enable bit and the destination document token.
+// Send the current document token, filtering bit, brightness and contrast.
 // The selectors themselves never go through the renderer message channel.
 class KrCosmetics final : public content::WebContentsObserver,
                           public content::WebContentsUserData<KrCosmetics> {
@@ -12,16 +12,24 @@ class KrCosmetics final : public content::WebContentsObserver,
       return;
     }
     registrar_.Init(profile->GetPrefs());
+    registrar_.Add(kr_theme::kPref, base::BindRepeating(
+        &KrCosmetics::AppearanceChanged, base::Unretained(this)));
     registrar_.Add(network::kr::kRules, base::BindRepeating(
         &KrCosmetics::Refresh, base::Unretained(this)));
     Refresh();
   }
   ~KrCosmetics() override = default;
 
-  void PrimaryPageChanged(content::Page&) override { Refresh(); }
+  void PrimaryPageChanged(content::Page&) override { AppearanceChanged(); }
   void WebContentsDestroyed() override { registrar_.RemoveAll(); }
 
  private:
+  void AppearanceChanged() {
+    if (web_contents()) {
+      web_contents()->NotifyPreferencesChanged();
+      Refresh();
+    }
+  }
   void Refresh() {
     auto* contents = web_contents();
     if (!contents) {
@@ -44,8 +52,11 @@ class KrCosmetics final : public content::WebContentsObserver,
     }
     mojo::AssociatedRemote<chrome::mojom::ChromeRenderFrame> remote;
     frame->GetRemoteAssociatedInterfaces()->GetInterface(&remote);
+    const auto& theme = profile->GetPrefs()->GetDict(kr_theme::kPref);
     remote->SetKrCosmeticFiltering(frame->GetDocumentToken(),
-                                   settings && settings->EnabledFor(host));
+                                   settings && settings->EnabledFor(host),
+                                   kr_theme::Brightness(theme),
+                                   kr_theme::Contrast(theme));
   }
   PrefChangeRegistrar registrar_;
 };

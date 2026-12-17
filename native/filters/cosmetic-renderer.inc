@@ -1,5 +1,5 @@
 void ChromeRenderFrameObserver::SetKrCosmeticFiltering(
-    const blink::DocumentToken& expected, bool enabled) {
+    const blink::DocumentToken& expected, bool enabled, int32_t brightness, int32_t contrast) {
   auto* frame = render_frame()->GetWebFrame();
   if (!frame || frame->Parent() || frame->IsInFencedFrameTree()) {
     return;
@@ -9,6 +9,7 @@ void ChromeRenderFrameObserver::SetKrCosmeticFiltering(
       !document.IsHTMLDocument() || !GURL(document.Url()).SchemeIsHTTPOrHTTPS()) {
     return;
   }
+  blink::SetKrDocumentTone(document, brightness, contrast);
   if (!kr_style_.IsEmpty()) {
     if (enabled) {
       return;

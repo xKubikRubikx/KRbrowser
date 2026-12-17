@@ -1,0 +1,30 @@
+param([string]$Version='0.1-dev')
+$ErrorActionPreference='Stop'
+if($Version -notmatch '^[0-9]+\.[0-9]+(?:\.[0-9]+)?-dev[0-9]*$'){throw 'Not a development version'}
+$root=(Resolve-Path "$PSScriptRoot\..").Path
+$from="$PSScriptRoot\src\out\KR"
+$to="$root\release\KRbrowser-$Version"
+if(Test-Path $to){throw 'Existing version will not be overwritten'}
+if((Get-Item "$from\chrome.exe").VersionInfo.ProductName -ne 'KRbrowser'){throw 'Unexpected executable identity'}
+if(Get-Process siso -ErrorAction SilentlyContinue){throw 'Build still running'}
+$dir="$to\Application"
+New-Item -ItemType Directory -Path "$dir\locales" -Force|Out-Null
+$files=@('chrome.exe','chrome.dll','chrome_elf.dll','chrome_wer.dll','chrome_proxy.exe','notification_helper.exe','chrome_pwa_launcher.exe','chrome_100_percent.pak','chrome_200_percent.pak','resources.pak','icudtl.dat','v8_context_snapshot.bin','snapshot_blob.bin','vulkan-1.dll','vk_swiftshader.dll','vk_swiftshader_icd.json','libEGL.dll','libGLESv2.dll','d3dcompiler_47.dll','dxcompiler.dll','vcruntime140.dll','vcruntime140_1.dll','msvcp140.dll','msvcp140_atomic_wait.dll','vccorlib140.dll','eventlog_provider.dll')
+foreach($file in $files){Copy-Item -LiteralPath "$from\$file" -Destination $dir}
+Copy-Item "$from\*.manifest" $dir
+Copy-Item "$from\locales\*.pak" "$dir\locales"
+foreach($folder in @('resources','IwaKeyDistribution','hyphen-data','MEIPreload','angledata','KRNet','licenses')){
+ if(Test-Path "$from\$folder"){Copy-Item -LiteralPath "$from\$folder" -Destination $dir -Recurse}
+}
+Copy-Item "$PSScriptRoot\src\LICENSE" "$to\LICENSE-Chromium.txt"
+Copy-Item "$PSScriptRoot\preview.txt" "$to\README.txt"
+& "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/out:$to\KRbrowser.exe" "/win32icon:$root\logo.ico" "$PSScriptRoot\Launcher.cs"
+if($LASTEXITCODE){throw 'Launcher compile failed'}
+$manifest=foreach($item in Get-ChildItem $to -Recurse -File){
+ $hash=(Get-FileHash -LiteralPath $item.FullName).Hash
+ "$hash  "+$item.FullName.Substring($to.Length+1)
+}
+Set-Content "$to\SHA256SUMS.txt" $manifest
+tar.exe -a -cf "$to.zip" -C "$root\release" "KRbrowser-$Version"
+if($LASTEXITCODE){throw 'Archive creation failed'}
+Get-FileHash "$to.zip" |Format-List Path,Hash

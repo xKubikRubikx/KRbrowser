@@ -170,4 +170,6 @@ change(toolbar+'BUILD.gn','    "//chrome/browser/profiles:profile_manager",','  
 require('./cosmetic.cjs')({write,change,snippet})
 change('chrome/browser/actor/execution_engine_unittest.cc',
        '  void RequestReloadImageForContextNode() override {}',
-       '  void SetKrCosmeticFiltering(const blink::DocumentToken&, bool) override {}\n  void RequestReloadImageForContextNode() override {}')
+       '  void SetKrCosmeticFiltering(const blink::DocumentToken&, bool, int32_t, int32_t) override {}\n  void RequestReloadImageForContextNode() override {}')
+
+require('../theme/apply.cjs')({write,change,seen,root})

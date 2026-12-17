@@ -14,12 +14,12 @@ module.exports=function build({write,change,snippet}){
  change(mojom,'  SetWindowFeatures(blink.mojom.WindowFeatures window_features);',`  SetWindowFeatures(blink.mojom.WindowFeatures window_features);
 
   // Only for the intended current top-level document.
-  SetKrCosmeticFiltering(blink.mojom.DocumentToken expected, bool enabled);`)
+  SetKrCosmeticFiltering(blink.mojom.DocumentToken expected, bool enabled, int32 brightness, int32 contrast);`)
  const header='chrome/renderer/chrome_render_frame_observer.h',renderer=header.replace('.h','.cc')
  change(header,'#include <vector>','#include <vector>\n#include "third_party/blink/public/web/web_document.h"')
  change(header,'  // chrome::mojom::ChromeRenderFrame:',`  blink::WebStyleSheetKey kr_style_;
   void SetKrCosmeticFiltering(const blink::DocumentToken& expected,
-                              bool enabled) override;
+                              bool enabled, int32_t brightness, int32_t contrast) override;
   // chrome::mojom::ChromeRenderFrame:`)
  change(renderer,'void ChromeRenderFrameObserver::DidCreateNewDocument() {',`void ChromeRenderFrameObserver::DidCreateNewDocument() {
   kr_style_.Reset();`)
