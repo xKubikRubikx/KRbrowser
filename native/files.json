@@ -15,6 +15,7 @@
     "chrome/browser/chrome_content_browser_client.cc",
     "chrome/browser/net/profile_network_context_service.cc",
     "chrome/browser/net/proxy_config_monitor.cc",
+    "chrome/browser/prefs/session_startup_pref.cc",
     "chrome/browser/profiles/BUILD.gn",
     "chrome/browser/search/search.cc",
     "chrome/browser/ui/color/material_tab_strip_color_mixer.cc",

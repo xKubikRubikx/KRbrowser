@@ -50,7 +50,11 @@ try{
 }
 $preferences=Get-Content "$dir\Data\Default\Preferences" -Raw|ConvertFrom-Json -AsHashtable
 if($preferences.autofill.payment_cvc_storage -ne $false){throw 'CVC setting missing'}
-if($preferences.session.restore_on_startup -ne 1){throw 'No session restore'}
-'All package hashes, launch, session setting, CVC default and shutdown OK'
-
-
+if($Version -eq '0.1-dev'){
+ if($preferences.session.restore_on_startup -ne 1){throw 'Missing legacy session seed'}
+ 'Legacy launch only. Session seed does not prove session persistence.'
+}else{
+ & "$PSHOME\pwsh.exe" -NoProfile -File "$PSScriptRoot\crash-test.ps1" -Package $dir
+ if($LASTEXITCODE){throw 'Packaged clean or crash restart failed'}
+}
+'Package hashes, launch, CVC setting and shutdown OK'

@@ -40,7 +40,7 @@ internal static class Launcher {
             string preferences=Path.Combine(data,"Default","Preferences");
             if(!Directory.Exists(data)){
                 Directory.CreateDirectory(Path.GetDirectoryName(preferences));
-                const string initial=@"{""session"":{""restore_on_startup"":1},""browser"":{""check_default_browser"":false},""translate"":{""enabled"":false},""background_mode"":{""enabled"":false},""autofill"":{""payment_cvc_storage"":false}}";
+                const string initial=@"{""browser"":{""check_default_browser"":false},""translate"":{""enabled"":false},""background_mode"":{""enabled"":false},""autofill"":{""payment_cvc_storage"":false}}";
                 using(var file=new FileStream(preferences,FileMode.CreateNew,FileAccess.Write,FileShare.None))
                 using(var writer=new StreamWriter(file,new UTF8Encoding(false)))writer.Write(initial);
             }
