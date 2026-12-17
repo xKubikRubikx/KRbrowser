@@ -59,7 +59,7 @@ for(const [src,dest] of [['network.js','home.js'],['network.css','ui.css']]){
  const original=fs.readFileSync(path.join(root,f),'utf8').split(marker)[0].trimEnd()
  write(f,original+'\n'+marker+'\n'+fs.readFileSync(path.join(__dirname,src),'utf8'))
 }
-if(!stage){
+if(!stage && !process.argv.includes('--sources')){
  const dest=path.join(root,'out/KR/KRNet')
  fs.mkdirSync(dest,{recursive:true})
  for(const name of ['KRNet.exe','KRNet.dll','KRNet.deps.json','KRNet.runtimeconfig.json','System.Security.Cryptography.ProtectedData.dll','sing-box.exe','libcronet.dll','LICENSE']){
@@ -67,3 +67,4 @@ if(!stage){
  }
 }
 console.log(stage?'Network overlay staged for separate checks':'Network overlay installed')
+
