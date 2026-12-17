@@ -41,26 +41,7 @@ bool Contains(std::span<const View> blocks, View name) {
   return false;
 }
 
-View Parent(View domain) {
-  const auto dot = domain.find('.');
-  return dot == View::npos ? View() : domain.substr(dot + 1);
-}
-
-bool Valid(View name) {
-  if (name.empty() || name.size() > 253 || name.find('.') == View::npos ||
-      name.ends_with('.') ||
-      name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789.-") != View::npos) {
-    return false;
-  }
-  while (!name.empty()) {
-    auto part = name.substr(0, name.find('.'));
-    if (part.empty() || part.size() > 63 || part.front() == '-' || part.back() == '-') {
-      return false;
-    }
-    name = Parent(name);
-  }
-  return true;
-}
+using kr::Parent;
 
 bool Matches(const auto& entries, View name) {
   if (!entries.empty()) {
@@ -78,47 +59,18 @@ KrMatcher::KrMatcher() = default;
 KrMatcher::~KrMatcher() = default;
 
 bool KrMatcher::Configure(std::string_view rules) {
-  if (rules.size() > 65536) {
+  auto next = kr::Parse(rules);
+  if (!next) {
     return false;
   }
-  KrMatcher next;
-  next.enabled_ = true;
-  while (!rules.empty()) {
-    const auto end = rules.find('\n');
-    auto row = rules.substr(0, end);
-    rules.remove_prefix(end == View::npos ? rules.size() : end + 1);
-    if (row.empty() || row.starts_with('!')) {
-      continue;
-    }
-    if (row == "off") {
-      next.enabled_ = false;
-      continue;
-    }
-    if (row.starts_with("site:") && Valid(row.substr(5))) {
-      next.sites_.emplace(row.substr(5));
-      continue;
-    }
-    const bool allow = row.starts_with("@@");
-    if (allow) {
-      row.remove_prefix(2);
-    }
-    if (!row.starts_with("||") || !row.ends_with('^') ||
-        !Valid(row.substr(2, row.size() - 3))) {
-      return false;
-    }
-    (allow ? next.allowed_ : next.denied_).emplace(row.substr(2, row.size() - 3));
-  }
-  enabled_ = next.enabled_;
-  sites_.swap(next.sites_);
-  allowed_.swap(next.allowed_);
-  denied_.swap(next.denied_);
+  rules_ = std::move(*next);
   return true;
 }
 
 KrMatcher::Decision KrMatcher::Evaluate(std::string_view page,
                                        std::string_view destination,
                                        bool third_party) const {
-  if (!enabled_ || page.empty() || destination.empty()) {
+  if (!rules_.enabled || page.empty() || destination.empty()) {
     return Decision::kAllow;
   }
   if (page.ends_with('.')) {
@@ -127,10 +79,10 @@ KrMatcher::Decision KrMatcher::Evaluate(std::string_view page,
   if (destination.ends_with('.')) {
     destination.remove_suffix(1);
   }
-  if (Matches(sites_, page) || Matches(allowed_, destination)) {
+  if (!rules_.EnabledFor(page) || Matches(rules_.allowed, destination)) {
     return Decision::kAllow;
   }
-  if (Matches(denied_, destination)) {
+  if (Matches(rules_.denied, destination)) {
     return Decision::kCustom;
   }
   if (!third_party) {

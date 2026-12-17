@@ -157,3 +157,17 @@ for(const file of ['home.html','home.js','ui.css','32.png']){
  }else if(staged){write(target,fs.readFileSync(f))}
 }
 
+const snippet=name=>fs.readFileSync(path.join(__dirname,name),'utf8').replaceAll('\r\n','\n').trimEnd()
+const toolbar='chrome/browser/ui/views/toolbar/'
+const common='#include "services/network/public/cpp/kr_rules.h"'
+write(net+'public/cpp/kr_rules.h',snippet('kr_rules.h')+'\n')
+change(net+'public/cpp/BUILD.gn','    "url_util.h",','    "kr_rules.h",\n    "url_util.h",')
+change(service,'  pref_change_registrar_.Init(profile_prefs);',snippet('propagate.inc'))
+change(binding,'#include "base/values.h"',common+'\n#include "base/values.h"')
+change(toolbar+'toolbar_view.cc','#include "base/values.h"',common+'\n#include "base/values.h"')
+change(toolbar+'toolbar_view.cc','  struct Action {',snippet('toolbar.inc')+'\n  struct Action {')
+change(toolbar+'BUILD.gn','    "//chrome/browser/profiles:profile_manager",','    "//services/network/public/cpp",\n    "//chrome/browser/profiles:profile_manager",')
+require('./cosmetic.cjs')({write,change,snippet})
+change('chrome/browser/actor/execution_engine_unittest.cc',
+       '  void RequestReloadImageForContextNode() override {}',
+       '  void SetKrCosmeticFiltering(const blink::DocumentToken&, bool) override {}\n  void RequestReloadImageForContextNode() override {}')

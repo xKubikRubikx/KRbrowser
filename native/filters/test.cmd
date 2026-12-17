@@ -4,6 +4,8 @@ cd /d "%~dp0..\.."
 set "TEMP=%CD%\work\filters"
 set "TMP=%TEMP%"
 if not exist work\filters\services\network mkdir work\filters\services\network
+if not exist work\filters\services\network\public\cpp mkdir work\filters\services\network\public\cpp
+copy /y native\filters\kr_rules.h work\filters\services\network\public\cpp\ >nul
 node native\filters\compile.cjs || exit /b 1
 copy /y native\filters\kr_matcher.h work\filters\services\network\ >nul
 copy /y work\filters\kr_domains.inc work\filters\services\network\ >nul

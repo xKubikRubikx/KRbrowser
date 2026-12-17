@@ -23,31 +23,11 @@
       Reply(token, Error("conflict"));
       return;
     }
-    auto* context = profile->GetDefaultStoragePartition()->GetNetworkContext();
-    context->SetKrRules(*rules, base::BindOnce(
-        [](base::WeakPtr<Profile> owner, base::WeakPtr<KrNetworkHandler> handler,
-           int id, std::string text, bool accepted) {
-          if (!owner) {
-            return;
-          }
-          if (accepted) {
-            owner->GetPrefs()->SetString("kr.filter_rules", text);
-            auto* primary = owner->GetDefaultStoragePartition();
-            owner->ForEachLoadedStoragePartition(
-                [&](content::StoragePartition* partition) {
-                  if (partition != primary) {
-                    partition->GetNetworkContext()->SetKrRules(
-                        text, base::DoNothing());
-                  }
-                });
-          }
-          if (handler) {
-            if (accepted) {
-              handler->ReadShield(id, owner.get());
-            } else {
-              handler->Reply(id, Error("invalid-rule"));
-            }
-          }
-        }, profile->GetWeakPtr(), weak_.GetWeakPtr(), token, *rules));
+    if (!network::kr::Parse(*rules)) {
+      Reply(token, Error("invalid-rule"));
+      return;
+    }
+    // Check and commit on the profile's UI sequence without an IPC gap.
+    profile->GetPrefs()->SetString(network::kr::kRules, *rules);
+    ReadShield(token, profile);
   }
-

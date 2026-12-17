@@ -34,5 +34,23 @@ int main(){
   }
   assert(m.Configure("off\n||custom.test^"));
   assert(m.Evaluate("other.test","custom.test",true)==D::kAllow);
+  using network::kr::ChangeSite;
+  auto a=ChangeSite("! comment\n||ads.other.test^","site.test",false);
+  assert(a && m.Configure(*a));
+  assert(m.Evaluate("media.site.test","ads.other.test",true)==D::kAllow);
+  auto b=ChangeSite(*a,"media.site.test",true);
+  assert(b && m.Configure(*b));
+  assert(m.Evaluate("media.site.test","ads.other.test",true)==D::kCustom);
+  assert(m.Evaluate("sibling.site.test","ads.other.test",true)==D::kAllow);
+  auto c=ChangeSite(*b,"second.test",false);
+  assert(c && m.Configure(*c));
+  auto d=ChangeSite(*c,"media.site.test",false);
+  assert(d && m.Configure(*d) && d->find("on:media.site.test")==std::string::npos);
+  assert(m.Evaluate("second.test","ads.other.test",true)==D::kAllow);
+  assert(m.Evaluate("other.test","ads.other.test",true)==D::kCustom);
+  assert(!ChangeSite("off","site.test",true));
+  assert(!ChangeSite("","a.test\nsite:sibling.test",false));
+  assert(!m.Configure("site:site.test\non:site.test"));
+  std::cout<<"Per-site actions, subdomain override, sibling and stale intent OK\n";
   std::cout<<count<<" domains, child hosts, first-party, exceptions, invalid input, disable OK\n";
 }

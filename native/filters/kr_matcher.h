@@ -3,7 +3,7 @@
 #define SERVICES_NETWORK_KR_MATCHER_H_
 
 #include <cstdint>
-#include <set>
+#include "services/network/public/cpp/kr_rules.h"
 #include <string>
 #include <string_view>
 
@@ -20,10 +20,7 @@ class KrMatcher {
                     bool third_party) const;
 
  private:
-  bool enabled_ = false;
-  std::set<std::string, std::less<>> sites_;
-  std::set<std::string, std::less<>> allowed_;
-  std::set<std::string, std::less<>> denied_;
+  kr::Rules rules_;
 };
 }  // namespace network
 #endif  // SERVICES_NETWORK_KR_MATCHER_H_
