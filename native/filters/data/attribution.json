@@ -1,0 +1,31 @@
+{
+  "authors": "The EasyList authors (https://easylist.to/)",
+  "license": "CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/",
+  "modified": "Extracted exact domain rules and simple cosmetic selectors. Excluded scoped and unsupported rules, retained conservative exceptions.",
+  "sources": [
+    {
+      "url": "https://easylist.to/easylist/easylist.txt",
+      "sha256": "9b48c8c9edd1060e36189400cb0e4806148d710e12ee1880dbe133d054d135b5",
+      "version": "202612170803",
+      "commit": "6d70224338353aa56e73bab6175388ef8a266787"
+    },
+    {
+      "url": "https://easylist.to/easylist/easyprivacy.txt",
+      "sha256": "7ebd493b272537e1e4ff5a4b50da5bb60e2de3d346e0386c0352fc0ddc07286b",
+      "version": "202612170803",
+      "commit": "6d70224338353aa56e73bab6175388ef8a266787"
+    }
+  ],
+  "ad": {
+    "count": 49814,
+    "sha256": "d0a684c8d3a3fba933078bc3375d996701aceec42997c9af97e9dd21346d6bd6"
+  },
+  "tracker": {
+    "count": 47259,
+    "sha256": "405a5e1278e8804dd774b93a923912255f32f2c545890ec1dd9f032f07e02a22"
+  },
+  "cosmetic": {
+    "count": 12805,
+    "sha256": "12ae9a873beb999d87f3269f3e709f75059c9542d8c13d3baa019b4b8ab268e6"
+  }
+}

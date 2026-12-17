@@ -2,3 +2,4 @@
 *.svg text eol=lf
 *.cmd text eol=crlf
 *.bat text eol=crlf
+native/filters/data/* text eol=lf

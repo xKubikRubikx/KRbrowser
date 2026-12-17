@@ -23,6 +23,7 @@ node media.cjs || exit /b 4
 node pin.cjs || exit /b 4
 pwsh.exe -NoProfile -File ..\vpn\prepare.ps1 || exit /b 4
 node network.cjs || exit /b 4
+node filters\overlay.cjs || exit /b 4
 call gclient runhooks || exit /b 5
 cd src
 git apply --reverse --check ../matte.patch || exit /b 6
@@ -32,6 +33,7 @@ call gn gen out\KR --fail-on-unused-args || exit /b 7
 cd /d "%~dp0"
 pwsh.exe -NoProfile -File compile.ps1
 exit /b %errorlevel%
+
 
 
 

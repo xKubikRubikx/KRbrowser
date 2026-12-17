@@ -1,0 +1,51 @@
+// Generate the changed IPC bindings in a separate folder and reuse the build flags for syntax-only checks.
+const fs=require('node:fs'),cp=require('node:child_process'),path=require('node:path')
+const stage='../../../../work/shield-check'
+const file='services/network/public/mojom/network_context.mojom'
+process.chdir(__dirname+'/../src/out/KR')
+const tools=fs.readFileSync('toolchain.ninja','utf8')
+function run(exe,args){
+ const r=cp.spawnSync(exe,args,{encoding:'utf8',windowsHide:true,maxBuffer:1e7})
+ if(r.error)throw r.error
+ if(r.status){console.error((r.stderr+r.stdout).slice(-2600));process.exit(r.status)}
+}
+if(process.argv[2]!=='syntax'){
+ const python='../../third_party/cpython3/host/bin/python3.exe'
+ const parser=tools.match(/^rule __services_network_public_mojom_mojom__parser_action___build_toolchain_win_win_clang_x64__rule\r?\n  command = (.+)$/m)[1]
+ const options=parser.slice(parser.indexOf('--enable-feature')).split(' ')
+ const list=stage+'/files.rsp'
+ fs.writeFileSync(list,stage+'/'+file+'\n')
+ run(python,['../../mojo/public/tools/mojom/mojom_parser.py','--input-root',stage,'--input-root','../..','--input-root','gen','--module-root','gen','--output-root',stage,'--mojom-file-list='+list,...options])
+ for(const flags of [['--generate_non_variant_code','--generate_message_ids'],['--generate_non_variant_code'],['--typemap','gen/services/network/public/mojom/mojom__type_mappings']]){
+  run(python,['../../mojo/public/tools/bindings/mojom_bindings_generator.py','--use_bundled_pylibs','-o',stage,'generate','-d',stage+'/', '--bytecode_path','gen/mojo/public/tools/bindings','--filelist='+list,'-g','c++',...flags])
+ }
+ console.log('Mojo generated')
+}
+const bindings=stage+'/gen/services/network/public/mojom'
+fs.mkdirSync(bindings,{recursive:true})
+for(const name of fs.readdirSync(stage+'/services/network/public/mojom')){
+ if(name.endsWith('.h'))fs.copyFileSync(stage+'/services/network/public/mojom/'+name,bindings+'/'+name)
+}
+const checks=[
+ ['services/network','network_service','kr_matcher'],
+ ['services/network','network_service','network_service_network_delegate'],
+ ['services/network','network_service','network_context'],
+ ['chrome/browser/net','impl','profile_network_context_service'],
+ ['chrome/browser/ui/webui/new_tab_page_third_party','impl','kr_network']
+]
+for(const [dir,target,name] of checks){
+ if(!fs.existsSync(path.join(stage,dir,name+'.cc')))continue
+ if(process.argv[3]&&process.argv[3]!==name)continue
+ const ninja=fs.readFileSync('obj/'+dir+'/'+target+'.ninja','utf8')
+ const vars=Object.fromEntries([...ninja.matchAll(/^(\w+) = (.*)$/gm)].map(m=>[m[1],m[2].replaceAll('$:',':')]))
+ const rule=tools.match(/^rule cxx\r?\n  command = (.+)$/m)[1]
+ const flags=rule.slice(rule.indexOf('/nologo'),rule.indexOf('/Fd')).replace('/showIncludes:user','').replace(/\x24\{(\w+)\}/g,(_,key)=>vars[key])
+ if(flags.includes('undefined'))throw Error('Unresolved ninja flags')
+ const rsp=stage+'/'+name+'.rsp'
+ fs.writeFileSync(rsp,'/Zs /I"'+stage+'/gen" /I"'+stage+'" '+flags+' "'+stage+'/'+dir+'/'+name+'.cc"')
+ run('../../third_party/llvm-build/Release+Asserts/bin/clang-cl.exe',['@'+rsp])
+ console.log('Clang OK',name)
+}
+
+
+
