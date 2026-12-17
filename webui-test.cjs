@@ -80,8 +80,26 @@ await page.getByText('Pinned',{exact:true}).waitFor()
 assert.equal(await page.locator('.tile a').filter({hasText:'Pinned'}).getAttribute('href'),'https://example.org/abc?x=1#frag')
 console.log('Pin draft validation, cancel, commit and broadcast OK')
 await require('./backup-test.cjs')(browser,page,url)
+await page.click('#language')
+await page.waitForSelector('html[lang=en] .tile')
+await page.getByText('Pinned',{exact:true}).waitFor()
+await page.click('#add')
+await page.getByRole('heading',{name:'Add site'}).waitFor()
+await page.click('#cancel')
+await page.click('#settings')
+await page.getByText('Back up',{exact:true}).click()
+await page.getByText('Recovery password',{exact:true}).waitFor()
+await page.screenshot({path:'work/backup-en.png'})
+await page.getByRole('button',{name:'Cancel',exact:true}).click()
+await page.reload();await page.waitForSelector('html[lang=en] .tile')
+await page.click('#language')
+await page.waitForSelector('html[lang=ru] .tile')
+await page.getByText('Pinned',{exact:true}).waitFor()
+console.log('RU to EN, dialog labels, restart and RU again OK')
+
 }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exit(1)})
+
 
 
 

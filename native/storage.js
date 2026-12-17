@@ -34,7 +34,7 @@ const boardStore={
      store.put(rows,'tiles')
     }catch(err){failure=err;tx.abort()}
    }
-   tx.onabort=()=>reject(failure||tx.error||Error('Не удалось сохранить табло'))
+   tx.onabort=()=>reject(failure||tx.error||Error(tr('Не удалось сохранить табло','Could not save board')))
    tx.oncomplete=()=>{resolve();channel.postMessage('refresh');draw()}
   })
  },

@@ -3,7 +3,7 @@ const boardBackup=(()=>{
  const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true})
  const magic=enc.encode('KRBOARD1')
  const defaults={tiles:[],engine:0,cols:5,size:112,ice:'#a8cfe0',bg:''}
- const invalid=()=>{throw Error('Неподдерживаемый формат копии табло')}
+ const invalid=()=>{throw Error(tr('Неподдерживаемый формат копии табло','Unsupported board backup format'))}
  async function derive(password,salt,usage){
   const bytes=enc.encode(password)
   try{
@@ -40,8 +40,8 @@ const boardBackup=(()=>{
   return result
  }
  async function seal(password,includeTiles,includeStyle){
-  if(!includeTiles&&!includeStyle)throw Error('Выбери данные для копии')
-  if(password.length<12)throw Error('Для копии нужен пароль от 12 символов')
+  if(!includeTiles&&!includeStyle)throw Error(tr('Выбери данные для копии','Select at least one item to back up'))
+  if(password.length<12)throw Error(tr('Для копии нужен пароль от 12 символов','Use at least 12 characters for your backup password'))
   const {tiles,...appearance}=await boardStore.get(defaults)
   const payload={version:1}
   if(includeTiles)payload.tiles=tiles
@@ -64,13 +64,13 @@ const boardBackup=(()=>{
   let plain
   try{
    plain=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:header.slice(24),additionalData:header,tagLength:128},key,bytes.subarray(36)))
-  }catch{throw Error('Неверный пароль или файл повреждён')}
+  }catch{throw Error(tr('Неверный пароль или файл повреждён','Incorrect password or damaged file'))}
   try{return validate(JSON.parse(dec.decode(plain)))}finally{plain.fill(0)}
  }
  function open(restore){
   const sheet=el('dialog',document.body)
   const form=el('form',sheet)
-  el('h2',form,restore?'Восстановить табло':'Зашифрованная копия табло')
+  el('h2',form,restore?tr('Восстановить табло','Restore board'):tr('Зашифрованная копия табло','Encrypted board backup'))
   const field=(name,type,id)=>{
    const label=el('label',form,name)
    const input=el('input',label)
@@ -80,17 +80,17 @@ const boardBackup=(()=>{
    if(type==='password')input.autocomplete='new-password'
    return input
   }
-  const file=restore?field('Файл KRBOARD','file','krFile'):null
+  const file=restore?field(tr('Файл KRBOARD','KRBOARD file'),'file','krFile'):null
   if(file)file.accept='.krboard'
-  const tiles=restore?null:field('Сайты, папки и разделы','checkbox','krSites')
-  const style=restore?null:field('Оформление и поисковик','checkbox','krStyle')
-  const pass=field('Пароль восстановления','password','krPassword')
-  const repeat=restore?null:field('Повтор пароля','password','krRepeat')
-  el('small',form,restore?'Перед записью появится список изменений.':'Минимум 12 символов. Без пароля восстановление невозможно.')
+  const tiles=restore?null:field(tr('Сайты, папки и разделы','Sites, folders and sections'),'checkbox','krSites')
+  const style=restore?null:field(tr('Оформление и поисковик','Appearance and search engine'),'checkbox','krStyle')
+  const pass=field(tr('Пароль восстановления','Recovery password'),'password','krPassword')
+  const repeat=restore?null:field(tr('Повтор пароля','Confirm password'),'password','krRepeat')
+  el('small',form,restore?tr('Перед записью появится список изменений.','You can review the changes before restoring.'):tr('Минимум 12 символов. Без пароля восстановление невозможно.','At least 12 characters. Your password is required to restore the backup.'))
   const status=el('p',form);status.setAttribute('role','alert')
-  const buttons=el('footer',form),cancel=el('button',buttons,'Отмена')
+  const buttons=el('footer',form),cancel=el('button',buttons,tr('Отмена','Cancel'))
   cancel.type='button';cancel.onclick=()=>sheet.close()
-  const go=el('button',buttons,restore?'Проверить':'Сохранить файл')
+  const go=el('button',buttons,restore?tr('Проверить','Check backup'):tr('Сохранить файл','Save file'))
   go.className='primary'
   sheet.onclose=()=>{form.reset();sheet.remove()}
   form.onsubmit=async e=>{
@@ -102,12 +102,12 @@ const boardBackup=(()=>{
      const result=await unseal(pass.value,file.files[0])
      if(!sheet.open)return
      const sections=[]
-     if(result.tiles)sections.push('Сайты и папки ('+result.tiles.length+' плиток)')
-     if(result.ice)sections.push('Оформление и поисковик')
-     if(!confirm('Заменить текущие данные из копии?\n'+sections.join('\n')+'\nТекущие значения будут перезаписаны.'))return
+     if(result.tiles)sections.push(tr('Сайты и папки (','Sites and folders (')+result.tiles.length+tr(' плиток)',' tiles)'))
+     if(result.ice)sections.push(tr('Оформление и поисковик','Appearance and search engine'))
+     if(!confirm(tr('Заменить текущие данные из копии?\n','Restore the following data?\n')+sections.join('\n')+tr('\nТекущие значения будут перезаписаны.','\nCurrent values will be overwritten.')))return
      await boardStore.set(result)
     }else{
-     if(pass.value!==repeat.value)throw Error('Пароли не совпадают')
+     if(pass.value!==repeat.value)throw Error(tr('Пароли не совпадают','Passwords do not match'))
      const file=await seal(pass.value,tiles.checked,style.checked)
      if(!sheet.open)return
      const link=el('a',sheet)
@@ -127,7 +127,7 @@ const boardBackup=(()=>{
   settings()
   const row=el('div',$('#fields'));row.className='row'
   for(const restore of [false,true]){
-   const btn=el('button',row,restore?'Восстановить':'Создать копию')
+   const btn=el('button',row,restore?tr('Восстановить','Restore'):tr('Создать копию','Back up'))
    btn.type='button';btn.onclick=()=>{dialog.close();open(restore)}
   }
  }

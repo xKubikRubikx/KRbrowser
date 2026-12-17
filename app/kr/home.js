@@ -1,8 +1,22 @@
 const $=s=>document.querySelector(s),el=(tag,parent,t)=>{let a=document.createElement(tag);a.textContent=t||'';parent.append(a);return a}
 const local=chrome.storage.local,dialog=$('dialog')
+const lang=localStorage.getItem('kr-board-lang')==='en'?'en':'ru'
+function tr(ru,en){return lang==='en'?en:ru}
+document.documentElement.lang=lang
+if(lang==='en'){
+ for(const [id,title] of Object.entries({history:'History',marks:'Bookmarks',downloads:'Downloads',fav:'My board',add:'＋ Add',cancel:'Cancel',ok:'Save'}))$('#'+id).textContent=title
+ $('#settings').title='Settings'
+ $('#q').placeholder='Search or enter an address'
+ $('#engine').options[1].textContent='Yandex'
+}
+const language=el('button',$('nav'),tr('EN','RU'))
+language.id='language'
+language.title=tr('Switch board to English','Переключить табло на русский')
+language.onclick=()=>{localStorage.setItem('kr-board-lang',tr('en','ru'));location.reload()}
+$('#settings').before(language)
 let data,drag
-function url(s){let u=new URL(/^https?:\/\//i.test(s)?s:'https://'+s);if(!/^https?:$/.test(u.protocol)||u.username||u.password)throw Error('Проверь адрес');return u.href}
-function clock(){let d=new Date();$('time').textContent=d.toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'});$('#date').textContent=d.toLocaleDateString('ru',{weekday:'long',day:'numeric',month:'long'})}
+function url(s){let u=new URL(/^https?:\/\//i.test(s)?s:'https://'+s);if(!/^https?:$/.test(u.protocol)||u.username||u.password)throw Error(tr('Проверь адрес','Check the address'));return u.href}
+function clock(){let d=new Date();$('time').textContent=d.toLocaleTimeString(lang,{hour:'2-digit',minute:'2-digit'});$('#date').textContent=d.toLocaleDateString(lang,{weekday:'long',day:'numeric',month:'long'})}
 clock();setInterval(clock,10000)
 for(let [id,path] of Object.entries({marks:'bookmarks',downloads:'downloads',history:'history'}))$('#'+id).onclick=()=>chrome.tabs.create({url:'chrome://'+path})
 $('#engine').onchange=e=>local.set({engine:e.target.selectedIndex})
@@ -13,20 +27,20 @@ let inputs=items.map(([name,value,type='text'])=>{let l=el('label',$('#fields'),
 $('#edit').onsubmit=async e=>{e.preventDefault();if($('#ok').disabled)return;$('#ok').disabled=true;try{await save(...await Promise.all(inputs.map(async a=>a.type==='file'?picture(a.files[0]):a.value.trim())));dialog.close()}catch(err){alert(err.message)}finally{$('#ok').disabled=false}}
 dialog.showModal()
 }
-async function picture(f){if(!f)return '';if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>4000000)throw Error('PNG, JPG или WebP до 4 МБ');return new Promise((r,j)=>{let a=new FileReader;a.onload=()=>r(a.result);a.onerror=j;a.readAsDataURL(f)})}
+async function picture(f){if(!f)return '';if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>4000000)throw Error(tr('PNG, JPG или WebP до 4 МБ','PNG, JPG or WebP up to 4 MB'));return new Promise((r,j)=>{let a=new FileReader;a.onload=()=>r(a.result);a.onerror=j;a.readAsDataURL(f)})}
 $('#cancel').onclick=()=>dialog.close()
-$('#settings').onclick=()=>{form('Вид табло',[['Столбцы · 1–10',data.cols,'number'],['Высота плитки · 84–220',data.size,'number'],['Акцент',data.ice,'color'],['Фон','','file']],(c,s,i,b)=>local.set({cols:Math.min(10,Math.max(1,Math.round(+c))),size:Math.min(220,Math.max(84,Math.round(+s))),ice:i,bg:b||data.bg}))
-el('button',$('#fields'),'Сбросить фон').onclick=e=>{e.preventDefault();local.remove('bg');dialog.close()}}
+$('#settings').onclick=()=>{form(tr('Вид табло','Board settings'),[[tr('Столбцы · 1–10','Columns · 1–10'),data.cols,'number'],[tr('Высота плитки · 84–220','Tile height · 84–220'),data.size,'number'],[tr('Акцент','Accent'),data.ice,'color'],[tr('Фон','Background'),'','file']],(c,s,i,b)=>local.set({cols:Math.min(10,Math.max(1,Math.round(+c))),size:Math.min(220,Math.max(84,Math.round(+s))),ice:i,bg:b||data.bg}))
+el('button',$('#fields'),tr('Сбросить фон','Reset background')).onclick=e=>{e.preventDefault();local.remove('bg');dialog.close()}}
 $('#add').onclick=()=>edit()
 async function mutate(fn){if(local.updateTiles)return local.updateTiles(fn);let {tiles=[]}=await local.get('tiles');fn(tiles);await local.set({tiles})}
-function edit(x={}){form(x.id?'Изменить сайт':'Добавить сайт',[['Адрес',x.url||''],['Название',x.name||''],['Раздел',x.group||''],['Папка',x.folder||''],['Своя иконка','','file']],async (s,n,g,f,p)=>{
+function edit(x={}){form(x.id?tr('Изменить сайт','Edit site'):tr('Добавить сайт','Add site'),[[tr('Адрес','Address'),x.url||''],[tr('Название','Name'),x.name||''],[tr('Раздел','Section'),x.group||''],[tr('Папка','Folder'),x.folder||''],[tr('Своя иконка','Custom icon'),'','file']],async (s,n,g,f,p)=>{
 let u=url(s),item={id:x.id||crypto.randomUUID(),url:u,name:n||new URL(u).hostname,group:g,folder:f,pic:p||x.pic||''}
 await mutate(a=>{let i=a.findIndex(y=>y.id===x.id);if(!x.id)a.push(item);else{
- if(i<0||JSON.stringify(a[i])!==JSON.stringify(x))throw Error('Плитка изменена в другом окне. Открой её заново.')
+ if(i<0||JSON.stringify(a[i])!==JSON.stringify(x))throw Error(tr('Плитка изменена в другом окне. Открой её заново.','This tile changed in another window. Reopen it to edit.'))
  a[i]=item
 }})})
-if(x.id)el('button',$('#fields'),'Удалить сайт').onclick=async e=>{e.preventDefault();if(confirm('Удалить плитку?')){try{await mutate(a=>{let i=a.findIndex(y=>y.id===x.id);if(i>=0){
- if(JSON.stringify(a[i])!==JSON.stringify(x))throw Error('Плитка изменена в другом окне. Открой её заново.')
+if(x.id)el('button',$('#fields'),tr('Удалить сайт','Remove site')).onclick=async e=>{e.preventDefault();if(confirm(tr('Удалить плитку?','Remove this tile?'))){try{await mutate(a=>{let i=a.findIndex(y=>y.id===x.id);if(i>=0){
+ if(JSON.stringify(a[i])!==JSON.stringify(x))throw Error(tr('Плитка изменена в другом окне. Открой её заново.','This tile changed in another window. Reopen it to edit.'))
  a.splice(i,1)
 }});dialog.close()}catch(err){alert(err.message)}}}}
 function tile(parent,x){
@@ -47,10 +61,10 @@ let board=$('#board');board.replaceChildren()
 let groups=Map.groupBy(data.tiles,x=>x.group||'');if(!groups.size)groups.set('',[])
 let names=[...groups.keys()]
 for(let [g,list] of groups){
-if(g||names.length>1){let h=el('div',board,g||'Общее');h.className='row';if(names.indexOf(g)>0)el('button',h,'↑').onclick=()=>{let seq=names.slice(),i=seq.indexOf(g);seq.splice(i,1);seq.splice(i-1,0,g);mutate(t=>t.sort((a,b)=>seq.indexOf(a.group||'')-seq.indexOf(b.group||'')))}}
+if(g||names.length>1){let h=el('div',board,g||tr('Общее','General'));h.className='row';if(names.indexOf(g)>0)el('button',h,'↑').onclick=()=>{let seq=names.slice(),i=seq.indexOf(g);seq.splice(i,1);seq.splice(i-1,0,g);mutate(t=>t.sort((a,b)=>seq.indexOf(a.group||'')-seq.indexOf(b.group||'')))}}
 let grid=el('div',board);grid.className='grid'
 for(let x of list)if(!x.folder)tile(grid,x)
 for(let [f,arr] of Map.groupBy(list.filter(x=>x.folder),x=>x.folder)){let box=el('div',grid);box.className='tile';let b=el('button',box);el('b',b,'▱  '+arr.length);el('span',b,f);b.onclick=()=>{let sub=el('div',box.parentNode);sub.className='grid';sub.style.gridColumn='1/-1';arr.forEach(x=>tile(sub,x));b.onclick=()=>sub.hidden?sub.hidden=false:sub.hidden=true}}
-if(!data.tiles.length){let box=el('div',grid);box.className='tile empty';let b=el('button',box);el('b',b,'＋');el('span',b,'Первый сайт');b.onclick=()=>edit()}
+if(!data.tiles.length){let box=el('div',grid);box.className='tile empty';let b=el('button',box);el('b',b,'＋');el('span',b,tr('Первый сайт','First site'));b.onclick=()=>edit()}
 }}
 chrome.storage.onChanged.addListener((_,a)=>{if(a==='local')draw()});draw()
