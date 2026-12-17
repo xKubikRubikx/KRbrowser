@@ -7,6 +7,8 @@ function insert(f,marker,lines){
  fs.writeFileSync(f,s.replace(marker,lines+'\n'+marker))
 }
 fs.writeFileSync('tabs/kr_media.h',fs.readFileSync(__dirname+'/kr_media.h','utf8').replaceAll('\r\n','\n'))
+fs.copyFileSync(__dirname+'/kr_media.cc','tabs/kr_media.cc')
+insert('tabs/BUILD.gn','      "tab_features.cc",','      "kr_media.cc",')
 insert('tabs/BUILD.gn','    "public/tab_features.h",','    "kr_media.h",')
 insert('tabs/tab_features.cc','#include "chrome/browser/net/http_auth_cache_status.h"','#include "chrome/browser/ui/tabs/kr_media.h"')
 insert('tabs/tab_features.cc','  // Create the HttpAuthCacheStatus','  KrMedia::CreateForWebContents(tab.GetContents());')
@@ -24,7 +26,11 @@ insert(c,'void ToolbarView::ToggleKrControls() {',`void ToolbarView::RefreshKrMe
   }
   auto* tab = GetWebContents();
   auto* media = tab ? KrMedia::FromWebContents(tab) : nullptr;
-  kr_media_->SetVisible(media && !media->items().empty());
+  const auto count = media ? media->items().size() : 0u;
+  kr_media_->SetVisible(count != 0);
+  if (count) {
+    kr_media_->SetText(u"↓ " + base::NumberToString16(count));
+  }
 }
 
 void ToolbarView::BindKrMedia(content::WebContents* tab) {
@@ -63,9 +69,14 @@ insert(c,'  struct Action {',`  auto* active = GetWebContents();
         views::BoxLayout::Orientation::kVertical, gfx::Insets(), 4));
     int number = 0;
     for (const auto& item : media->items()) {
+      const auto host = base::UTF8ToUTF16(item.url.host());
       auto label = u"↓ " + base::NumberToString16(++number) + u"  " +
-                   base::UTF8ToUTF16(item.mime) + u"  " +
-                   base::UTF8ToUTF16(item.url.host());
+                   base::UTF8ToUTF16(item.mime.substr(6));
+      if (item.body_bytes) {
+        label += u"  " + base::NumberToString16(item.body_bytes / 1024) +
+                 (ru ? u" КиБ" : u" KiB");
+      }
+      label += u"  " + host;
       auto* entry = videos->AddChildView(std::make_unique<views::LabelButton>(
           base::BindRepeating(
               [](base::WeakPtr<ToolbarView> owner, const KrMedia::Item& file) {
@@ -79,6 +90,11 @@ insert(c,'  struct Action {',`  auto* active = GetWebContents();
                 }
               },
               kr_weak_.GetWeakPtr(), item), label));
+      entry->SetTooltipText(host + u" · " + base::UTF8ToUTF16(item.mime) +
+                            (item.body_bytes
+                                 ? u" · " + base::NumberToString16(item.body_bytes) +
+                                       (ru ? u" байт" : u" bytes")
+                                 : (ru ? u" · размер неизвестен" : u" · size unknown")));
       entry->SetMinSize(gfx::Size(250, 32));
       entry->SetMaxSize(gfx::Size(288, 36));
       entry->SetEnabledTextColors(SkColorSetRGB(168, 207, 224));

@@ -22,9 +22,11 @@ function InvokeStage([string]$id,[string]$command) {
  WriteStage "$id OK"
 }
 try{
- $objects=@('views/toolbar/impl/toolbar_view','tabs/impl/tab_features','views/location_bar/impl/location_bar_view','views/tabs/common/impl/horizontal_tab_style_views','views/tabs/common/impl/vertical_tab_style_views','color/mixers/material_tab_strip_color_mixer','webui/new_tab_page/impl/new_tab_page_ui','webui/new_tab_page_third_party/impl/new_tab_page_third_party_ui') | ForEach-Object {"obj/chrome/browser/ui/$_.obj"}
+ $objects=@('views/toolbar/impl/toolbar_view','tabs/impl/tab_features','tabs/impl/kr_media','views/location_bar/impl/location_bar_view','views/tabs/common/impl/horizontal_tab_style_views','views/tabs/common/impl/vertical_tab_style_views','color/mixers/material_tab_strip_color_mixer','webui/new_tab_page/impl/new_tab_page_ui','webui/new_tab_page_third_party/impl/new_tab_page_third_party_ui') | ForEach-Object {"obj/chrome/browser/ui/$_.obj"}
+ $objects+='obj/chrome/browser/search/search/search.obj'
  InvokeStage 'kr-objects' "autoninja -C out\KR -j 8 $($objects -join ' ')"
  InvokeStage 'kr-chrome' 'autoninja -C out\KR -j 8 chrome'
  if(!(Test-Path out/KR/chrome.exe)){throw 'No chrome.exe'}
  InvokeStage 'native-test' 'node ..\smoke.cjs'
 } catch {WriteStage $_.Exception.Message;exit 1}
+

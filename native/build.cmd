@@ -15,6 +15,7 @@ if /i not "%~1"=="synced" (
  pwsh.exe -NoProfile -File sync.ps1 || exit /b 3
 )
 if not exist src\buildtools\win\gn.exe echo GN will be provisioned by hooks
+node baseline.cjs || exit /b 4
 node brand.cjs || exit /b 4
 node webui.cjs || exit /b 4
 node controls.cjs || exit /b 4
@@ -29,5 +30,6 @@ call gn gen out\KR --fail-on-unused-args || exit /b 7
 cd /d "%~dp0"
 pwsh.exe -NoProfile -File compile.ps1
 exit /b %errorlevel%
+
 
 

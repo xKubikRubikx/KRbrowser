@@ -1,0 +1,49 @@
+[
+  {
+    "file": "third_party/win_build_output/midl/chrome/updater/app/server/win/x64/updater_legacy_idl.tlb",
+    "original": "64f87297b079a37220f0715263a1023572e7aecded3db2477056a8bb0a597a4c",
+    "result": "193ac664acadcc1d728f0116288cdb23b7551bfbc1621961b7ca359feb744f5a",
+    "edits": [
+      [
+        6922,
+        134
+      ],
+      [
+        6923,
+        182
+      ],
+      [
+        8128,
+        0
+      ],
+      [
+        8129,
+        0
+      ],
+      [
+        8130,
+        0
+      ],
+      [
+        8131,
+        0
+      ],
+      [
+        10020,
+        255
+      ],
+      [
+        10021,
+        255
+      ],
+      [
+        10022,
+        255
+      ],
+      [
+        10023,
+        255
+      ]
+    ]
+  }
+]
