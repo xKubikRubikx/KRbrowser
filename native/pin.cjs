@@ -97,7 +97,7 @@ before(file,'  struct Action {',`  if (active && !browser_->GetProfile()->IsOffT
     pin->SetBackground(
         views::CreateRoundedRectBackground(SkColorSetRGB(168, 207, 224), 16));
   }`)
-before(file,'  auto* active = GetWebContents();',`  if (!browser_->GetProfile()->IsOffTheRecord() &&
+before(file,'  struct Action {',`  if (!browser_->GetProfile()->IsOffTheRecord() &&
       !browser_->GetProfile()->IsChild() &&
       chrome::IsCommandEnabled(browser_, IDC_NEW_TAB)) {
     auto* row = list->AddChildView(std::make_unique<views::View>());
@@ -144,9 +144,19 @@ before(file,'  struct Action {',`  if (active && location_bar_view_ &&
                 return;
               }
               owner->kr_widget_->Close();
-              if (owner && owner->location_bar_view()) {
-                owner->location_bar_view()->ShowPageInfoDialog();
-              }
+              base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+                  FROM_HERE,
+                  base::BindOnce(
+                      [](base::WeakPtr<ToolbarView> toolbar,
+                         content::WeakDocumentPtr document) {
+                        auto* current = document.AsRenderFrameHostIfValid();
+                        if (toolbar && current && toolbar->location_bar_view() &&
+                            toolbar->GetWebContents() &&
+                            toolbar->GetWebContents()->GetPrimaryMainFrame() == current) {
+                          toolbar->location_bar_view()->ShowPageInfoDialog();
+                        }
+                      },
+                      owner, source));
             },
             kr_weak_.GetWeakPtr(), active->GetPrimaryMainFrame()->GetWeakDocumentPtr()),
         ru ? u"Разрешения сайта" : u"Site permissions"));

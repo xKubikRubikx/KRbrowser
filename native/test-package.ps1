@@ -1,14 +1,29 @@
-param([string]$Version='0.1-dev')
+param([string]$Version='0.2-dev2',[switch]$CaptureOnly)
 $ErrorActionPreference='Stop'
+if($Version -notmatch '^[0-9]+\.[0-9]+(?:\.[0-9]+)?-dev[0-9]*$'){throw 'Invalid build name'}
 Set-Location "$PSScriptRoot\.."
 $stage=Join-Path "$PWD\work" ("package-test-"+[Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory $stage|Out-Null
 tar -xf "release/KRbrowser-$Version.zip" -C $stage
 if($LASTEXITCODE){throw 'Unpack failed'}
 $dir="$stage\KRbrowser-$Version"
+if(Test-Path "$dir\Data"){throw 'Unexpected profile in archive'}
+$files=@{}
 foreach($line in Get-Content "$dir\SHA256SUMS.txt"){
+ if($line -notmatch '^[0-9a-fA-F]{64}  [^:]+$'){throw 'Unexpected manifest format'}
  $name=$line.Substring(66)
+ if([IO.Path]::IsPathRooted($name) -or $name.Contains('..') -or $files.ContainsKey($name)){throw 'Unsafe or repeated file name'}
+ $files[$name]=$true
  if((Get-FileHash -LiteralPath "$dir\$name").Hash -ne $line.Substring(0,64)){throw "Mismatch $name"}
+}
+foreach($file in Get-ChildItem $dir -Recurse -File -Force){
+ $relative=$file.FullName.Substring($dir.Length+1)
+ if($relative -ne 'SHA256SUMS.txt' -and !$files.ContainsKey($relative)){throw "Unlisted file $relative"}
+}
+if($Version -ne '0.1-dev'){
+ foreach($item in @('KRbrowser.exe','Application\chrome.exe','Application\chrome.dll','Application\KRNet\sing-box.exe','Application\KRNet\KRNet.dll','Application\KRNet\LICENSE','Application\licenses\KRShield\attribution.json')){
+  if(!$files.ContainsKey($item)){throw "Missing required file $item"}
+ }
 }
 Add-Type -AssemblyName System.Drawing
 Add-Type -TypeDefinition @"
@@ -35,12 +50,25 @@ try{
  $r=New-Object KrWindowCapture+Rect
  if(![KrWindowCapture]::GetWindowRect($window,[ref]$r)){throw 'No window bounds'}
  $b=[Drawing.Bitmap]::new(($r.right-$r.left),($r.bottom-$r.top))
- $surface=[Drawing.Graphics]::FromImage($b)
- $dc=$surface.GetHdc()
- try{if(![KrWindowCapture]::PrintWindow($window,$dc,2)){throw 'PrintWindow failed'}}
- finally{$surface.ReleaseHdc($dc);$surface.Dispose()}
+ $ready=$false
+ for($attempt=1;$attempt -le 12;$attempt++){
+  $surface=[Drawing.Graphics]::FromImage($b)
+  $dc=$surface.GetHdc()
+  try{if(![KrWindowCapture]::PrintWindow($window,$dc,2)){throw 'PrintWindow failed'}}
+  finally{$surface.ReleaseHdc($dc);$surface.Dispose()}
+  # Confirm that the frame actually contains painted labels or icons.
+  for($y=0;$y -lt [Math]::Min($b.Height,250) -and !$ready;$y+=2){
+   for($x=0;$x -lt $b.Width;$x+=2){
+    if($b.GetPixel($x,$y).GetBrightness() -gt 0.7){$ready=$true;break}
+   }
+  }
+  if($ready){break}
+  Start-Sleep -Seconds 1
+ }
+ if(!$ready){$b.Dispose();throw 'Window capture remained blank'}
  $b.Save("$pwd\work\native-window-$Version.png",[Drawing.Imaging.ImageFormat]::Png)
  $b.Dispose()
+ if($Version -ne '0.1-dev' -and $proc.MainWindowTitle -match 'Chromium'){throw 'Legacy title in window'}
  if($proc.MainWindowTitle -notlike '*KRbrowser*'){throw 'Unexpected title'}
 }finally{
  if($proc -and !$proc.HasExited -and $proc.Path -eq "$dir\Application\chrome.exe"){
@@ -50,6 +78,7 @@ try{
 }
 $preferences=Get-Content "$dir\Data\Default\Preferences" -Raw|ConvertFrom-Json -AsHashtable
 if($preferences.autofill.payment_cvc_storage -ne $false){throw 'CVC setting missing'}
+if($CaptureOnly){'Capture only, no restart checks';return}
 if($Version -eq '0.1-dev'){
  if($preferences.session.restore_on_startup -ne 1){throw 'Missing legacy session seed'}
  'Legacy launch only. Session seed does not prove session persistence.'

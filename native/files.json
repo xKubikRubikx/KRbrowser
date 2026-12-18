@@ -18,6 +18,7 @@
     "chrome/browser/prefs/session_startup_pref.cc",
     "chrome/browser/profiles/BUILD.gn",
     "chrome/browser/search/search.cc",
+    "chrome/browser/sessions/exit_type_service.cc",
     "chrome/browser/ui/color/material_tab_strip_color_mixer.cc",
     "chrome/browser/ui/tabs/BUILD.gn",
     "chrome/browser/ui/tabs/tab_features.cc",

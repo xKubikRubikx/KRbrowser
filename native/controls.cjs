@@ -2,14 +2,15 @@ const fs=require('fs')
 process.chdir(__dirname+'/src/chrome/browser/ui/views/toolbar')
 function insert(file,anchor,lines){
  const s=fs.readFileSync(file,'utf8')
- if(s.includes(lines)|| (lines.startsWith('void ToolbarView::ToggleKrControls') && s.includes('void ToolbarView::ToggleKrControls() {')))return
+ if(s.includes(lines)|| (lines.startsWith('void ToolbarView::ToggleKrControls') && s.includes('void ToolbarView::ToggleKrControls(bool media_only) {')))return
  if(!s.includes(anchor))throw Error('Chromium toolbar changed: '+anchor)
  fs.writeFileSync(file,s.replace(anchor,lines+'\n'+anchor))
 }
 const h='toolbar_view.h',c='toolbar_view.cc'
 insert(h,'class FlexLayout;',`class BubbleDialogDelegate;
 class Widget;`)
-insert(h,'  raw_ptr<BrowserAppMenuButton> app_menu_button_',`  void ToggleKrControls();
+insert(h,'  raw_ptr<BrowserAppMenuButton> app_menu_button_',`  void ToggleKrControls(bool media_only);
+  void ShowKrPanel();
   raw_ptr<views::LabelButton> kr_button_ = nullptr;
   std::unique_ptr<views::BubbleDialogDelegate> kr_delegate_;
   std::unique_ptr<views::Widget> kr_widget_;`)
@@ -19,7 +20,7 @@ insert(c,'#include "ui/views/background.h"',`#include "base/task/single_thread_t
 #include "ui/views/layout/box_layout.h"`)
 insert(c,'  // WebUI app menu button handles these internally',`  kr_button_ = AddChildView(std::make_unique<views::LabelButton>(
       base::BindRepeating(&ToolbarView::ToggleKrControls,
-                          kr_weak_.GetWeakPtr()),
+                          kr_weak_.GetWeakPtr(), false),
       u"KR"));
   kr_button_->SetTooltipText(base::i18n::GetConfiguredLocale().starts_with("ru")
                                  ? u"Центр управления"
@@ -30,19 +31,22 @@ insert(c,'  // WebUI app menu button handles these internally',`  kr_button_ = A
   kr_button_->SetBackground(
       views::CreateRoundedRectBackground(SkColorSetRGB(41, 55, 68), 15));
 `)
-insert(c,'void ToolbarView::Init() {',`void ToolbarView::ToggleKrControls() {
+insert(c,'void ToolbarView::Init() {',`void ToolbarView::ToggleKrControls(bool media_only) {
   if (kr_widget_) {
     kr_widget_->Close();
     return;
   }
   const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
   kr_delegate_ = std::make_unique<views::BubbleDialogDelegate>(
-      kr_button_.get(), views::BubbleBorder::TOP_RIGHT);
+      media_only ? kr_media_.get() : kr_button_.get(), views::BubbleBorder::TOP_RIGHT);
   kr_delegate_->SetButtons(0);
-  kr_delegate_->SetTitle(ru ? u"Центр управления" : u"Control center");
+  kr_delegate_->SetTitle(media_only ? u"Media Hunter" :
+                         (ru ? u"Центр управления" : u"Control center"));
   kr_delegate_->set_corner_radius(22);
   kr_delegate_->SetBackgroundColor(SkColorSetRGB(27, 32, 40));
-  auto* list = kr_delegate_->SetContentsView(std::make_unique<views::View>());
+  auto* body = kr_delegate_->SetContentsView(std::make_unique<views::ScrollView>());
+  body->ClipHeightTo(0, media_only ? 300 : 480);
+  auto* list = body->SetContents(std::make_unique<views::View>());
   list->SetLayoutManager(std::make_unique<views::BoxLayout>(
       views::BoxLayout::Orientation::kVertical, gfx::Insets(), 6));
   struct Action {
@@ -87,6 +91,10 @@ insert(c,'void ToolbarView::Init() {',`void ToolbarView::ToggleKrControls() {
     item->SetBackground(
         views::CreateRoundedRectBackground(SkColorSetRGB(38, 46, 57), 16));
   }
+  ShowKrPanel();
+}
+
+void ToolbarView::ShowKrPanel() {
   kr_widget_ = views::BubbleDialogDelegate::CreateBubble(
       kr_delegate_.get(), base::BindOnce(
           [](base::WeakPtr<ToolbarView> toolbar, views::Widget::ClosedReason) {

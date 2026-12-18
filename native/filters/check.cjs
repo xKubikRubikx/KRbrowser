@@ -34,6 +34,7 @@ for(const sub of ['services/network/public/mojom','chrome/common']){
  }
 }
 const checks=[
+ ['chrome/browser/sessions','impl','exit_type_service'],
  ['chrome/browser/prefs','util_impl','session_startup_pref'],
  ['chrome/browser','core','chrome_content_browser_client'],
  ['third_party/blink/renderer/core','core','frame_painter'],

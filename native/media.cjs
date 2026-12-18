@@ -14,13 +14,13 @@ insert('tabs/tab_features.cc','#include "chrome/browser/net/http_auth_cache_stat
 insert('tabs/tab_features.cc','  // Create the HttpAuthCacheStatus','  KrMedia::CreateForWebContents(tab.GetContents());')
 insert('tabs/tab_features.cc','  http_auth_cache_status_ = std::make_unique<HttpAuthCacheStatus>(new_contents);','  KrMedia::CreateForWebContents(new_contents);')
 const h='views/toolbar/toolbar_view.h',c='views/toolbar/toolbar_view.cc'
-insert(h,'  void ToggleKrControls();',`  raw_ptr<views::LabelButton> kr_media_ = nullptr;
+insert(h,'  void ToggleKrControls(bool media_only);',`  raw_ptr<views::LabelButton> kr_media_ = nullptr;
   base::CallbackListSubscription kr_media_subscription_;
   void RefreshKrMedia();
   void BindKrMedia(content::WebContents* tab);`)
 insert(c,'#include "ui/views/background.h"',`#include "chrome/browser/ui/tabs/kr_media.h"
 #include "base/strings/string_number_conversions.h"`)
-insert(c,'void ToolbarView::ToggleKrControls() {',`void ToolbarView::RefreshKrMedia() {
+insert(c,'void ToolbarView::ToggleKrControls(bool media_only) {',`void ToolbarView::RefreshKrMedia() {
   if (!kr_media_) {
     return;
   }
@@ -48,7 +48,7 @@ void ToolbarView::BindKrMedia(content::WebContents* tab) {
 `)
 insert(c,'  kr_button_ = AddChildView',`  kr_media_ = AddChildView(std::make_unique<views::LabelButton>(
       base::BindRepeating(&ToolbarView::ToggleKrControls,
-                          kr_weak_.GetWeakPtr()), u"↓"));
+                          kr_weak_.GetWeakPtr(), true), u"↓"));
   kr_media_->SetTooltipText(u"Media Hunter");
   kr_media_->SetMinSize(gfx::Size(32, 30));
   kr_media_->SetHorizontalAlignment(gfx::ALIGN_CENTER);
@@ -61,12 +61,12 @@ s=s.replace('// KR_MEDIA_UPDATE\nvoid ToolbarView::Update(WebContents* tab) {','
 fs.writeFileSync(c,s)
 insert(c,'  struct Action {',`  auto* active = GetWebContents();
   auto* media = active ? KrMedia::FromWebContents(active) : nullptr;
-  if (media && !media->items().empty()) {
-    auto* scroll = list->AddChildView(std::make_unique<views::ScrollView>());
-    scroll->ClipHeightTo(0, 144);
-    auto* videos = scroll->SetContents(std::make_unique<views::View>());
-    videos->SetLayoutManager(std::make_unique<views::BoxLayout>(
-        views::BoxLayout::Orientation::kVertical, gfx::Insets(), 4));
+  if (media_only) {
+    if (!media || media->items().empty()) {
+      kr_delegate_.reset();
+      return;
+    }
+    auto* videos = list;
     int number = 0;
     for (const auto& item : media->items()) {
       const auto host = base::UTF8ToUTF16(item.url.host());
@@ -97,7 +97,11 @@ insert(c,'  struct Action {',`  auto* active = GetWebContents();
                                  : (ru ? u" · размер неизвестен" : u" · size unknown")));
       entry->SetMinSize(gfx::Size(250, 32));
       entry->SetMaxSize(gfx::Size(288, 36));
-      entry->SetEnabledTextColors(SkColorSetRGB(168, 207, 224));
+      entry->SetEnabledTextColors(SkColorSetRGB(203, 228, 241));
+      entry->SetBackground(
+          views::CreateRoundedRectBackground(SkColorSetRGB(40, 53, 66), 16));
     }
+    ShowKrPanel();
+    return;
   }`)
 insert(c,'#include "chrome/browser/ui/tabs/kr_media.h"','#include "ui/views/controls/scroll_view.h"')

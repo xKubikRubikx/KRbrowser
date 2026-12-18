@@ -1,10 +1,10 @@
-param([string]$Version='0.1-dev')
+param([string]$Version='0.2-dev2')
 $ErrorActionPreference='Stop'
 if($Version -notmatch '^[0-9]+\.[0-9]+(?:\.[0-9]+)?-dev[0-9]*$'){throw 'Not a development version'}
 $root=(Resolve-Path "$PSScriptRoot\..").Path
 $from="$PSScriptRoot\src\out\KR"
 $to="$root\release\KRbrowser-$Version"
-if(Test-Path $to){throw 'Existing version will not be overwritten'}
+if((Test-Path $to) -or (Test-Path "$to.zip")){throw 'Existing version will not be overwritten'}
 if((Get-Item "$from\chrome.exe").VersionInfo.ProductName -ne 'KRbrowser'){throw 'Unexpected executable identity'}
 if(Get-Process siso -ErrorAction SilentlyContinue){throw 'Build still running'}
 $dir="$to\Application"
@@ -13,9 +13,16 @@ $files=@('chrome.exe','chrome.dll','chrome_elf.dll','chrome_wer.dll','chrome_pro
 foreach($file in $files){Copy-Item -LiteralPath "$from\$file" -Destination $dir}
 Copy-Item "$from\*.manifest" $dir
 Copy-Item "$from\locales\*.pak" "$dir\locales"
-foreach($folder in @('resources','IwaKeyDistribution','hyphen-data','MEIPreload','angledata','KRNet','licenses')){
+foreach($folder in @('resources','IwaKeyDistribution','hyphen-data','MEIPreload','angledata')){
  if(Test-Path "$from\$folder"){Copy-Item -LiteralPath "$from\$folder" -Destination $dir -Recurse}
 }
+foreach($folder in @('KRNet','licenses\KRShield')){
+ New-Item -ItemType Directory -Path "$dir\$folder" -Force|Out-Null
+}
+foreach($file in @('KRNet.exe','KRNet.dll','KRNet.deps.json','KRNet.runtimeconfig.json','System.Security.Cryptography.ProtectedData.dll','sing-box.exe','libcronet.dll','LICENSE')){
+ Copy-Item -LiteralPath "$from\KRNet\$file" -Destination "$dir\KRNet"
+}
+Copy-Item -LiteralPath "$PSScriptRoot\filters\README.md","$from\licenses\KRShield\attribution.json" -Destination "$dir\licenses\KRShield"
 Copy-Item "$PSScriptRoot\src\LICENSE" "$to\LICENSE-Chromium.txt"
 Copy-Item "$PSScriptRoot\preview.txt" "$to\README.txt"
 & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/out:$to\KRbrowser.exe" "/win32icon:$root\logo.ico" "$PSScriptRoot\Launcher.cs"
