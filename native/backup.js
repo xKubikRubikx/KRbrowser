@@ -2,7 +2,7 @@
 const boardBackup=(()=>{
  const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true})
  const magic=enc.encode('KRBOARD1')
- const defaults={tiles:[],engine:0,cols:5,size:112,ice:'#a8cfe0',bg:''}
+ const defaults={tiles:[],engine:0,cols:5,size:112,ice:'#a8cfe0',bg:'',dim:55}
  const invalid=()=>{throw Error(tr('Неподдерживаемый формат копии табло','Unsupported board backup format'))}
  async function derive(password,salt,usage){
   const bytes=enc.encode(password)
@@ -35,7 +35,9 @@ const boardBackup=(()=>{
    const {cols,size,ice,engine,bg}=record.appearance
    if(!Number.isInteger(cols)||cols<1||cols>10||!Number.isInteger(size)||size<84||size>220||
       typeof ice!=='string'||!/^#[0-9a-f]{6}$/i.test(ice)||![0,1,2].includes(engine))invalid()
-   Object.assign(result,{cols,size,ice,engine,bg:checkImage(bg)})
+   const dim=record.appearance.dim??55
+   if(!Number.isInteger(dim)||dim<15||dim>90)invalid()
+   Object.assign(result,{cols,size,ice,engine,dim,bg:checkImage(bg)})
   }
   return result
  }

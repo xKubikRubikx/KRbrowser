@@ -11,6 +11,11 @@ const server=http.createServer((req,res)=>{
   res.writeHead(302,{Location:'http://'+domains[0]+':'+server.address().port+'/asset/redirect'})
   return res.end()
  }
+ if(req.url==='/results'){
+  res.setHeader('Content-Type','text/html')
+  res.end('<ul><li class="serp-item" id="paid"><a class="OrganicTitle-Link" href="https://yabs.yandex.ru/count/fixture">Ad</a></li><li class="serp-item" id="real"><a class="OrganicTitle-Link" href="https://vk.ru/">Real</a><a href="https://yabs.yandex.ru/count/fixture">Ad footer</a></li></ul>')
+  return
+ }
  if(req.url==='/page'){
   res.setHeader('Content-Type','text/html')
   return res.end('<title>KR network fixture</title><body><p id="story">Article</p><div id="ad-slot">Banner</div><div class="ad-slot">Box</div><button>Next</button></body>')
@@ -63,6 +68,15 @@ const server=http.createServer((req,res)=>{
    console.log('Unfiltered control: all five requests received by loopback server')
    return
   }
+  const search=await context.newPage()
+  await search.goto('http://yandex.ru:'+port+'/results')
+  await search.locator('#paid').waitFor({state:'hidden',timeout:7000})
+  assert.equal(await search.locator('#paid').count(),1)
+  assert(await search.locator('#real .OrganicTitle-Link').isVisible())
+  await search.goto('http://news.kr.test:'+port+'/results')
+  assert(await search.locator('#paid').isVisible())
+  await search.close()
+  console.log('Yandex ad scope and organic results OK')
   const board=await context.newPage()
   await board.goto('chrome://new-tab-page-third-party/')
   await board.getByText('Защита',{exact:true}).click()

@@ -10,9 +10,13 @@ const dir='resources/kr/'
 fs.mkdirSync(dir,{recursive:true})
 const base='../../../../app/kr/'
 for(const f of ['32.png','home.html','ui.css'])fs.copyFileSync(base+f,dir+f)
+fs.appendFileSync(dir+'ui.css','\n'+fs.readFileSync(__dirname+'/palette.css','utf8'))
 const js=fs.readFileSync(base+'home.js','utf8').replace('chrome.storage.local','boardStore')
  .replace("chrome.tabs.create({url:'chrome://'+path})","location.assign('chrome://'+path)")
  .replace("chrome.runtime.getURL('_favicon/?size=64&pageUrl='+encodeURIComponent(x.url))","('chrome://favicon2/?size=64&pageUrl='+encodeURIComponent(x.url))")
+ .replace(/\$\('#settings'\)\.onclick=[\s\S]*?(?=\$\('#add'\)\.onclick)/,()=>fs.readFileSync(__dirname+'/palette.js','utf8')+'\n')
+ .replace("bg:'',engine:0","bg:'',dim:55,engine:0")
+ .replace(/let st=document.body.style;.*$/m,"paintBoard(data)")
  .replace(/chrome.storage.onChanged.addListener.*$/m,'draw()')
 if(js.includes('chrome.'))throw Error('Extension dependency')
 fs.writeFileSync(dir+'home.js',fs.readFileSync(__dirname+'/storage.js','utf8')+'\n'+js+'\n;'+fs.readFileSync(__dirname+'/backup.js','utf8'))

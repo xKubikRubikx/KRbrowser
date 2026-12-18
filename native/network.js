@@ -15,6 +15,10 @@
    window.chrome.send('krNetwork',[id,command])
   })
  }
+ window.krApplyAccent=async rgb=>{
+  const result=await call({op:'window-accent',rgb})
+  if(!result.ok)throw Error(tr('Тема окна недоступна. Проверь тему расширения и политики.','Window theme unavailable. Check extension themes and policies.'))
+ }
  const open=el('button',$('nav'),'VPN')
  open.id='krVpn'
  $('#language').before(open)

@@ -24,6 +24,17 @@ void ChromeRenderFrameObserver::SetKrCosmeticFiltering(
     for (auto block : kRules) {
       css.append(block);
     }
+    // Yandex search places paid download promotions beside ordinary results.
+    // Match only paid title links. Never hide an organic result for including
+    // an unrelated tracking link further down the snippet.
+    const GURL page(document.Url());
+    if (page.DomainIs("yandex.ru") || page.DomainIs("ya.ru")) {
+      css.append(
+          "li.serp-item:has(.OrganicTitle a[href^='https://yabs.yandex.ru/count/']),"
+          "li.serp-item:has(a.OrganicTitle-Link[href^='https://yabs.yandex.ru/count/']),"
+          "a[href^='https://yabs.yandex.ru/count/']"
+          "{display:none!important}");
+    }
     kr_style_ = document.InsertStyleSheet(blink::WebString::FromLatin1(css),
                                            nullptr, blink::WebCssOrigin::kUser);
   }

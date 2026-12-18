@@ -20,7 +20,7 @@ let str=fs.readFileSync(modes,'utf8')
 if(str.includes(a))fs.writeFileSync(modes,str.replaceAll(a,a.replace('Chromium','KRbrowser')))
 }
 edit(modes,'.direct_launch_url_scheme = "chromium"','.direct_launch_url_scheme = "krbrowser"')
-edit('browser/ui/color/material_tab_strip_color_mixer.cc','  // TODO(tbergquist):',`  if (dark_mode && !key.custom_theme && !ShouldApplyHighContrastColors(key)) {
+edit('browser/ui/color/material_tab_strip_color_mixer.cc','  // TODO(tbergquist):',`  if (dark_mode && !key.custom_theme && !key.user_color && !ShouldApplyHighContrastColors(key)) {
     mixer[ui::kColorFrameActive] = {SkColorSetRGB(16, 18, 22)};
     mixer[kColorTabBackgroundActiveFrameActive] = {SkColorSetRGB(48, 55, 65)};
     mixer[kColorDetachedTabBackgroundActiveFrameActive] = {

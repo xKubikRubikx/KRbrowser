@@ -28,6 +28,8 @@
 #include "base/values.h"
 #include "base/win/scoped_handle.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/themes/theme_service.h"
+#include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
 #include "components/prefs/pref_service.h"
@@ -298,6 +300,25 @@ class KrNetworkHandler final : public content::WebUIMessageHandler {
     if (!op || ((*op != "status" && *op != "list") &&
                 !contents->GetPrimaryMainFrame()->HasTransientUserActivation())) {
       Reply(token, Error("gesture-required"));
+      return;
+    }
+    if (*op == "window-accent") {
+      auto* service = ThemeServiceFactory::GetForProfile(profile);
+      const auto rgb = cmd.FindInt("rgb");
+      if (!service || service->UsingPolicyTheme() || service->UsingExtensionTheme() ||
+          !rgb || *rgb < -1 || *rgb > 0xffffff) {
+        Reply(token, Error("theme-unavailable"));
+        return;
+      }
+      if (*rgb == -1) {
+        service->SetUserColor(std::nullopt);
+      } else {
+        service->SetUserColor(SkColorSetRGB((*rgb >> 16) & 255,
+                                           (*rgb >> 8) & 255, *rgb & 255));
+      }
+      base::DictValue result;
+      result.Set("ok", true);
+      Reply(token, std::move(result));
       return;
     }
     if (!profile->GetUserData(&kSessionKey)) {

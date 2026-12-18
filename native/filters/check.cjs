@@ -34,6 +34,8 @@ for(const sub of ['services/network/public/mojom','chrome/common']){
  }
 }
 const checks=[
+ ['chrome/browser/ui/webui/settings','impl','settings_localized_strings_provider'],
+ ['components/autofill/core/browser','browser','payments_autofill_table'],
  ['chrome/browser/sessions','impl','exit_type_service'],
  ['chrome/browser/prefs','util_impl','session_startup_pref'],
  ['chrome/browser','core','chrome_content_browser_client'],
@@ -49,7 +51,7 @@ const checks=[
  ['chrome/browser/ui/webui/new_tab_page_third_party','impl','kr_network']
 ]
 for(const [dir,target,name] of checks){
- const source=path.join(stage,dir,name==='frame_painter'?'paint':name==='dark_mode_filter'?'graphics':'',name+'.cc')
+ const source=path.join(stage,dir,name==='payments_autofill_table'?'webdata/payments':name==='frame_painter'?'paint':name==='dark_mode_filter'?'graphics':'',name+'.cc')
  if(!fs.existsSync(source))throw Error('Missing staged source '+source)
  if(process.argv[3]&&process.argv[3]!==name)continue
  const ninja=fs.readFileSync('obj/'+dir+'/'+target+'.ninja','utf8')

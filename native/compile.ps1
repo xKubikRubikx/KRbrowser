@@ -25,6 +25,9 @@ try{
  $objects=@('views/toolbar/impl/toolbar_view','tabs/impl/tab_features','tabs/impl/kr_media','views/location_bar/impl/location_bar_view','views/tabs/common/impl/horizontal_tab_style_views','views/tabs/common/impl/vertical_tab_style_views','color/mixers/material_tab_strip_color_mixer','webui/new_tab_page/impl/new_tab_page_ui','webui/new_tab_page_third_party/impl/new_tab_page_third_party_ui') | ForEach-Object {"obj/chrome/browser/ui/$_.obj"}
  $objects+='obj/chrome/browser/search/search/search.obj'
  $objects+=@(
+  'obj/chrome/browser/download/impl/download_target_determiner.obj',
+  'obj/chrome/browser/ui/webui/settings/impl/settings_localized_strings_provider.obj',
+  'obj/components/autofill/core/browser/browser/payments_autofill_table.obj',
   'obj/chrome/browser/sessions/impl/exit_type_service.obj',
   'obj/chrome/browser/prefs/util_impl/session_startup_pref.obj',
   'obj/chrome/browser/core/chrome_content_browser_client.obj',
