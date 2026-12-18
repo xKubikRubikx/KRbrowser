@@ -156,3 +156,8 @@
  controls()
 })()
 
+// Called only by the toolbar after the trusted new-tab document has loaded.
+window.krOpenPanel=panel=>{
+ const id=new Map([[1,'krVpn'],[2,'krShieldOpen'],[3,'krColorsOpen']]).get(panel)
+ if(id&&!document.querySelector('dialog[open]'))document.getElementById(id)?.click()
+}

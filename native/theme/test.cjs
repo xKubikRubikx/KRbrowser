@@ -14,7 +14,7 @@ const server=http.createServer()
   res.end(`<style>body{margin:0;background:white;color:black}img,video{position:absolute;width:320px;height:180px;top:100px}img{left:0}video{left:320px}button{background:#eee;color:#111}section{position:absolute;top:0;left:480px;width:160px;height:90px;background:white;color-scheme:light dark}@media(prefers-color-scheme:dark){section{background:#162738}}</style><h2>KRbrowser</h2><button>Кнопка</button><input placeholder="Текст"><section></section><img src="/img"><video muted preload="auto" src="/movie"></video>`)
  })
  await new Promise(r=>server.listen(0,'127.0.0.1',r))
- const context=await chromium.launchPersistentContext(profile,{executablePath,headless:true,chromiumSandbox:true,ignoreDefaultArgs:true,viewport:{width:640,height:300},args:['--headless=new','--no-first-run','--no-default-browser-check','--remote-debugging-pipe','--user-data-dir='+profile,'--lang=ru']})
+ const context=await chromium.launchPersistentContext(profile,{executablePath,headless:true,colorScheme:null,chromiumSandbox:true,ignoreDefaultArgs:true,viewport:{width:640,height:300},args:['--headless=new','--no-first-run','--no-default-browser-check','--remote-debugging-pipe','--user-data-dir='+profile,'--lang=ru']})
  try{
   const p=await context.newPage(),control=await context.newCDPSession(p)
   await p.goto('http://127.0.0.1:'+server.address().port)
@@ -29,7 +29,7 @@ const server=http.createServer()
     await p.emulateMedia({colorScheme:mode===1?'light':'dark'})
    }else{
     await board.bringToFront()
-    await board.getByText('Цвета сайтов',{exact:true}).click()
+    await board.getByRole('button',{name:'Цвета сайтов',exact:true}).click()
     await board.locator('#krAppearance .primary:enabled').waitFor()
     await board.locator('#krAppearance select').selectOption(''+mode)
     if(mode!==2){
@@ -46,7 +46,7 @@ const server=http.createServer()
    const pixel=async(left,top)=>[...await sharp(raw).extract({left,top,width:1,height:1}).removeAlpha().raw().toBuffer()]
    const hash=async left=>crypto.createHash('sha256').update(await sharp(raw).extract({left,top:104,width:312,height:172}).raw().toBuffer()).digest('hex')
    const info={page:await pixel(400,50),auto:await pixel(500,50),img:await hash(4),video:await hash(324)}
-   console.log(mode,brightness,contrast,info.page,info.auto)
+   console.log(mode,brightness,contrast,info.page,info.auto,await p.evaluate(()=>[matchMedia('(prefers-color-scheme: dark)').matches,getComputedStyle(document.querySelector('section')).backgroundColor]))
    return info
   }
   const original=await snapshot(2),automatic=await snapshot(0),forced=await snapshot(1)

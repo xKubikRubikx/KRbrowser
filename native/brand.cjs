@@ -37,3 +37,14 @@ edit('browser/ui/color/material_tab_strip_color_mixer.cc','  // TODO(tbergquist)
 
 const grd='app/chromium_strings.grd'
 fs.writeFileSync(grd,fs.readFileSync(grd,'utf8').replace(/(<message name="IDS_(?:SHORT_)?PRODUCT_NAME"[^>]*>\s*)Chromium(\s*<\/message>)/g,'$1KRbrowser$2'))
+
+// The Windows window title and the accessible title are separate localized
+// resources. Only touch title formats containing a page placeholder and brand.
+const titles=fs.readFileSync(grd,'utf8').replace(
+ /(<message name="IDS_(?:ACCESSIBLE_)?BROWSER_WINDOW_TITLE_FORMAT"[^>]*>)([\s\S]*?)(<\/message>)/g,
+ (whole,tag,body,end)=>{
+  if(!body.includes('Chromium'))return whole
+  if(!body.includes('name="PAGE_TITLE"')||!body.includes('$1'))throw Error('Unexpected window format')
+  return tag.replace(/>$/,' translateable="false">')+body.replace('Chromium','KRbrowser').replace(' - ',' – ')+end
+ })
+fs.writeFileSync(grd,titles)

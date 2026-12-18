@@ -12,7 +12,7 @@ async function fixture(text){
  const hits=[]
  const all=new Set()
  const s=http.createServer((req,res)=>{
-  if(req.url.includes('/probe-'))hits.push(req.url)
+  if(req.url.includes('/probe-')){hits.push(req.url);console.log(text,req.method,req.url,req.headers['sec-fetch-dest'])}
   res.setHeader('Cache-Control','no-store')
   res.setHeader('Connection','close')
   res.end(text)
@@ -21,8 +21,15 @@ async function fixture(text){
  s.on('connect',(req,sock)=>{
   if(!req.url.startsWith('edge.kr.test:'))return sock.destroy()
   sock.write('HTTP/1.1 200 Connection Established\r\n\r\n')
-  sock.once('data',d=>{
-   if(d.includes('/probe-'))hits.push(req.url)
+  let header=''
+  sock.on('data',function receive(d){
+   header+=d.toString('latin1')
+   if(header.length>16384)return sock.destroy()
+   if(!header.includes('\r\n\r\n'))return
+   sock.off('data',receive)
+   // A favicon request can contain the probe URL in Referer.
+   const target=header.split('\r\n',1)[0].split(' ')[1]
+   if(/^\/probe-[a-z]+$/.test(target)){hits.push(target);console.log(text,'tunnel',target)}
    sock.end('HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: '+text.length+'\r\n\r\n'+text)
   })
  })
@@ -136,4 +143,4 @@ async function corePort(){
   assert(!final.webrtc?.ip_handling_policy)
   console.log('Native UI restart lock, reconnect, child failure, explicit disconnect, clean prefs OK')
  }finally{await closeContext();direct.close();upstream.close()}
-})().catch(e=>{console.error(e.message.slice(0,430));process.exitCode=1})
+})().catch(e=>{console.error(e.stack.slice(0,540));process.exitCode=1})

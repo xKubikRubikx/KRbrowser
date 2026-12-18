@@ -20,16 +20,20 @@ before(file,'#include "content/public/browser/web_contents.h"',`#include "base/v
 before(file,'void ToolbarView::RefreshKrMedia() {',`namespace {
 
 // Send only to the requested internal document, never via URL parameters.
-class KrPinRequest final : public content::WebContentsObserver,
-                           public content::WebContentsUserData<KrPinRequest> {
+class KrBoardRequest final : public content::WebContentsObserver,
+                           public content::WebContentsUserData<KrBoardRequest> {
  public:
   inline static constexpr int kUserDataKey = 0;
-  KrPinRequest(content::WebContents* tab, const GURL& url,
+  KrBoardRequest(content::WebContents* tab, const GURL& url,
                const std::u16string& title)
       : content::WebContentsObserver(tab),
-        content::WebContentsUserData<KrPinRequest>(*tab),
+        content::WebContentsUserData<KrBoardRequest>(*tab),
         url_(url.spec()), title_(base::UTF16ToUTF8(title)) {}
-  ~KrPinRequest() override = default;
+  KrBoardRequest(content::WebContents* tab, int panel)
+      : content::WebContentsObserver(tab),
+        content::WebContentsUserData<KrBoardRequest>(*tab),
+        panel_(panel) {}
+  ~KrBoardRequest() override = default;
 
   void DocumentOnLoadCompletedInPrimaryMainFrame() override {
     auto* tab = web_contents();
@@ -37,14 +41,19 @@ class KrPinRequest final : public content::WebContentsObserver,
     auto* ui = tab->GetWebUI();
     if (ui && ui->CanCallJavascript() &&
         tab->GetLastCommittedURL() == GURL(chrome::kChromeUINewTabPageThirdPartyURL)) {
-      ui->CallJavascriptFunctionUnsafe("krOfferPin", base::ValueView(url_),
-                                       base::ValueView(title_));
+      if (panel_) {
+        ui->CallJavascriptFunctionUnsafe("krOpenPanel", base::ValueView(panel_));
+      } else {
+        ui->CallJavascriptFunctionUnsafe("krOfferPin", base::ValueView(url_),
+                                         base::ValueView(title_));
+      }
     }
     url_.clear();
     title_.clear();
   }
 
  private:
+  int panel_ = 0;
   std::string url_;
   std::string title_;
 };
@@ -77,7 +86,7 @@ before(file,'  struct Action {',`  if (active && !browser_->GetProfile()->IsOffT
               if (auto* tab = chrome::AddAndReturnTabAt(
                       window.get(), GURL(chrome::kChromeUINewTabPageThirdPartyURL),
                       -1, true)) {
-                KrPinRequest::CreateForWebContents(tab, url, title);
+                KrBoardRequest::CreateForWebContents(tab, url, title);
               }
             },
             kr_weak_.GetWeakPtr(), active->GetPrimaryMainFrame()->GetWeakDocumentPtr()),
@@ -87,4 +96,63 @@ before(file,'  struct Action {',`  if (active && !browser_->GetProfile()->IsOffT
     pin->SetEnabledTextColors(SkColorSetRGB(16, 18, 22));
     pin->SetBackground(
         views::CreateRoundedRectBackground(SkColorSetRGB(168, 207, 224), 16));
+  }`)
+before(file,'  auto* active = GetWebContents();',`  if (!browser_->GetProfile()->IsOffTheRecord() &&
+      !browser_->GetProfile()->IsChild() &&
+      chrome::IsCommandEnabled(browser_, IDC_NEW_TAB)) {
+    auto* row = list->AddChildView(std::make_unique<views::View>());
+    auto* layout = row->SetLayoutManager(std::make_unique<views::BoxLayout>(
+        views::BoxLayout::Orientation::kHorizontal, gfx::Insets(), 6));
+    layout->SetDefaultFlex(1);
+    for (int panel : {1, 2, 3}) {
+      const auto* text = panel == 1 ? u"VPN"
+                         : panel == 2 ? (ru ? u"Защита" : u"Shield")
+                                      : (ru ? u"Цвета" : u"Colors");
+      auto* shortcut = row->AddChildView(std::make_unique<views::LabelButton>(
+          base::BindRepeating(
+              [](base::WeakPtr<ToolbarView> owner, int selected) {
+                if (!owner || !owner->kr_widget_) {
+                  return;
+                }
+                auto window = owner->browser_->GetWeakPtr();
+                owner->kr_widget_->Close();
+                if (window && chrome::IsCommandEnabled(window.get(), IDC_NEW_TAB)) {
+                  if (auto* tab = chrome::AddAndReturnTabAt(
+                          window.get(), GURL(chrome::kChromeUINewTabPageThirdPartyURL),
+                          -1, true)) {
+                    KrBoardRequest::CreateForWebContents(tab, selected);
+                  }
+                }
+              },
+              kr_weak_.GetWeakPtr(), panel), text));
+      shortcut->SetMinSize(gfx::Size(76, 36));
+      shortcut->SetHorizontalAlignment(gfx::ALIGN_CENTER);
+      shortcut->SetEnabledTextColors(SkColorSetRGB(199, 228, 242));
+      shortcut->SetBackground(
+          views::CreateRoundedRectBackground(SkColorSetRGB(43, 58, 71), 18));
+    }
+  }`)
+before(file,'  struct Action {',`  if (active && location_bar_view_ &&
+      active->GetLastCommittedURL().SchemeIsHTTPOrHTTPS()) {
+    auto* permissions = list->AddChildView(std::make_unique<views::LabelButton>(
+        base::BindRepeating(
+            [](base::WeakPtr<ToolbarView> owner, content::WeakDocumentPtr source) {
+              auto* frame = source.AsRenderFrameHostIfValid();
+              if (!owner || !owner->kr_widget_ || !frame ||
+                  !owner->GetWebContents() ||
+                  owner->GetWebContents()->GetPrimaryMainFrame() != frame) {
+                return;
+              }
+              owner->kr_widget_->Close();
+              if (owner && owner->location_bar_view()) {
+                owner->location_bar_view()->ShowPageInfoDialog();
+              }
+            },
+            kr_weak_.GetWeakPtr(), active->GetPrimaryMainFrame()->GetWeakDocumentPtr()),
+        ru ? u"Разрешения сайта" : u"Site permissions"));
+    permissions->SetMinSize(gfx::Size(250, 36));
+    permissions->SetHorizontalAlignment(gfx::ALIGN_CENTER);
+    permissions->SetEnabledTextColors(SkColorSetRGB(231, 240, 246));
+    permissions->SetBackground(
+        views::CreateRoundedRectBackground(SkColorSetRGB(38, 46, 57), 16));
   }`)

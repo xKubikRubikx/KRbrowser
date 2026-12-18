@@ -33,7 +33,7 @@ const server=http.createServer((req,res)=>{
  res.end('<title>'+name+'</title><form method="post" action="/login"><button>Sign in</button></form><a href="/clip.mp4" download>Save MP4</a>')
 })
 function nativeAction(action){
- return execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',path.resolve('native/media-uia.ps1'),'-Action',action,'-Profile',profile,'-WindowTitle',name,...(reference?['-Reference']:[])],{windowsHide:true,timeout:30000,encoding:'utf8'})
+ return execFileSync('pwsh.exe',['-NoProfile','-NonInteractive','-File',path.resolve('native/media-uia.ps1'),'-Action',action,'-Profile',profile,'-WindowTitle',name,...(reference?['-Reference']:[])],{windowsHide:true,timeout:30000,encoding:'utf8'})
 }
 ;(async()=>{
  assert(fs.existsSync(exe),'Missing binary: '+exe)

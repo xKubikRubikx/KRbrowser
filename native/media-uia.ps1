@@ -34,7 +34,12 @@ function Invoke-KrTestButton([string]$pattern){
   }
   Start-Sleep -Milliseconds 200
  }while((Get-Date) -lt $deadline)
- throw "Button not found in isolated test: $pattern"
+ $names=foreach($win in $ui::RootElement.FindAll($scope::Children,$byProcess)){
+  foreach($b in $win.FindAll($scope::Descendants,$button)){
+   "$($b.Current.Name)=$($b.Current.IsOffscreen)"
+  }
+ }
+ throw "Button not found in isolated test: $pattern ($($names -join ', '))"
 }
 $script:seen=$false
 if($Action -eq 'absent'){
@@ -42,7 +47,8 @@ if($Action -eq 'absent'){
  if(Find-KrMediaButton '^\u2193 \d+$'){throw 'Unexpected media indicator'}
  if(!$script:seen){throw 'Test window not accessible'}
 }else{
+ Start-Sleep -Milliseconds 900
  Invoke-KrTestButton '^\u2193 1$'
+ Start-Sleep -Milliseconds 650
  Invoke-KrTestButton '^\u2193 1\s+mp4\s'
 }
-

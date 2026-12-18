@@ -1,5 +1,6 @@
 ;(()=>{
  const siteStyle=el('button',$('nav'),tr('Цвета сайтов','Site colors'))
+ siteStyle.id='krColorsOpen'
  $('#language').before(siteStyle)
  const popup=el('dialog',document.body)
  popup.id='krAppearance'

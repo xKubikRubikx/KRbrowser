@@ -1,5 +1,6 @@
  // Uses the authenticated WebUI binding. No page URLs or request logs leave the profile.
  const shieldButton=el('button',$('nav'),tr('Защита','Shield'))
+ shieldButton.id='krShieldOpen'
  $('#language').before(shieldButton)
  const shield=el('dialog',document.body)
  shield.id='krShield'
