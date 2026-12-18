@@ -3,6 +3,7 @@ param(
  [string]$Profile,[string]$WindowTitle,[switch]$Reference
 )
 $ErrorActionPreference='Stop'
+[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
 $ui=[System.Windows.Automation.AutomationElement]
 $scope=[System.Windows.Automation.TreeScope]
@@ -29,7 +30,11 @@ function Invoke-KrTestButton([string]$pattern){
  do {
   $found=Find-KrMediaButton $pattern
   if($found -and $script:seen){
-   $found.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+   if($found.Current.Name -match '^\u2193 1$' -and $found.Current.IsKeyboardFocusable){
+      $found.SetFocus()
+      Start-Sleep -Milliseconds 125
+     }
+     $found.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
    return
   }
   Start-Sleep -Milliseconds 200

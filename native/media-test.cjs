@@ -2,7 +2,7 @@
 const {chromium}=require('playwright-core')
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http')
 const {createHash,randomUUID}=require('node:crypto'),assert=require('node:assert/strict')
-const {execFileSync}=require('node:child_process')
+const invokeUI=require('node:util').promisify(require('node:child_process').execFile)
 const sha=data=>createHash('sha256').update(data).digest('hex')
 const reference=process.argv.includes('--reference')
 const exe=path.resolve(reference?'app/core/chrome.exe':'native/src/out/KR/chrome.exe')
@@ -33,7 +33,7 @@ const server=http.createServer((req,res)=>{
  res.end('<title>'+name+'</title><form method="post" action="/login"><button>Sign in</button></form><a href="/clip.mp4" download>Save MP4</a>')
 })
 function nativeAction(action){
- return execFileSync('pwsh.exe',['-NoProfile','-NonInteractive','-File',path.resolve('native/media-uia.ps1'),'-Action',action,'-Profile',profile,'-WindowTitle',name,...(reference?['-Reference']:[])],{windowsHide:true,timeout:30000,encoding:'utf8'})
+ return invokeUI('pwsh.exe',['-NoProfile','-NonInteractive','-File',path.resolve('native/media-uia.ps1'),'-Action',action,'-Profile',profile,'-WindowTitle',name,...(reference?['-Reference']:[])],{windowsHide:true,timeout:30000,encoding:'utf8'})
 }
 ;(async()=>{
  assert(fs.existsSync(exe),'Missing binary: '+exe)
@@ -42,11 +42,12 @@ function nativeAction(action){
  const options={executablePath:exe,chromiumSandbox:true,headless:false,acceptDownloads:true,downloadsPath:run,ignoreDefaultArgs:true,args:['--remote-debugging-pipe','--no-default-browser-check','--no-first-run','--user-data-dir='+profile,'--force-renderer-accessibility','--lang=ru']}
  const c=await chromium.launchPersistentContext(profile,options)
  try{
-  const p=c.pages()[0]||await c.newPage()
+  const p=c.pages()[0]||await c.waitForEvent('page',{timeout:15000})
   p.setDefaultTimeout(45000)
   await p.goto(origin)
+  await p.bringToFront()
   assert.equal(await p.evaluate(async()=>(await fetch('/clip.mp4')).status),401)
-  nativeAction('absent')
+  await nativeAction('absent')
   await Promise.all([p.waitForURL(origin+'/watch'),p.click('button')])
   assert.equal(await p.evaluate(()=>document.cookie),'')
   const observed=await p.evaluate(async()=>{
@@ -60,14 +61,14 @@ function nativeAction(action){
   const pending=p.waitForEvent('download',{timeout:45000})
   pending.catch(()=>{})
   if(reference)await p.click('a')
-  else nativeAction('download')
+  else {await p.bringToFront();await nativeAction('download')}
   const file=await pending
   const downloaded=fs.readFileSync(await file.path())
   assert.equal(sha(downloaded),sha(sample))
   assert(hits.full+hits.range>before)
   assert.equal(hits.denied,1)
   await p.goto(origin+'/empty')
-  nativeAction('absent')
+  await nativeAction('absent')
   console.log(JSON.stringify({mode:reference?'reference download link':'KR Views Media Hunter',sha256:sha(downloaded),bytes:downloaded.length,hits}))
  }finally{await c.close()}
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close())

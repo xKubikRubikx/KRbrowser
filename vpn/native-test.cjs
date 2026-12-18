@@ -3,6 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),net=require('node:net')
 const {chromium}=require('playwright-core'),{once}=require('node:events')
 const {execFileSync}=require('node:child_process'),assert=require('node:assert/strict')
+const checkRtc=require('./rtc-test.cjs')
 const reference=process.argv.includes('--reference')
 const exe=path.resolve(reference?'release/KRbrowser-0.1-dev/Application/chrome.exe':'native/src/out/KR/chrome.exe')
 const profile=fs.mkdtempSync(path.resolve('work/vpn/browser-'))
@@ -36,11 +37,14 @@ async function fixture(text){
  s.listen(0,'127.0.0.1');await once(s,'listening')
  return {port:s.address().port,hits,close(){for(const sock of all)sock.destroy();s.close()}}
 }
-async function launch(){
+async function launch(port){
  context=await chromium.launchPersistentContext(profile,{executablePath:exe,chromiumSandbox:true,headless:false,ignoreDefaultArgs:true,args:[
- '--remote-debugging-pipe','--user-data-dir='+profile,'--no-first-run','--no-default-browser-check','--lang=ru',
+ '--use-fake-device-for-media-stream','--remote-debugging-pipe','--user-data-dir='+profile,'--no-first-run','--no-default-browser-check','--lang=ru',
  '--host-resolver-rules=MAP *.kr.test 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost'
  ]})
+ // Simulate an existing media permission on the fixture origin so ICE
+ // can use local candidates even on a host without working mDNS. No capture.
+ await context.grantPermissions(['microphone'],{origin:'http://127.0.0.1:'+port})
  board=context.pages()[0]||await context.newPage()
  board.setDefaultTimeout(55000)
  board.on('pageerror',err=>console.error('WebUI',err.message.slice(0,120)))
@@ -78,6 +82,21 @@ async function portClosed(port){
  }
  return false
 }
+async function persistedRoute(enabled){
+ const started=Date.now()
+ while(Date.now()-started<4000){
+  let prefs
+  try{prefs=JSON.parse(fs.readFileSync(path.join(profile,'Default/Preferences'),'utf8'))}
+  catch(e){if(!['EBUSY','ENOENT','EPERM'].includes(e.code))throw e}
+  if(prefs&&Boolean(prefs.proxy?.kr_enabled)===enabled&&
+     (enabled?prefs.webrtc?.ip_handling_policy==='disable_non_proxied_udp':!prefs.webrtc?.ip_handling_policy)){
+   console.log('Live profile persisted',enabled?'lock and WebRTC policy':'disconnection',Date.now()-started,'ms after UI status')
+   return
+  }
+  await pause(75)
+ }
+ throw Error('Live profile did not persist KRNet switch within 4s')
+}
 async function corePort(){
  return board.evaluate(()=>new Promise((resolve,reject)=>{
   const prev=window.krNetworkReply
@@ -92,8 +111,9 @@ async function corePort(){
 ;(async()=>{
  const direct=await fixture('direct'),upstream=await fixture('proxy')
  try{
-  await launch()
+  await launch(direct.port)
   assert.equal(await request(direct,'control'),'direct')
+  await checkRtc(context,direct.port,'control',false)
   assert.equal(direct.hits.length,1)
   if(reference){console.log('Control request reached the local destination exactly once');return}
   await board.bringToFront()
@@ -106,9 +126,11 @@ async function corePort(){
   await board.fill('#krDomains','kr.test')
   await board.locator('#krNetwork footer .primary').click()
   await status('VPN •')
+  await persistedRoute(true)
   const port=await corePort()
   assert(Number.isInteger(port)&&port>0)
   assert.equal(await request(direct,'protected'),'proxy')
+  await checkRtc(context,direct.port,'protected',true)
   assert.equal(upstream.hits.length,1)
   assert.equal(direct.hits.length,1)
   console.log('Native UI protected request arrived only at upstream')
@@ -117,13 +139,15 @@ async function corePort(){
   const stored=JSON.parse(fs.readFileSync(path.join(profile,'Default/Preferences'),'utf8'))
   assert.equal(stored.webrtc.ip_handling_policy,'disable_non_proxied_udp')
   assert.equal(stored.proxy.kr_enabled,true)
-  await launch()
+  await launch(direct.port)
   await status('VPN !')
   assert.equal(await request(direct,'restart'),'blocked')
+  await checkRtc(context,direct.port,'restart',true)
   assert.equal(direct.hits.length,1)
   await board.bringToFront()
   await board.locator('#krNetwork footer .primary').click()
   await status('VPN •')
+  await persistedRoute(true)
   assert.equal(await request(direct,'reconnect'),'proxy')
   const newPort=await corePort()
   const child=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',path.resolve('vpn/find-test-core.ps1'),'-Profile',profile,'-Port',String(newPort)],{encoding:'utf8',windowsHide:true}).trim()
@@ -131,11 +155,14 @@ async function corePort(){
   process.kill(Number(child))
   assert(await portClosed(newPort))
   assert.equal(await request(direct,'lost'),'blocked')
+  await checkRtc(context,direct.port,'lost',true)
   assert.equal(direct.hits.length,1)
   await board.bringToFront()
   await board.locator('#krNetwork footer button').first().click()
   await status('VPN')
+  await persistedRoute(false)
   assert.equal(await request(direct,'restored'),'direct')
+  await checkRtc(context,direct.port,'restored',false)
   assert.equal(direct.hits.length,2)
   await closeContext()
   const final=JSON.parse(fs.readFileSync(path.join(profile,'Default/Preferences'),'utf8'))

@@ -16,6 +16,7 @@ before('search/search.cc','    const bool default_is_google = DefaultSearchProvi
 #endif`)
 const file='ui/views/toolbar/toolbar_view.cc'
 before(file,'#include "content/public/browser/web_contents.h"',`#include "base/values.h"
+#include "chrome/browser/ui/chrome_pages.h"
 #include "content/public/browser/web_ui.h"`)
 before(file,'void ToolbarView::RefreshKrMedia() {',`namespace {
 
@@ -132,7 +133,7 @@ before(file,'  struct Action {',`  if (!browser_->GetProfile()->IsOffTheRecord()
           views::CreateRoundedRectBackground(SkColorSetRGB(43, 58, 71), 18));
     }
   }`)
-before(file,'  struct Action {',`  if (active && location_bar_view_ &&
+before(file,'  struct Action {',`  if (active && !browser_->GetProfile()->IsOffTheRecord() &&
       active->GetLastCommittedURL().SchemeIsHTTPOrHTTPS()) {
     auto* permissions = list->AddChildView(std::make_unique<views::LabelButton>(
         base::BindRepeating(
@@ -143,20 +144,13 @@ before(file,'  struct Action {',`  if (active && location_bar_view_ &&
                   owner->GetWebContents()->GetPrimaryMainFrame() != frame) {
                 return;
               }
+              const auto site = frame->GetLastCommittedOrigin().GetURL();
+              auto window = owner->browser_->GetWeakPtr();
               owner->kr_widget_->Close();
-              base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-                  FROM_HERE,
-                  base::BindOnce(
-                      [](base::WeakPtr<ToolbarView> toolbar,
-                         content::WeakDocumentPtr document) {
-                        auto* current = document.AsRenderFrameHostIfValid();
-                        if (toolbar && current && toolbar->location_bar_view() &&
-                            toolbar->GetWebContents() &&
-                            toolbar->GetWebContents()->GetPrimaryMainFrame() == current) {
-                          toolbar->location_bar_view()->ShowPageInfoDialog();
-                        }
-                      },
-                      owner, source));
+              if (window && site.SchemeIsHTTPOrHTTPS() &&
+                  !window->GetProfile()->IsOffTheRecord()) {
+                chrome::ShowSiteSettings(window.get(), site);
+              }
             },
             kr_weak_.GetWeakPtr(), active->GetPrimaryMainFrame()->GetWeakDocumentPtr()),
         ru ? u"Разрешения сайта" : u"Site permissions"));

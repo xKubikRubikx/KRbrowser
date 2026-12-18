@@ -191,6 +191,9 @@ void SetRoute(Profile* profile, int port) {
     config.Set("kr_restore_rtc", restore_rtc);
     service->SetDict(kProxyKey, std::move(config));
   }
+  // Persist proxy ownership and the WebRTC policy together. Waiting for the
+  // default delayed write can lose the startup lock on an early crash.
+  service->CommitPendingWrite();
   profile->GetDefaultStoragePartition()->GetNetworkContext()->CloseAllConnections(
       base::DoNothing());
 }
