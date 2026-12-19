@@ -302,6 +302,39 @@ class KrNetworkHandler final : public content::WebUIMessageHandler {
       Reply(token, Error("gesture-required"));
       return;
     }
+    if (*op == "nuc-list" || *op == "nuc-set") {
+      auto* prefs = profile->GetPrefs();
+      const auto& prior = prefs->GetList("kr.nuc_hosts");
+      if (*op == "nuc-set") {
+        const auto* hosts = cmd.FindList("hosts");
+        const auto* previous = cmd.FindList("previous");
+        if (!previous || *previous != prior || !hosts ||
+            !prefs->IsUserModifiablePreference("kr.nuc_hosts")) {
+          Reply(token, Error("conflict"));
+          return;
+        }
+        for (const auto& row : *hosts) {
+          const auto* host = row.GetIfString();
+          if (!host || host->size() > 253 || host->starts_with('.') ||
+              host->find("..") != std::string::npos ||
+              host->find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789.-") !=
+                  std::string::npos ||
+              (!host->ends_with(".ru") && !host->ends_with(".xn--p1ai") &&
+               *host != "hdrc.yandex.net") ||
+              GURL("https://" + *host + "/").host() != *host) {
+            Reply(token, Error("invalid-host"));
+            return;
+          }
+        }
+        prefs->SetList("kr.nuc_hosts", hosts->Clone());
+        prefs->CommitPendingWrite();
+      }
+      base::DictValue result;
+      result.Set("ok", true);
+      result.Set("hosts", prefs->GetList("kr.nuc_hosts").Clone());
+      Reply(token, std::move(result));
+      return;
+    }
     if (*op == "window-accent") {
       auto* service = ThemeServiceFactory::GetForProfile(profile);
       const auto rgb = cmd.FindInt("rgb");

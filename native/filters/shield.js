@@ -67,3 +67,50 @@
  }
  shieldForm.onsubmit=e=>{e.preventDefault();if(prior!==null&&!apply.disabled)shieldCall(true)}
 
+ // Scoped trust lives outside the ad rule form, with its own confirmation.
+ const trustButton=el('button',shieldForm,tr('Сертификаты сайтов','Site certificates'))
+ trustButton.id='krCertificates';trustButton.type='button'
+ bar.before(trustButton)
+ const trust=el('dialog',document.body);trust.id='krTrust'
+ el('h2',trust,tr('Сертификаты НУЦ','Russian Trusted Root CA'))
+ el('p',trust,tr('По умолчанию выключено. Разрешай только знакомые адреса. Для каждого указанного хоста KRbrowser сможет принять сертификат, выданный НУЦ Минцифры. Это расширяет доверие для этого сайта.','Off by default. List only sites you trust. KRbrowser will accept certificates issued by Russian Trusted Root CA for these exact hosts, extending trust for them.'))
+ el('p',trust,tr('Только этот профиль. Windows, другие адреса и поддомены не меняются. Удали адрес и сохрани, чтобы отозвать доверие.','Only this profile. Windows, other sites and subdomains are unchanged. Remove an entry and save to revoke trust.'))
+ const fingerprint=el('details',trust)
+ el('summary',fingerprint,'Russian Trusted Root CA · SHA-256')
+ el('code',fingerprint,'D2:6D:2D:02:31:B7:C3:9F:92:CC:73:85:12:BA:54:10:35:19:E4:40:5D:68:B5:BD:70:3E:97:88:CA:8E:CF:31').style.overflowWrap='anywhere'
+ const hosts=el('textarea',el('label',trust,tr('Адреса .ru, .рф или hdrc.yandex.net · по одному в строке','One host per line · .ru, .рф or hdrc.yandex.net')))
+ hosts.rows=5;hosts.spellcheck=false;hosts.style.cssText='display:block;width:100%;margin-top:8px;border:1px solid #455565;border-radius:14px;background:#10151b;color:inherit;padding:12px'
+ const note=el('p',trust);note.setAttribute('role','status')
+ const actions=el('footer',trust)
+ el('button',actions,tr('Закрыть','Close')).onclick=()=>trust.close()
+ const update=el('button',actions,tr('Сохранить','Save'));update.className='primary'
+ let priorHosts=null
+ trustButton.onclick=async()=>{
+  priorHosts=null;update.disabled=true;hosts.value='';hosts.disabled=true;note.textContent=''
+  trust.showModal()
+  try{
+   const result=await call({op:'nuc-list'})
+   if(!result.ok)throw Error()
+   priorHosts=result.hosts;hosts.value=priorHosts.join('\n');hosts.disabled=update.disabled=false
+  }catch{note.textContent=tr('Настройки недоступны','Settings unavailable')}
+ }
+ update.onclick=async()=>{
+  if(!priorHosts||update.disabled)return
+  const invalid=tr('Укажи только доменное имя без пути и порта.','Enter just the hostname, without a path or port.')
+  try{
+   const list=[...new Set(hosts.value.split(/\s+/).filter(Boolean).map(value=>{
+    if(!/^[a-zа-яё0-9.-]+$/iu.test(value))throw Error(invalid)
+    const name=new URL('https://'+value).hostname
+    if(!/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:ru|xn--p1ai)$/.test(name)&&name!=='hdrc.yandex.net')throw Error(invalid)
+    return name
+   }))]
+   const added=list.filter(n=>!priorHosts.includes(n))
+   if(added.length&&!confirm(tr('Разрешить НУЦ выдавать сертификаты для этих адресов?','Trust Russian Trusted Root CA for these sites?')+'\n'+added.join('\n')))return
+   update.disabled=hosts.disabled=true
+   const result=await call({op:'nuc-set',hosts:list,previous:priorHosts})
+   if(!result.ok)throw Error(tr('Изменение не принято. Открой панель заново.','No changes made. Reopen the panel.'))
+   priorHosts=result.hosts;hosts.value=priorHosts.join('\n')
+   note.textContent=tr('Сохранено. Перезапусти браузер для обновления всех соединений.','Saved. Restart the browser to refresh existing connections.')
+  }catch(e){note.textContent=e.message}
+  finally{update.disabled=hosts.disabled=false}
+ }
