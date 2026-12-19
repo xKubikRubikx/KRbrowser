@@ -7,7 +7,9 @@ function insert(f,marker,lines){
  fs.writeFileSync(f,s.replace(marker,lines+'\n'+marker))
 }
 fs.writeFileSync('tabs/kr_media.h',fs.readFileSync(__dirname+'/kr_media.h','utf8').replaceAll('\r\n','\n'))
-fs.copyFileSync(__dirname+'/kr_media.cc','tabs/kr_media.cc')
+const source=fs.readFileSync(__dirname+'/streams.js','utf8').replaceAll('\r\n','\n')
+if(source.includes(')krjs"'))throw Error('Invalid raw string terminator')
+fs.writeFileSync('tabs/kr_media.cc',fs.readFileSync(__dirname+'/kr_media.cc','utf8').replaceAll('\r\n','\n').replace('// KR_STREAM_SOURCE',()=>source))
 insert('tabs/BUILD.gn','      "tab_features.cc",','      "kr_media.cc",')
 insert('tabs/BUILD.gn','    "public/tab_features.h",','    "kr_media.h",')
 insert('tabs/tab_features.cc','#include "chrome/browser/net/http_auth_cache_status.h"','#include "chrome/browser/ui/tabs/kr_media.h"')
@@ -17,8 +19,11 @@ const h='views/toolbar/toolbar_view.h',c='views/toolbar/toolbar_view.cc'
 insert(h,'  void ToggleKrControls(bool media_only);',`  raw_ptr<views::LabelButton> kr_media_ = nullptr;
   base::CallbackListSubscription kr_media_subscription_;
   void RefreshKrMedia();
+  void UpdateKrPanel();
+  void PopulateKrMedia(views::View* list);
   void BindKrMedia(content::WebContents* tab);`)
 insert(c,'#include "ui/views/background.h"',`#include "chrome/browser/ui/tabs/kr_media.h"
+#include "ui/views/controls/label.h"
 #include "base/strings/string_number_conversions.h"`)
 insert(c,'void ToolbarView::ToggleKrControls(bool media_only) {',`void ToolbarView::RefreshKrMedia() {
   if (!kr_media_) {
@@ -28,9 +33,118 @@ insert(c,'void ToolbarView::ToggleKrControls(bool media_only) {',`void ToolbarVi
   auto* media = tab ? KrMedia::FromWebContents(tab) : nullptr;
   const auto count = media ? media->items().size() : 0u;
   kr_media_->SetVisible(count != 0);
-  if (count) {
-    kr_media_->SetText(u"↓ " + base::NumberToString16(count));
+  if (kr_widget_) {
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&ToolbarView::UpdateKrPanel, kr_weak_.GetWeakPtr()));
   }
+  if (count) {
+    const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
+    kr_media_->SetText(u"↓ " + base::NumberToString16(count));
+    kr_media_->SetTooltipText(media->state().empty()
+        ? u"Media Hunter"
+        : u"Media Hunter · " + media->Status(ru));
+  }
+}
+
+void ToolbarView::UpdateKrPanel() {
+  if (!kr_widget_ || !kr_delegate_ || kr_widget_->IsClosed()) {
+    return;
+  }
+  auto* list = kr_widget_->GetRootView()->GetViewByID(721045);
+  if (!list) {
+    return;
+  }
+  auto* tab = GetWebContents();
+  auto* media = tab ? KrMedia::FromWebContents(tab) : nullptr;
+  if (!media || media->items().empty()) {
+    kr_widget_->Close();
+    return;
+  }
+  list->RemoveAllChildViews();
+  PopulateKrMedia(list);
+  kr_delegate_->SizeToContents();
+}
+
+void ToolbarView::PopulateKrMedia(views::View* list) {
+  auto* tab = GetWebContents();
+  auto* media = tab ? KrMedia::FromWebContents(tab) : nullptr;
+  if (!media) {
+    return;
+  }
+  const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
+  if (!media->state().empty()) {
+    auto* title = list->AddChildView(
+        std::make_unique<views::Label>(media->Status(ru)));
+    title->SetEnabledColor(SkColorSetRGB(217, 233, 240));
+    auto add = [&](std::u16string text, int index) {
+      auto* entry = list->AddChildView(std::make_unique<views::LabelButton>(
+          base::BindRepeating(
+              [](base::WeakPtr<KrMedia> target, int choice) {
+                if (target) {
+                  if (choice < 0) {
+                    target->CancelStream();
+                  } else {
+                    target->SelectStream(choice);
+                  }
+                }
+              }, media->GetWeakPtr(), index), text));
+      entry->SetMinSize(gfx::Size(260, 36));
+      entry->SetEnabledTextColors(SkColorSetRGB(200, 225, 239));
+      entry->SetHorizontalAlignment(gfx::ALIGN_CENTER);
+      entry->SetBackground(views::CreateRoundedRectBackground(
+          SkColorSetRGB(40, 53, 66), 18));
+    };
+    int index = 0;
+    for (const auto& label : media->variants()) {
+      add(u"↓ " + label, index++);
+    }
+    const bool busy = media->state() == "loading" || media->state() == "saving";
+    add(busy ? (ru ? u"Отменить" : u"Cancel") : (ru ? u"Назад" : u"Back"), -1);
+    return;
+  }
+    auto* videos = list;
+    int number = 0;
+    for (const auto& item : media->items()) {
+      const auto host = base::UTF8ToUTF16(item.url.host());
+      auto label = u"↓ " + base::NumberToString16(++number) + u"  " +
+                   base::UTF8ToUTF16(item.stream.empty() ? item.mime.substr(6) : item.stream);
+      if (item.body_bytes) {
+        label += u"  " + base::NumberToString16(item.body_bytes / 1024) +
+                 (ru ? u" КиБ" : u" KiB");
+      }
+      label += u"  " + host;
+      auto* entry = videos->AddChildView(std::make_unique<views::LabelButton>(
+          base::BindRepeating(
+              [](base::WeakPtr<ToolbarView> owner, const KrMedia::Item& file) {
+                if (!owner || !owner->kr_widget_) {
+                  return;
+                }
+                auto snapshot = file;
+                if (!snapshot.stream.empty()) {
+                  if (auto* tab = owner->GetWebContents()) {
+                    if (auto* current = KrMedia::FromWebContents(tab)) {
+                      current->OpenStream(snapshot);
+                    }
+                  }
+                  return;
+                }
+                owner->kr_widget_->Close();
+                if (owner && owner->GetWebContents()) {
+                  KrMedia::Save(owner->GetWebContents(), snapshot);
+                }
+              },
+              kr_weak_.GetWeakPtr(), item), label));
+      entry->SetTooltipText(host + u" · " + base::UTF8ToUTF16(item.mime) +
+                            (item.body_bytes
+                                 ? u" · " + base::NumberToString16(item.body_bytes) +
+                                       (ru ? u" байт" : u" bytes")
+                                 : (ru ? u" · размер неизвестен" : u" · size unknown")));
+      entry->SetMinSize(gfx::Size(250, 32));
+      entry->SetMaxSize(gfx::Size(288, 36));
+      entry->SetEnabledTextColors(SkColorSetRGB(203, 228, 241));
+      entry->SetBackground(
+          views::CreateRoundedRectBackground(SkColorSetRGB(40, 53, 66), 16));
+    }
 }
 
 void ToolbarView::BindKrMedia(content::WebContents* tab) {
@@ -66,41 +180,8 @@ insert(c,'  struct Action {',`  auto* active = GetWebContents();
       kr_delegate_.reset();
       return;
     }
-    auto* videos = list;
-    int number = 0;
-    for (const auto& item : media->items()) {
-      const auto host = base::UTF8ToUTF16(item.url.host());
-      auto label = u"↓ " + base::NumberToString16(++number) + u"  " +
-                   base::UTF8ToUTF16(item.mime.substr(6));
-      if (item.body_bytes) {
-        label += u"  " + base::NumberToString16(item.body_bytes / 1024) +
-                 (ru ? u" КиБ" : u" KiB");
-      }
-      label += u"  " + host;
-      auto* entry = videos->AddChildView(std::make_unique<views::LabelButton>(
-          base::BindRepeating(
-              [](base::WeakPtr<ToolbarView> owner, const KrMedia::Item& file) {
-                if (!owner || !owner->kr_widget_) {
-                  return;
-                }
-                auto snapshot = file;
-                owner->kr_widget_->Close();
-                if (owner && owner->GetWebContents()) {
-                  KrMedia::Save(owner->GetWebContents(), snapshot);
-                }
-              },
-              kr_weak_.GetWeakPtr(), item), label));
-      entry->SetTooltipText(host + u" · " + base::UTF8ToUTF16(item.mime) +
-                            (item.body_bytes
-                                 ? u" · " + base::NumberToString16(item.body_bytes) +
-                                       (ru ? u" байт" : u" bytes")
-                                 : (ru ? u" · размер неизвестен" : u" · size unknown")));
-      entry->SetMinSize(gfx::Size(250, 32));
-      entry->SetMaxSize(gfx::Size(288, 36));
-      entry->SetEnabledTextColors(SkColorSetRGB(203, 228, 241));
-      entry->SetBackground(
-          views::CreateRoundedRectBackground(SkColorSetRGB(40, 53, 66), 16));
-    }
+    list->SetID(721045);
+    PopulateKrMedia(list);
     ShowKrPanel();
     return;
   }`)

@@ -3,11 +3,14 @@
 #define CHROME_BROWSER_UI_TABS_KR_MEDIA_H_
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "base/callback_list.h"
+#include "base/memory/weak_ptr.h"
+#include "base/values.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/weak_document_ptr.h"
 #include "content/public/browser/web_contents.h"
@@ -25,6 +28,7 @@ class KrMedia final : public content::WebContentsObserver,
     content::WeakDocumentPtr source;
     // Size is only known for a complete, successful 200 response.
     uint64_t body_bytes = 0;
+    std::string stream;
   };
   explicit KrMedia(content::WebContents* tab);
   ~KrMedia() override;
@@ -41,9 +45,28 @@ class KrMedia final : public content::WebContentsObserver,
                             const blink::mojom::ResourceLoadInfo& info) override;
   static void Save(content::WebContents* tab, const Item& item);
 
+  void OpenStream(const Item& item);
+  void SelectStream(int index);
+  void CancelStream();
+  const std::string& state() const { return state_; }
+  std::u16string Status(bool ru) const;
+  const std::vector<std::u16string>& variants() const { return variants_; }
+  base::WeakPtr<KrMedia> GetWeakPtr() { return weak_.GetWeakPtr(); }
+
  private:
+  void SendStreamCommand(std::string command, int index);
+  void StreamReply(uint64_t request, base::Value result);
+  void Poll(uint64_t request);
+  std::string state_;
+  std::vector<std::u16string> variants_;
+  int completed_ = 0;
+  int total_ = 0;
+  uint64_t request_ = 0;
+  std::string token_;
+  std::optional<Item> current_;
   std::vector<Item> items_;
   base::RepeatingClosureList changed_;
+  base::WeakPtrFactory<KrMedia> weak_{this};
 };
 
 #endif  // CHROME_BROWSER_UI_TABS_KR_MEDIA_H_

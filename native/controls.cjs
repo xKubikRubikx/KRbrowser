@@ -40,6 +40,11 @@ insert(c,'void ToolbarView::Init() {',`void ToolbarView::ToggleKrControls(bool m
   kr_delegate_ = std::make_unique<views::BubbleDialogDelegate>(
       media_only ? kr_media_.get() : kr_button_.get(), views::BubbleBorder::TOP_RIGHT);
   kr_delegate_->SetButtons(0);
+  if (media_only) {
+    // Keep the progress and cancel action reachable during network work.
+    kr_delegate_->SetShowCloseButton(true);
+    kr_delegate_->set_close_on_deactivate(false);
+  }
   kr_delegate_->SetTitle(media_only ? u"Media Hunter" :
                          (ru ? u"Центр управления" : u"Control center"));
   kr_delegate_->set_corner_radius(22);

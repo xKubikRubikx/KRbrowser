@@ -40,6 +40,8 @@ Invoke-KrRegression 'crash' "$PSHOME\pwsh.exe" @('-NoProfile','-File','native/cr
 Invoke-KrRegression 'theme' node @('native/theme/test.cjs')
 Invoke-KrRegression 'filter' node @('native/filters/browser-test.cjs')
 Invoke-KrRegression 'media' node @('native/media-test.cjs')
+Invoke-KrRegression 'stream-fixtures' "$PSHOME\pwsh.exe" @('-NoProfile','-File','native/streams-fixture.ps1')
+Invoke-KrRegression 'streams' node @('native/streams-test.cjs','--native')
 Invoke-KrRegression 'network' node @('vpn/native-test.cjs')
 if(Compare-Object $initial (Get-KrInputs)){throw 'Binary inputs changed during tests'}
 if($failures.Count){throw "Failed: $failures. See $run"}

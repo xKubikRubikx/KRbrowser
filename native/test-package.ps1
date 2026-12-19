@@ -1,4 +1,4 @@
-param([string]$Version='0.3.1-dev',[switch]$CaptureOnly)
+param([string]$Version='0.4.0-dev',[switch]$CaptureOnly)
 $ErrorActionPreference='Stop'
 if($Version -notmatch '^[0-9]+\.[0-9]+(?:\.[0-9]+)?-dev[0-9]*$'){throw 'Invalid build name'}
 Set-Location "$PSScriptRoot\.."
@@ -32,6 +32,7 @@ using System.Runtime.InteropServices;
 public static class KrWindowCapture {
  [StructLayout(LayoutKind.Sequential)] public struct Rect {public int left,top,right,bottom;}
  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr handle,out Rect rect);
+ [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr handle, IntPtr after, int x, int y, int w, int h, uint flags);
  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr handle,IntPtr dc,uint flags);
 }
 "@
@@ -47,6 +48,14 @@ try{
  $proc.Refresh()
  $proc.MainWindowTitle
  $window=$proc.MainWindowHandle
+ Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+ $uia=[System.Windows.Automation.AutomationElement]
+ $scope=[System.Windows.Automation.TreeScope]
+ $rootWindow=$uia::FromHandle($window)
+ $button=[System.Windows.Automation.PropertyCondition]::new($uia::ControlTypeProperty,[System.Windows.Automation.ControlType]::Button)
+ $labels=@($rootWindow.FindAll($scope::Descendants,$button)|ForEach-Object {$_.Current.Name})
+ if($labels -contains 'KR' -and $labels -contains 'VPN'){'UIA confirmed KR toolbar and board controls'}
+
  $r=New-Object KrWindowCapture+Rect
  if(![KrWindowCapture]::GetWindowRect($window,[ref]$r)){throw 'No window bounds'}
  $b=[Drawing.Bitmap]::new(($r.right-$r.left),($r.bottom-$r.top))
@@ -63,10 +72,18 @@ try{
    }
   }
   if($ready){break}
+  if($attempt -eq 3 -and $proc.Path -eq "$dir\Application\chrome.exe"){
+   # Request a fresh compositor frame from this disposable window without
+   # changing focus, position or z-order. Never capture the whole desktop.
+   [void][KrWindowCapture]::SetWindowPos($window,[IntPtr]::Zero,0,0,$b.Width+1,$b.Height,22)
+   Start-Sleep -Milliseconds 300
+   [void][KrWindowCapture]::SetWindowPos($window,[IntPtr]::Zero,0,0,$b.Width,$b.Height,22)
+  }
   Start-Sleep -Seconds 1
  }
- if(!$ready){$b.Dispose();throw 'Window capture remained blank'}
+ if(!$ready){Write-Warning 'Window capture remained blank. Continuing independent checks.'}else{
  $b.Save("$pwd\work\native-window-$Version.png",[Drawing.Imaging.ImageFormat]::Png)
+ }
  $b.Dispose()
  if($Version -ne '0.1-dev' -and $proc.MainWindowTitle -match 'Chromium'){throw 'Legacy title in window'}
  if($proc.MainWindowTitle -notlike '*KRbrowser*'){throw 'Unexpected title'}
@@ -78,6 +95,7 @@ try{
 }
 $preferences=Get-Content "$dir\Data\Default\Preferences" -Raw|ConvertFrom-Json -AsHashtable
 if($preferences.autofill.payment_cvc_storage -ne $false){throw 'CVC setting missing'}
+if($CaptureOnly -and !$ready){throw 'Empty window capture'}
 if($CaptureOnly){'Capture only, no restart checks';return}
 if($Version -eq '0.1-dev'){
  if($preferences.session.restore_on_startup -ne 1){throw 'Missing legacy session seed'}
@@ -87,3 +105,5 @@ if($Version -eq '0.1-dev'){
  if($LASTEXITCODE){throw 'Packaged clean or crash restart failed'}
 }
 'Package hashes, launch, CVC setting and shutdown OK'
+
+if(!$ready){throw 'Window capture remained blank'}
