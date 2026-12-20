@@ -1,6 +1,6 @@
 param(
- [ValidateSet('vpn','shield','colors','pin','permissions')][string]$Action,
- [string]$Profile,[string]$Marker,[switch]$Preview
+ [ValidateSet('vpn','shield','colors','pin','permissions','gain','split')][string]$Action,
+ [string]$Profile,[string]$Marker,[switch]$Preview,[int]$ExpectedGain=100,[string]$Adjust
 )
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
@@ -67,5 +67,31 @@ for($attempt=1;$attempt -le 3 -and !$open;$attempt++){
  if(!$open){Write-Output "KR bubble absent after invoke $attempt"}
 }
 if(!$open){throw 'KR bubble did not stay open'}
+if($Action -eq 'split'){
+ $actions=@{join='^В паре со следующей$';joinprev='^В паре с предыдущей$';row='^Рядом$';stack='^Друг над другом$';swap='^Поменять местами$';separate='^Разъединить$';next='^Заменить на следующую$';prev='^Заменить на предыдущую$';half='^50/50$';wide='^70/30$';narrow='^30/70$'}
+ if(!$actions.ContainsKey($Adjust)){throw 'Unexpected layout action'}
+ Invoke-KrPanelButton $actions[$Adjust]
+ return
+}
+if($Action -eq 'gain'){
+ function Get-KrTabLevel {
+  foreach($win in $ui::RootElement.FindAll($scope::Children,$pidFilter)){
+   foreach($b in $win.FindAll($scope::Descendants,$buttons)){
+    if(!$b.Current.IsOffscreen -and $b.Current.Name -match '^(\d{1,3})%$'){return [int]$Matches[1]}
+   }
+  }
+  return -1
+ }
+ $actual=Get-KrTabLevel
+ if($actual -ne $ExpectedGain){throw "Expected $ExpectedGain got $actual"}
+ $names=@{up='^[+]$';down='^−$';mute='^Без звука$';unmute='^Вернуть звук$';reset='^\d+%$'}
+ if($Adjust){
+  if(!$names.ContainsKey($Adjust)){throw 'Unknown volume action'}
+  Invoke-KrPanelButton $names[$Adjust]
+  Start-Sleep -Milliseconds 350
+ }
+ Write-Output "GAIN=$actual"
+ return
+}
 $names=@{vpn='^VPN$';shield='^Защита$';colors='^Цвета$';pin='Добавить на табло$';permissions='^Разрешения сайта$'}
 Invoke-KrPanelButton $names[$Action]
