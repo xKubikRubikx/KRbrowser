@@ -63,7 +63,13 @@
     "third_party/blink/renderer/platform/BUILD.gn",
     "third_party/blink/renderer/platform/graphics/dark_mode_filter.cc",
     "third_party/win_build_output/midl/chrome/updater/app/server/win/x64/updater_legacy_idl.tlb",
-    "third_party/win_build_output/midl/chrome/windows_services/elevated_tracing_service/x64/tracing_service_idl.tlb"
+    "third_party/win_build_output/midl/chrome/windows_services/elevated_tracing_service/x64/tracing_service_idl.tlb",
+    "chrome/browser/ui/sharing_hub/screenshot/screenshot_captured_bubble_controller.cc",
+    "chrome/browser/ui/sharing_hub/screenshot/screenshot_captured_bubble_controller.h",
+    "chrome/browser/ui/views/sharing_hub/screenshot/screenshot_captured_bubble.cc",
+    "chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.ts",
+    "chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.html.ts",
+    "chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.css"
   ],
   "added": [
     "chrome/browser/profiles/kr_theme.h",

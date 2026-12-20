@@ -1,5 +1,5 @@
 param(
- [ValidateSet('vpn','shield','colors','pin','permissions','gain','split')][string]$Action,
+ [ValidateSet('vpn','shield','colors','pin','permissions','gain','split','capture','savepng','sites','sitePin','siteOpen','siteHide','dragTest','translate','confirmTranslation','replaceText')][string]$Action,
  [string]$Profile,[string]$Marker,[switch]$Preview,[int]$ExpectedGain=100,[string]$Adjust
 )
 $ErrorActionPreference='Stop'
@@ -18,14 +18,17 @@ $pidFilter=[System.Windows.Automation.PropertyCondition]::new($ui::ProcessIdProp
 $buttons=[System.Windows.Automation.PropertyCondition]::new($ui::ControlTypeProperty,[System.Windows.Automation.ControlType]::Button)
 function Invoke-KrPanelButton([string]$pattern){
  $until=(Get-Date).AddSeconds(10)
+ $absent=0
  do{
   $windows=$ui::RootElement.FindAll($scope::Children,$pidFilter)
   if(!($windows|Where-Object {$_.Current.Name.Contains($Marker)})){
    Start-Sleep -Milliseconds 200
    continue
   }
+  $bubble=$false
   foreach($win in $windows){
    foreach($b in $win.FindAll($scope::Descendants,$buttons)){
+    if($b.Current.Name -match 'Добавить на табло$'){$bubble=$true}
     if(!$b.Current.IsOffscreen -and $b.Current.IsEnabled -and $b.Current.Name -match $pattern){
      $invoke=$null
      if(!$b.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$invoke)){continue}
@@ -36,6 +39,12 @@ function Invoke-KrPanelButton([string]$pattern){
      $invoke.Invoke()
      return
     }
+   }
+  }
+  if($Action -eq 'split' -and $pattern -ne '^KR$' -and !$bubble){
+   if(++$absent -eq 3){
+    Write-Output 'Lost popup before action, reopening'
+    Invoke-KrPanelButton '^KR$'
    }
   }
   Start-Sleep -Milliseconds 200
@@ -49,6 +58,39 @@ foreach($window in $ui::RootElement.FindAll($scope::Children,$pidFilter)){
   $window.SetFocus()
   Start-Sleep -Milliseconds 300
  }
+}
+if($Action -eq 'dragTest'){
+ if($Marker -ne 'KR-capture-fixture'){throw 'Only for the capture fixture'}
+ $win=$ui::RootElement.FindAll($scope::Children,$pidFilter)|Where-Object {$_.Current.Name.Contains($Marker)}|Select-Object -First 1
+ if(!$win -or !$win.Current.NativeWindowHandle){throw 'Missing test window'}
+ Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class KrFixtureDrag {
+ [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd,uint msg,IntPtr w,IntPtr l);
+}
+"@
+ $handle=[IntPtr]$win.Current.NativeWindowHandle
+ foreach($point in @(@(513,1,150,230),@(512,1,275,330),@(512,1,400,430),@(514,0,400,430))){
+  if(![KrFixtureDrag]::PostMessage($handle,$point[0],[IntPtr]$point[1],[IntPtr](($point[3] -shl 16)+$point[2]))){throw 'Fixture drag failed'}
+  Start-Sleep -Milliseconds 120
+ }
+ return
+}
+if($Action -eq 'translate'){Invoke-KrPanelButton '^\s*Перевести\s*$';return}
+if($Action -eq 'confirmTranslation'){Invoke-KrPanelButton '^Отправить выделение в MyMemory$';return}
+if($Action -eq 'replaceText'){Invoke-KrPanelButton '^Заменить выделение$';return}
+if($Action -eq 'sitePin'){
+ Invoke-KrPanelButton 'Закрепить сайт в закладках|Pin site to bookmarks'
+ return
+}
+if($Action -eq 'siteOpen'){
+ Invoke-KrPanelButton '^Panel-site-first$'
+ return
+}
+if($Action -eq 'savepng'){
+ Invoke-KrPanelButton '^(Скачать|Сохранить|Загрузить|Download)$'
+ return
 }
 # A Views bubble dismisses on deactivation. Reacquire only a lost bubble,
 # never replay any of the selected actions.
@@ -67,6 +109,12 @@ for($attempt=1;$attempt -le 3 -and !$open;$attempt++){
  if(!$open){Write-Output "KR bubble absent after invoke $attempt"}
 }
 if(!$open){throw 'KR bubble did not stay open'}
+if($Action -eq 'capture'){
+ $choices=@{page='^Вся страница$';region='^Область$';viewport='^Экран$'}
+ if(!$choices.ContainsKey($Adjust)){throw 'Unknown capture mode'}
+ Invoke-KrPanelButton $choices[$Adjust]
+ return
+}
 if($Action -eq 'split'){
  $actions=@{join='^В паре со следующей$';joinprev='^В паре с предыдущей$';row='^Рядом$';stack='^Друг над другом$';swap='^Поменять местами$';separate='^Разъединить$';next='^Заменить на следующую$';prev='^Заменить на предыдущую$';half='^50/50$';wide='^70/30$';narrow='^30/70$'}
  if(!$actions.ContainsKey($Adjust)){throw 'Unexpected layout action'}
@@ -93,5 +141,5 @@ if($Action -eq 'gain'){
  Write-Output "GAIN=$actual"
  return
 }
-$names=@{vpn='^VPN$';shield='^Защита$';colors='^Цвета$';pin='Добавить на табло$';permissions='^Разрешения сайта$'}
+$names=@{sites='^Панель сайтов$';siteHide='^Скрыть панель сайтов$';vpn='^VPN$';shield='^Защита$';colors='^Цвета$';pin='Добавить на табло$';permissions='^Разрешения сайта$'}
 Invoke-KrPanelButton $names[$Action]

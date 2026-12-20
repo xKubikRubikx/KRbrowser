@@ -19,10 +19,21 @@ async function launch(){
  const predicate=x=>x.url().endsWith('/split.js')
  w=c.serviceWorkers().find(predicate)||await c.waitForEvent('serviceworker',{predicate,timeout:15000})
 }
+async function assertActive(p){
+ for(let i=0;i<25;i++){
+  const current=await w.evaluate(async()=> (await chrome.tabs.query({active:true})).map(t=>t.url))
+  if(current.length===1&&current[0]===p.url())return
+  await pause(100)
+ }
+ throw Error('Inactive test pane '+p.url())
+}
 async function act(p,cmd){
  await p.bringToFront()
- await pause(600)
- const {stdout}=await run('pwsh.exe',['-NoProfile','-NonInteractive','-File',path.resolve('native/panel-uia.ps1'),'-Action','split','-Profile',profile,'-Marker',await p.title(),'-Adjust',cmd],{timeout:26000,windowsHide:true})
+ // A visible pane can be inactive after a resize. Activate the fixture by
+ // clicking its heading, then verify the tab before issuing any command.
+ await p.locator('h1').click({timeout:5000})
+ await assertActive(p)
+ const {stdout}=await run('pwsh.exe',['-NoProfile','-NonInteractive','-File',path.resolve('native/panel-uia.ps1'),'-Action','split','-Profile',profile,'-Marker',['join','next'].includes(cmd)?await p.title():'KR-split-','-Adjust',cmd],{timeout:26000,windowsHide:true})
  await pause(750)
  console.log(cmd,stdout.trim())
 }

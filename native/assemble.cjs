@@ -51,7 +51,7 @@ function generate(original){
   fs.mkdirSync(path.join(tmp,'work','filters'),{recursive:true})
   git(stage,['init','-q'])
   git(stage,['-c','core.autocrlf=false','apply','../matte.patch'])
-  for(const cmd of ['baseline','session','brand','webui','controls','media','pin','network','filters/overlay','payments','downloads','nuc','audio','split']){
+  for(const cmd of ['baseline','session','brand','webui','controls','media','pin','network','filters/overlay','payments','downloads','nuc','audio','split','capture','sites','translate']){
    cp.execFileSync(process.execPath,[path.join(tmp,'native',cmd+'.cjs'),'--sources'],{cwd:tmp,windowsHide:true})
   }
   cp.execFileSync(process.execPath,['--check',path.join(stage,'chrome/browser/resources/kr/home.js')],{windowsHide:true})

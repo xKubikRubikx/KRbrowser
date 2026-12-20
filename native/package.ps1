@@ -1,4 +1,4 @@
-param([string]$Version='0.5.0-dev')
+param([string]$Version='0.6.0-dev')
 $ErrorActionPreference='Stop'
 if($Version -notmatch '^[0-9]+\.[0-9]+(?:\.[0-9]+)?-dev[0-9]*$'){throw 'Not a development version'}
 $root=(Resolve-Path "$PSScriptRoot\..").Path

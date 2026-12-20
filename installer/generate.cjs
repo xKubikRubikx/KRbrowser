@@ -1,5 +1,5 @@
 const fs=require('fs'),path=require('path'),crypto=require('crypto'),assert=require('assert/strict')
-const version=process.argv[2]||'0.5.0'
+const version=process.argv[2]||'0.6.0'
 assert(/^\d+\.\d+\.\d+$/.test(version))
 const base=path.resolve('release/KRbrowser-'+version+'-dev')
 const out=path.resolve('work/wix-local')
