@@ -47,6 +47,17 @@ try{
   'obj/services/network/network_service/kr_matcher.obj',
   'obj/chrome/browser/ui/webui/new_tab_page_third_party/impl/kr_network.obj'
  )
+ $objects+=@(
+   'obj/components/content_settings/browser/browser/page_specific_content_settings.obj',
+   'obj/components/client_hints/browser/browser/client_hints.obj',
+   'obj/third_party/blink/common/common/navigation_params.obj',
+   'obj/third_party/blink/renderer/modules/peerconnection/peerconnection/rtc_peer_connection.obj',
+   'obj/third_party/blink/renderer/modules/webaudio/webaudio/offline_audio_context.obj',
+   'obj/third_party/blink/renderer/modules/webgl/webgl/webgl_debug_renderer_info.obj',
+   'obj/third_party/blink/renderer/modules/webgl/webgl/webgl_rendering_context_base.obj',
+   'obj/third_party/blink/renderer/modules/webgpu/webgpu/gpu.obj'
+ )
+ $objects+=@('screen','media_values','dedicated_worker','frame_fetch_context','html_canvas_element','navigator_base','navigator_ua_data','offscreen_canvas','worker_global_scope')|ForEach-Object {"obj/third_party/blink/renderer/core/core/$_.obj"}
  InvokeStage 'kr-objects' "autoninja -C out\KR -j 8 $($objects -join ' ')"
  InvokeStage 'kr-chrome' 'autoninja -C out\KR -j 8 chrome'
  if(!(Test-Path out/KR/chrome.exe)){throw 'No chrome.exe'}

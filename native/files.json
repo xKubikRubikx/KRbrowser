@@ -73,7 +73,28 @@
     "components/download/public/common/download_file_impl.h",
     "components/download/internal/common/download_file_impl.cc",
     "components/download/internal/common/download_item_impl.cc",
-    "chrome/browser/ui/unload_controller.cc"
+    "chrome/browser/ui/unload_controller.cc",
+    "components/content_settings/browser/BUILD.gn",
+    "components/content_settings/browser/page_specific_content_settings.cc",
+    "third_party/blink/public/mojom/navigation/renderer_content_settings.mojom",
+    "third_party/blink/common/navigation/navigation_params.cc",
+    "third_party/blink/renderer/modules/webgl/webgl_debug_renderer_info.cc",
+    "third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc",
+    "third_party/blink/renderer/core/html/canvas/html_canvas_element.cc",
+    "third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc",
+    "third_party/blink/renderer/core/frame/navigator_ua_data.cc",
+    "third_party/blink/renderer/modules/webaudio/offline_audio_context.cc",
+    "third_party/blink/renderer/modules/webgpu/gpu.cc",
+    "third_party/blink/renderer/modules/peerconnection/rtc_peer_connection.cc",
+    "components/client_hints/browser/client_hints.cc",
+    "third_party/blink/renderer/core/workers/global_scope_creation_params.h",
+    "third_party/blink/renderer/core/workers/dedicated_worker.cc",
+    "third_party/blink/renderer/core/workers/worker_global_scope.cc",
+    "third_party/blink/renderer/core/execution_context/navigator_base.cc",
+    "third_party/blink/renderer/core/execution_context/navigator_base.h",
+    "third_party/blink/renderer/core/loader/frame_fetch_context.cc",
+    "third_party/blink/renderer/core/frame/screen.cc",
+    "third_party/blink/renderer/core/css/media_values.cc"
   ],
   "added": [
     "chrome/browser/profiles/kr_theme.h",
@@ -92,6 +113,7 @@
     "services/network/public/cpp/kr_rules.h",
     "third_party/blink/public/web/kr_document_tone.h",
     "third_party/blink/renderer/platform/graphics/kr_tone.h",
-    "chrome/browser/download/kr_background.h"
+    "chrome/browser/download/kr_background.h",
+    "third_party/blink/renderer/core/frame/kr_privacy.h"
   ]
 }

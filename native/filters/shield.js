@@ -172,3 +172,48 @@
  openDns.onclick=()=>{previous=null;form.reset();dns.showModal();loadDns(false)}
  form.onsubmit=e=>{e.preventDefault();if(!save.disabled)loadDns(true)}
  }
+ {
+ const key=el('button',shieldForm,tr('Цифровой отпечаток','Fingerprint protection'))
+ key.type='button';key.id='krPrivacyOpen';bar.before(key)
+ const box=el('dialog',document.body);box.id='krPrivacy'
+ box.style.cssText='max-height:86vh;overflow:auto;width:min(500px,94vw)'
+ const pane=el('form',box)
+ el('h2',pane,tr('Цифровой отпечаток','Fingerprint protection'))
+ const levels=[tr('Обычный','Normal'),tr('Приватный','Private'),tr('Строгий','Strict')]
+ const selector=el('select',el('label',pane,tr('Для новых страниц','For new pages')))
+ selector.id='krPrivacyMode'
+ levels.forEach((v,i)=>selector.add(new Option(v,String(i))))
+ const desc=el('p',pane)
+ selector.onchange=()=>{desc.textContent=[
+  tr('Стандартные возможности Chromium.','Standard Chromium behavior.'),
+  tr('Скрывает WEBGL_debug_renderer_info и расширенные данные JavaScript User-Agent Client Hints.','Restricts WEBGL_debug_renderer_info and high-entropy JavaScript User-Agent Client Hints.'),
+  tr('Дополнительно запрещает чтение Canvas, WebGL, WebGPU, OfflineAudioContext и соединения WebRTC в документах. Звонки, редакторы и 3D могут перестать работать.','Also blocks Canvas readback, WebGL, WebGPU, OfflineAudioContext and WebRTC peer connections in documents. Calls, editors and 3D may stop working.')
+ ][selector.selectedIndex]}
+ el('small',pane,tr('Измени режим для сайта в меню KR и обнови страницу. Правила применяются к документам, без гарантии полной анонимности.','Override a site via KR, then reload. Document protections do not guarantee anonymity.'))
+ const list=el('div',pane),note=el('p',pane)
+ note.setAttribute('role','status')
+ const controls=el('footer',pane)
+ const cancel=el('button',controls,tr('Закрыть','Close'));cancel.type='button';cancel.onclick=()=>box.close()
+ const save=el('button',controls,tr('Сохранить','Save'));save.className='primary'
+ let prior=null
+ async function settings(write){
+  save.disabled=true
+  try{
+   const reset=[...list.querySelectorAll('input:checked')].map(input=>input.value)
+   const res=await call(write?{op:'privacy-set',prior,level:Number(selector.value),reset}:{op:'privacy-read'})
+   if(!res.ok)throw Error()
+   prior=res.privacy
+   selector.value=String(prior.default??1);selector.onchange()
+   list.replaceChildren()
+   if(Object.keys(prior.sites||{}).length)el('p',list,tr('Отметь, чтобы вернуть общий режим','Select to restore the default'))
+   for(const [site,mode] of Object.entries(prior.sites||{})){
+    const tick=el('input',el('label',list,site+' · '+levels[mode]))
+    tick.type='checkbox';tick.style.width='auto';tick.value=site
+   }
+   note.textContent=write?tr('Сохранено. Обнови открытые страницы.','Saved. Reload open pages.'):''
+  }catch{note.textContent=tr('Открой настройки заново.','Reopen the settings.')}
+  finally{save.disabled=!prior}
+ }
+ key.onclick=()=>{prior=null;box.showModal();settings(false)}
+ pane.onsubmit=e=>{e.preventDefault();if(!save.disabled)settings(true)}
+ }
