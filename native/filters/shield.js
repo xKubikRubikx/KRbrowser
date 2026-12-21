@@ -114,3 +114,61 @@
   }catch(e){note.textContent=e.message}
   finally{update.disabled=hosts.disabled=false}
  }
+ {
+ const openDns=el('button',shieldForm,tr('Защищённый DNS','Secure DNS'))
+ openDns.type='button';openDns.id='krDnsOpen';bar.before(openDns)
+ const dns=el('dialog',document.body);dns.id='krDns'
+ const form=el('form',dns)
+ el('h2',form,tr('Защищённый DNS','Secure DNS'))
+ el('small',form,tr('Настройка общая для профилей этой установки KRbrowser. Windows не изменяется.','Applies to all profiles in this installation. Windows settings remain unchanged.'))
+ const state=el('p',form)
+ const mode=el('select',el('label',form,tr('Режим','Mode')))
+ mode.id='krDnsMode'
+ const modes={automatic:tr('Автоматически','Automatic'),secure:'DNS over HTTPS',off:tr('Системный DNS','System DNS')}
+ for(const [v,n] of Object.entries(modes))mode.add(new Option(n,v))
+ const info=el('small',form)
+ const options=el('div',form)
+ const provider=el('select',el('label',options,tr('Провайдер','Provider')))
+ provider.id='krDnsProvider'
+ const endpoint=el('input',el('label',options,tr('Адрес HTTPS','HTTPS endpoint')))
+ endpoint.id='krDnsUrl';endpoint.type='text';endpoint.spellcheck=false;endpoint.autocomplete='off'
+ endpoint.placeholder='https://dns.example/dns-query'
+ const policy=el('a',options,tr('Политика провайдера','Provider privacy policy'))
+ policy.target='_blank';policy.rel='noopener noreferrer'
+ const notice=el('p',form);notice.setAttribute('role','status')
+ const footer=el('footer',form)
+ const exit=el('button',footer,tr('Закрыть','Close'));exit.type='button';exit.onclick=()=>dns.close()
+ const save=el('button',footer,tr('Сохранить','Save'));save.className='primary'
+ let previous=null
+ const sync=()=>{
+  options.hidden=mode.value!=='secure'
+  endpoint.disabled=!!previous?.locked||!!provider.value
+  info.textContent=mode.value==='secure'?tr('При недоступности провайдера сайты могут перестать открываться.','Sites may stop loading if the provider is unavailable.'):mode.value==='automatic'?tr('Допускается возврат к обычному DNS.','Allows fallback to ordinary DNS.'):tr('Используются системные настройки разрешения имён.','Uses system name resolution.')
+  const found=previous?.providers.find(p=>p.url===provider.value)
+  policy.hidden=!found?.policy?.startsWith('https://')
+  if(!policy.hidden)policy.href=found.policy
+ }
+ mode.onchange=sync
+ provider.onchange=()=>{if(provider.value)endpoint.value=provider.value;sync()}
+ async function loadDns(write){
+  save.disabled=true;notice.textContent='…'
+  try{
+   const cmd=write?{op:'dns-set',mode:mode.value,url:endpoint.value.trim(),previous:previous.url,priorMode:previous.mode}:{op:'dns-get'}
+   const result=await call(cmd)
+   if(!result.ok)throw Error(result.error)
+   previous=result
+   mode.value=result.mode||'automatic'
+   provider.replaceChildren(new Option(tr('Свой адрес','Custom endpoint'),''))
+   for(const item of result.providers)provider.add(new Option(item.title,item.url))
+   provider.value=result.providers.some(p=>p.url===result.url)?result.url:''
+   endpoint.value=result.url
+   state.textContent=tr('Действующий режим Chromium · ','Effective Chromium mode · ')+(modes[result.effective]||result.effective)
+   provider.disabled=mode.disabled=result.locked
+   notice.textContent=result.locked?tr('Управляется политикой или родительским контролем','Managed by policy or parental controls'):write?tr('Сохранено','Saved'):''
+   sync()
+  }catch{notice.textContent=tr('Не применено. Проверь HTTPS-адрес или открой настройки заново.','Not applied. Check the HTTPS endpoint or reopen settings.')}
+  finally{save.disabled=!previous||previous.locked}
+ }
+ openDns.onclick=()=>{previous=null;form.reset();dns.showModal();loadDns(false)}
+ form.onsubmit=e=>{e.preventDefault();if(!save.disabled)loadDns(true)}
+ }
