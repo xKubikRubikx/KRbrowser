@@ -32,6 +32,16 @@ async function submit(){
  server.listen(0,'127.0.0.1');await once(server,'listening')
  const origin='http://127.0.0.1:'+server.address().port
  await launch('source')
+ const history=process.argv.includes('--history')
+ let stamps=[]
+ if(history){
+  const page=await c.newPage()
+  for(const url of ['/read','/next','/read']){await page.goto(origin+url);await page.waitForTimeout(200)}
+  await page.close();await p.bringToFront()
+  const snapshot=await p.evaluate(()=>window.krPortable({op:'portable-read',history:true}))
+  stamps=snapshot.data.history.filter(v=>v.url===origin+'/read').map(v=>v.at).sort()
+  assert.equal(stamps.length,2)
+ }
  await w.evaluate(async origin=>{
   const parent=await chrome.bookmarks.create({title:'KR-source-folder'})
   await chrome.bookmarks.create({parentId:parent.id,url:origin+'/book',title:'KR fixture'})
@@ -43,6 +53,7 @@ async function submit(){
  await p.click('#settings')
  await p.getByRole('button',{name:/Создать копию|Back up/}).click()
  for(const id of ['bookmarks','tabs','rules','prefs'])await p.check('#krCopy-'+id)
+ if(history)await p.check('#krCopy-history')
  await p.fill('#krPassword',pass);await p.fill('#krRepeat',pass)
  const [d]=await Promise.all([p.waitForEvent('download',{timeout:10000}),submit()])
  await d.saveAs(file)
@@ -57,6 +68,10 @@ async function submit(){
  await p.getByRole('button',{name:/^Восстановить$|^Restore$/}).click()
  await p.setInputFiles('#krFile',file);await p.fill('#krPassword',pass);await submit()
  assert(!await p.isChecked('#krRestore-tabs'));assert(!await p.isChecked('#krRestore-rules'))
+ if(history){
+  assert(!await p.isChecked('#krRestore-history'))
+  await p.check('#krRestore-history')
+ }
  await p.check('#krRestore-tabs');await p.check('#krRestore-rules');await submit()
  console.log(await p.evaluate(()=>[...document.querySelectorAll('dialog[open] input')].map(n=>[n.id,n.checkValidity(),n.disabled,n.checked])))
  await p.locator('#krPassword').waitFor({state:'detached',timeout:6000})
@@ -71,5 +86,10 @@ async function submit(){
  const result=await p.evaluate(()=>window.krPortable({op:'portable-read',prefs:true}))
  assert.equal(result.data.prefs.sound[origin],85)
  assert.equal(result.data.prefs.folders,8)
+ if(history){
+  const copy=await p.evaluate(()=>window.krPortable({op:'portable-read',history:true}))
+  assert.deepEqual(copy.data.history.filter(v=>v.url===origin+'/read').map(v=>v.at).sort(),stamps)
+  console.log('Both history visits restored at original times')
+ }
  console.log('Bookmarks merged, pinned tab, audio and sorting restored in a new profile')
 })().catch(e=>{console.error(e.stack.slice(0,800));process.exitCode=1}).finally(async()=>{if(c)await c.close();server.close()})
