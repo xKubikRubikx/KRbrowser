@@ -15,6 +15,11 @@
    window.chrome.send('krNetwork',[id,command])
   })
  }
+ window.krPortable=async command=>{
+  const result=await call(command)
+  if(!result.ok)throw Error(tr('Не удалось перенести данные. Проверь выбор и доступ к закладкам.','Could not transfer profile data. Check selections and bookmark access.')+' '+(result.error||''))
+  return result
+ }
  window.krApplyAccent=async rgb=>{
   const result=await call({op:'window-accent',rgb})
   if(!result.ok)throw Error(tr('Тема окна недоступна. Проверь тему расширения и политики.','Window theme unavailable. Check extension themes and policies.'))

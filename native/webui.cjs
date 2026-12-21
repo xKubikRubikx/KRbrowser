@@ -19,7 +19,7 @@ const js=fs.readFileSync(base+'home.js','utf8').replace('chrome.storage.local','
  .replace(/let st=document.body.style;.*$/m,"paintBoard(data)")
  .replace(/chrome.storage.onChanged.addListener.*$/m,'draw()')
 if(js.includes('chrome.'))throw Error('Extension dependency')
-fs.writeFileSync(dir+'home.js',fs.readFileSync(__dirname+'/storage.js','utf8')+'\n'+js+'\n;'+fs.readFileSync(__dirname+'/backup.js','utf8'))
+fs.writeFileSync(dir+'home.js',fs.readFileSync(__dirname+'/storage.js','utf8')+'\n'+js+'\n;'+fs.readFileSync(__dirname+'/backup.js','utf8')+'\n'+fs.readFileSync(__dirname+'/import.js','utf8'))
 const resources=['home.html','home.js','ui.css','32.png']
 const ids=['IDR_KR_HOME_HTML','IDR_KR_HOME_JS','IDR_KR_UI_CSS','IDR_KR_CUBE_PNG']
 inject('browser_resources.grd','    <includes>','    <includes>\n'+resources.map((f,i)=>'      <include name="'+ids[i]+'" file="resources/kr/'+f+'" type="BINDATA" />').join('\n'))
