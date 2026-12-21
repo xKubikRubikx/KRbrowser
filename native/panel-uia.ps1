@@ -1,5 +1,5 @@
 param(
- [ValidateSet('vpn','shield','colors','pin','permissions','gain','split','capture','savepng','sites','sitePin','siteOpen','siteHide','dragTest','translate','confirmTranslation','replaceText')][string]$Action,
+ [ValidateSet('vpn','shield','colors','pin','permissions','gain','split','capture','savepng','sites','sitePin','siteOpen','siteHide','rate','queue','sortDocs','background','closeFixture','dragTest','translate','confirmTranslation','replaceText')][string]$Action,
  [string]$Profile,[string]$Marker,[switch]$Preview,[int]$ExpectedGain=100,[string]$Adjust
 )
 $ErrorActionPreference='Stop'
@@ -14,6 +14,11 @@ $target=@(Get-CimInstance Win32_Process -Filter "Name='chrome.exe'"|Where-Object
  $_.ExecutablePath -eq $exe -and !$_.CommandLine.Contains('--type=') -and $_.CommandLine.Replace('"','').Contains("--user-data-dir=$Profile ")
 })
 if($target.Count -ne 1){throw 'Expected unique test process'}
+if($Action -eq 'closeFixture'){
+ $proc=Get-Process -Id $target[0].ProcessId
+ if($Marker -ne 'KR-background' -or !$proc.MainWindowTitle.Contains($Marker) -or !$proc.CloseMainWindow()){throw 'Expected background test window'}
+ return
+}
 $pidFilter=[System.Windows.Automation.PropertyCondition]::new($ui::ProcessIdProperty,[int]$target[0].ProcessId)
 $buttons=[System.Windows.Automation.PropertyCondition]::new($ui::ControlTypeProperty,[System.Windows.Automation.ControlType]::Button)
 function Invoke-KrPanelButton([string]$pattern){
@@ -141,5 +146,5 @@ if($Action -eq 'gain'){
  Write-Output "GAIN=$actual"
  return
 }
-$names=@{sites='^Панель сайтов$';siteHide='^Скрыть панель сайтов$';vpn='^VPN$';shield='^Защита$';colors='^Цвета$';pin='Добавить на табло$';permissions='^Разрешения сайта$'}
+$names=@{background='^Фоновые загрузки · выкл$';sortDocs='^Док\.$';queue='^Параллельно · ∞$';rate='^512 КБ/с$';sites='^Панель сайтов$';siteHide='^Скрыть панель сайтов$';vpn='^VPN$';shield='^Защита$';colors='^Цвета$';pin='Добавить на табло$';permissions='^Разрешения сайта$'}
 Invoke-KrPanelButton $names[$Action]

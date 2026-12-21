@@ -69,7 +69,11 @@
     "chrome/browser/ui/views/sharing_hub/screenshot/screenshot_captured_bubble.cc",
     "chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.ts",
     "chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.html.ts",
-    "chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.css"
+    "chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.css",
+    "components/download/public/common/download_file_impl.h",
+    "components/download/internal/common/download_file_impl.cc",
+    "components/download/internal/common/download_item_impl.cc",
+    "chrome/browser/ui/unload_controller.cc"
   ],
   "added": [
     "chrome/browser/profiles/kr_theme.h",
@@ -87,6 +91,7 @@
     "services/network/kr_matcher.h",
     "services/network/public/cpp/kr_rules.h",
     "third_party/blink/public/web/kr_document_tone.h",
-    "third_party/blink/renderer/platform/graphics/kr_tone.h"
+    "third_party/blink/renderer/platform/graphics/kr_tone.h",
+    "chrome/browser/download/kr_background.h"
   ]
 }
