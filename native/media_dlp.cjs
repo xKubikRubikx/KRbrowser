@@ -63,6 +63,14 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
     kr_widget_->Close();
     return;
   }`],
+ ['  if (media_only) {\n    if (!media || media->items().empty()) {\n      kr_delegate_.reset();\n      return;\n    }',
+  `  if (media_only) {
+    auto* dlp = active ? KrDlp::FromWebContents(active) : nullptr;
+    const bool dlp_avail = dlp && (dlp->SupportsPage() || dlp->busy() || !dlp->state().empty());
+    if ((!media || media->items().empty()) && !dlp_avail) {
+      kr_delegate_.reset();
+      return;
+    }`],
  ['    auto* videos = list;',
   `  auto* dlp = tab ? KrDlp::FromWebContents(tab) : nullptr;
   if (dlp && (dlp->SupportsPage() || dlp->busy() || !dlp->state().empty())) {

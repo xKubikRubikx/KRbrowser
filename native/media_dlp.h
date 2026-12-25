@@ -149,7 +149,7 @@ class KrDlp final : public content::WebContentsObserver,
 
     auto ui_runner = base::SingleThreadTaskRunner::GetCurrentDefault();
     base::ThreadPool::PostTask(
-        FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+        FROM_HERE, {base::MayBlock(), base::WithBaseSyncPrimitives(), base::TaskPriority::USER_VISIBLE},
         base::BindOnce(&KrDlp::RunWorker, weak_.GetWeakPtr(), ui_runner, std::move(cmd),
                        &proc_lock_, &active_proc_, &cancelled_));
   }

@@ -1,4 +1,4 @@
-param([ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version='1.1.0')
+param([ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version='1.1.1')
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot\..").Path
 $msi="$root\work\wix-local\KRbrowser-$Version-x64.msi"
