@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Net;
-using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -183,17 +182,6 @@ static class Program {
         }
     }
 
-    static async Task<int> TcpPing(string host,int port){
-        var sw=Stopwatch.StartNew();
-        try{
-            using var cts=new CancellationTokenSource(2500);
-            using var tcp=new TcpClient();
-            await tcp.ConnectAsync(host,port,cts.Token);
-            sw.Stop();
-            return Math.Max(1,(int)sw.ElapsedMilliseconds);
-        }catch{ return -1; }
-    }
-
     static async Task<object> Execute(Core core,Vault vault,JsonObject cmd){
         string id=Text(cmd,"id");
         var entries=vault.Entries.ToList();
@@ -305,18 +293,9 @@ static class Program {
         }
         case "ping":{
             var wanted=Strings(cmd,"ids");
-            var targets=wanted.Length>0?entries.Where(e=>wanted.Contains(e.Id)).ToList():entries;
-            var sem=new SemaphoreSlim(12);
-            var tasks=targets.Select(async e=>{
-                await sem.WaitAsync();
-                try{
-                    var (h,p)=Links.ExtractHostPort(e.Link);
-                    return (e.Id,Ms:await TcpPing(h,p));
-                }catch{ return (e.Id,Ms:-1); }
-                finally{ sem.Release(); }
-            }).ToArray();
-            var results=await Task.WhenAll(tasks);
-            var map=results.ToDictionary(r=>r.Id,r=>r.Ms);
+            var targets=(wanted.Length>0?entries.Where(e=>wanted.Contains(e.Id)):entries)
+                .Select(e=>(e.Id,e.Link)).ToList();
+            var map=await core.PingNodes(targets);
             return new {ok=true,pings=map};
         }
         case "remove":

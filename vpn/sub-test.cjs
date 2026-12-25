@@ -40,7 +40,7 @@ async function startProxy(tag){
  const uuid=crypto.randomUUID()
  const subLines=[
   `vless://${uuid}@127.0.0.1:443?encryption=none&flow=xtls-rprx-vision-udp443&security=reality&sni=example.org&fp=chrome&pbk=${pk}&sid=1234&spx=%2F&type=tcp#${encodeURIComponent('🇩🇪 Германия · Reality')}`,
-  `hysteria2://testpass123@127.0.0.1:443?sni=example.org&mport=20000-30000&insecure=0#${encodeURIComponent('🇳🇱 Нидерланды · Hy2')}`,
+  `hysteria2://testpass123@127.0.0.1:20000-40000/?sni=example.org&insecure=0#${encodeURIComponent('🇳🇱 Нидерланды · Hy2-Hop')}`,
   `http://127.0.0.1:${fiProxy.port}#${encodeURIComponent('🇫🇮 Финляндия · Fast')}`
  ].join('\n')
  const subBody=Buffer.from(subLines,'utf8').toString('base64')
@@ -127,7 +127,10 @@ async function startProxy(tag){
   await page.waitForFunction(()=>document.querySelector('#krVpn')?.textContent==='VPN')
   await page.click('#krNetwork .kr-head button')
 
-  // 3) Test full Yandex Browser import (Tablo + Bookmarks + History) if installed on this PC
+  // 3) Test compact Cryo Menu + full Yandex Browser import (Tablo + Bookmarks + History)
+  await page.click('#krMenuToggle')
+  await page.waitForSelector('#krNavDrawer:not([hidden])')
+  await page.screenshot({path:'work/cryo-menu-114.png'})
   await page.click('#krAutoImpOpen')
   await page.waitForSelector('#krAutoImpDlg[open]')
   await page.waitForSelector('.kr-browser-card',{timeout:15000})

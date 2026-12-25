@@ -180,6 +180,8 @@
    quickToggle.hidden=true
   }
   open.textContent=status.routed?(status.running?'VPN •':'VPN !'):'VPN'
+  open.classList.toggle('kr-vpn-on',!!(status.routed&&status.running))
+  open.classList.toggle('kr-vpn-warn',!!(status.routed&&!status.running))
   listTitle.textContent=tr('Страны и серверы','Countries & servers')+(servers.length?' ('+servers.length+')':'')
   pingBtn.hidden=!servers.length
   serverList.replaceChildren()
@@ -334,6 +336,13 @@
  sheet.onclose=()=>{reset();probe.value='';notice.textContent='';error.textContent=''}
  open.onclick=()=>{sheet.showModal();run()}
  controls()
+ // Sync live VPN badge on New Tab header immediately on page open
+ call({op:'status'}).then(st=>{
+  if(!st||!st.ok)return
+  open.textContent=st.routed?(st.running?'VPN •':'VPN !'):'VPN'
+  open.classList.toggle('kr-vpn-on',!!(st.routed&&st.running))
+  open.classList.toggle('kr-vpn-warn',!!(st.routed&&!st.running))
+ }).catch(()=>{})
 })()
 
 // Called only by the toolbar after the trusted new-tab document has loaded.

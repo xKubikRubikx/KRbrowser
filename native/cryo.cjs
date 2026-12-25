@@ -34,32 +34,81 @@ edit('chrome/browser/ui/color/material_tab_strip_color_mixer.cc',[
     mixer[kColorLocationBarBackgroundHovered] = {SkColorSetRGB(13, 21, 35)};`]
 ])
 
-// 2. Native Cryo Singularity quick pills directly on the toolbar (VPN + Shield + Cryo KR button)
+// 2. Live VPN status indicator button on toolbar (no extra Shield clutter) + Cryo KR button
+edit('chrome/browser/ui/views/toolbar/toolbar_view.h',[
+ ['  raw_ptr<views::LabelButton> kr_button_ = nullptr;',
+  `  raw_ptr<views::LabelButton> kr_vpn_button_ = nullptr;
+  PrefChangeRegistrar kr_vpn_prefs_;
+  void RefreshKrVpnButton();
+  raw_ptr<views::LabelButton> kr_button_ = nullptr;`]
+])
+
 edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
+ ['void ToolbarView::RefreshKrMedia() {',
+  `void ToolbarView::RefreshKrVpnButton() {
+  if (!kr_vpn_button_) return;
+  auto* prefs = browser_->GetProfile()->GetPrefs();
+  const auto& proxy = prefs->GetDict("proxy");
+  const bool enabled = proxy.FindBool("kr_enabled").value_or(false);
+  const std::string* server = proxy.FindString("server");
+  const bool locked_offline = enabled && server && *server == "https://127.0.0.1:1";
+  const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
+  if (enabled && !locked_offline) {
+    kr_vpn_button_->SetText(u"● VPN");
+    kr_vpn_button_->SetTooltipText(ru ? u"VPN подключён" : u"VPN connected");
+    kr_vpn_button_->SetEnabledTextColors(SkColorSetRGB(122, 255, 206));
+    kr_vpn_button_->SetBackground(
+        views::CreateRoundedRectBackground(SkColorSetRGB(14, 62, 54), 15));
+  } else if (locked_offline) {
+    kr_vpn_button_->SetText(u"! VPN");
+    kr_vpn_button_->SetTooltipText(
+        ru ? u"VPN: трафик заблокирован (переподключись)" : u"VPN locked (reconnect)");
+    kr_vpn_button_->SetEnabledTextColors(SkColorSetRGB(255, 210, 128));
+    kr_vpn_button_->SetBackground(
+        views::CreateRoundedRectBackground(SkColorSetRGB(66, 40, 18), 15));
+  } else {
+    kr_vpn_button_->SetText(u"○ VPN");
+    kr_vpn_button_->SetTooltipText(ru ? u"VPN отключён" : u"VPN off");
+    kr_vpn_button_->SetEnabledTextColors(SkColorSetRGB(154, 188, 214));
+    kr_vpn_button_->SetBackground(
+        views::CreateRoundedRectBackground(SkColorSetRGB(18, 28, 44), 15));
+  }
+}
+
+void ToolbarView::RefreshKrMedia() {`],
  ['  kr_button_ = AddChildView(std::make_unique<views::LabelButton>(\n      base::BindRepeating(&ToolbarView::ToggleKrControls,\n                          kr_weak_.GetWeakPtr(), false),\n      u"KR"));',
   `  if (!browser_->GetProfile()->IsOffTheRecord() && !browser_->GetProfile()->IsChild()) {
-    auto addCryoQuick = [&](const std::u16string& label, const std::u16string& tip, int panel_id) {
-      auto* q = AddChildView(std::make_unique<views::LabelButton>(
-          base::BindRepeating([](base::WeakPtr<ToolbarView> owner, int pid) {
-            if (!owner) return;
-            auto window = owner->browser_->GetWeakPtr();
-            if (window && chrome::IsCommandEnabled(window.get(), IDC_NEW_TAB)) {
-              auto* cur = window->GetTabStripModel()->GetActiveWebContents();
-              auto orig = cur ? cur->GetPrimaryMainFrame()->GetWeakDocumentPtr() : content::WeakDocumentPtr();
-              if (auto* t = chrome::AddAndReturnTabAt(window.get(), GURL(chrome::kChromeUINewTabPageThirdPartyURL), -1, true)) {
-                KrBoardRequest::CreateForWebContents(t, pid, orig);
+    kr_vpn_button_ = AddChildView(std::make_unique<views::LabelButton>(
+        base::BindRepeating([](base::WeakPtr<ToolbarView> owner) {
+          if (!owner) return;
+          auto window = owner->browser_->GetWeakPtr();
+          if (!window) return;
+          auto* cur = window->GetTabStripModel()->GetActiveWebContents();
+          if (cur) {
+            const GURL& u = cur->GetLastCommittedURL();
+            if (u.EqualsIgnoringRef(GURL(chrome::kChromeUINewTabURL)) ||
+                u.EqualsIgnoringRef(GURL(chrome::kChromeUINewTabPageThirdPartyURL))) {
+              if (auto* ui = cur->GetWebUI(); ui && ui->CanCallJavascript()) {
+                ui->CallJavascriptFunctionUnsafe("krOpenPanel", base::Value(1));
+                return;
               }
             }
-          }, kr_weak_.GetWeakPtr(), panel_id), label));
-      q->SetTooltipText(tip);
-      q->SetMinSize(gfx::Size(48, 30));
-      q->SetHorizontalAlignment(gfx::ALIGN_CENTER);
-      q->SetEnabledTextColors(SkColorSetRGB(168, 232, 255));
-      q->SetBackground(views::CreateRoundedRectBackground(SkColorSetRGB(20, 34, 54), 15));
-    };
-    const bool ru_bar = base::i18n::GetConfiguredLocale().starts_with("ru");
-    addCryoQuick(u"◎ VPN", ru_bar ? u"Встроенный VPN KRNet" : u"KRNet VPN", 1);
-    addCryoQuick(ru_bar ? u"◈ Щит" : u"◈ Shield", ru_bar ? u"Центр приватности" : u"Privacy Center", 2);
+          }
+          if (chrome::IsCommandEnabled(window.get(), IDC_NEW_TAB)) {
+            auto orig = cur ? cur->GetPrimaryMainFrame()->GetWeakDocumentPtr()
+                            : content::WeakDocumentPtr();
+            if (auto* t = chrome::AddAndReturnTabAt(
+                    window.get(), GURL(chrome::kChromeUINewTabPageThirdPartyURL), -1, true)) {
+              KrBoardRequest::CreateForWebContents(t, 1, orig);
+            }
+          }
+        }, kr_weak_.GetWeakPtr()), u"○ VPN"));
+    kr_vpn_button_->SetMinSize(gfx::Size(58, 30));
+    kr_vpn_button_->SetHorizontalAlignment(gfx::ALIGN_CENTER);
+    kr_vpn_prefs_.Init(browser_->GetProfile()->GetPrefs());
+    kr_vpn_prefs_.Add("proxy", base::BindRepeating(&ToolbarView::RefreshKrVpnButton,
+                                                   kr_weak_.GetWeakPtr()));
+    RefreshKrVpnButton();
   }
   kr_button_ = AddChildView(std::make_unique<views::LabelButton>(
       base::BindRepeating(&ToolbarView::ToggleKrControls,
@@ -69,6 +118,6 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
   '  kr_button_->SetEnabledTextColors(SkColorSetRGB(7, 14, 24));\n  kr_button_->SetBackground(\n      views::CreateRoundedRectBackground(SkColorSetRGB(154, 228, 255), 15));']
 ])
 
-// 5. Inject Cryo Singularity live canvas & CSS into KR New Tab Page
+// 3. Inject Cryo Singularity live canvas, compact header menu & CSS into KR New Tab Page
 fs.appendFileSync(path.join(root,'chrome/browser/resources/kr/home.js'),'\n'+fs.readFileSync(path.join(__dirname,'cryo_board.js'),'utf8'))
 fs.appendFileSync(path.join(root,'chrome/browser/resources/kr/ui.css'),'\n'+fs.readFileSync(path.join(__dirname,'cryo.css'),'utf8'))

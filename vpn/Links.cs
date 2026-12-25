@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace KRNet;
 internal static class Links {
@@ -24,6 +25,58 @@ internal static class Links {
     }
     static string Required(string value) => string.IsNullOrWhiteSpace(value)?throw new FormatException():value;
 
+    // Parse port hopping spec like "20000-40000", "443,20000-40000", "20000:40000" into sing-box server_ports array
+    static List<string> ParsePortRanges(string spec) {
+        var result=new List<string>();
+        foreach(var token in spec.Split(',',StringSplitOptions.RemoveEmptyEntries)){
+            var part=token.Trim();
+            if(part.Contains('-')||part.Contains(':')){
+                var bounds=part.Split(['-',':'],2);
+                if(bounds.Length!=2||!int.TryParse(bounds[0],out var a)||!int.TryParse(bounds[1],out var b))
+                    throw new FormatException();
+                Port(a);Port(b);
+                if(a>b)throw new FormatException();
+                result.Add($"{a}:{b}");
+            } else {
+                if(!int.TryParse(part,out var p))throw new FormatException();
+                Port(p);
+                result.Add($"{p}:{p}");
+            }
+        }
+        if(result.Count==0)throw new FormatException();
+        return result;
+    }
+
+    // Rewrite hy2://user@host:20000-40000/?... or host:443,20000-40000 into valid URI with port 443 + extracted ranges
+    static (string Normalized,string? InlinePorts) SplitHy2PortHopping(string raw) {
+        if(!raw.StartsWith("hy2://",StringComparison.OrdinalIgnoreCase)&&
+           !raw.StartsWith("hysteria2://",StringComparison.OrdinalIgnoreCase))
+            return (raw,null);
+        int schemeEnd=raw.IndexOf("://",StringComparison.Ordinal)+3;
+        int fragIdx=raw.IndexOf('#',schemeEnd);
+        string beforeFrag=fragIdx>=0?raw[..fragIdx]:raw;
+        string frag=fragIdx>=0?raw[fragIdx..]:"";
+        int qIdx=beforeFrag.IndexOf('?',schemeEnd);
+        string authAndPath=qIdx>=0?beforeFrag[..qIdx]:beforeFrag;
+        string query=qIdx>=0?beforeFrag[qIdx..]:"";
+        int slashIdx=authAndPath.IndexOf('/',schemeEnd);
+        string authority=slashIdx>=0?authAndPath[schemeEnd..slashIdx]:authAndPath[schemeEnd..];
+        string path=slashIdx>=0?authAndPath[slashIdx..]:"";
+        int atIdx=authority.LastIndexOf('@');
+        if(atIdx<0)return (raw,null);
+        string userPart=authority[..(atIdx+1)];
+        string hostPort=authority[(atIdx+1)..];
+        int colonIdx=hostPort.StartsWith('[')?hostPort.IndexOf("]:",StringComparison.Ordinal)+1:hostPort.LastIndexOf(':');
+        if(colonIdx<=0||colonIdx+1>=hostPort.Length)return (raw,null);
+        string hostOnly=hostPort[..colonIdx];
+        string portSpec=hostPort[(colonIdx+1)..];
+        if(!portSpec.Contains('-')&&!portSpec.Contains(','))return (raw,null);
+        // Validate portSpec now and replace with placeholder :443 so System.Uri can parse cleanly
+        ParsePortRanges(portSpec);
+        string normalized=raw[..schemeEnd]+userPart+hostOnly+":443"+path+query+frag;
+        return (normalized,portSpec);
+    }
+
     public static string ExtractName(string rawLink) {
         string raw=rawLink.Trim();
         string candidate="";
@@ -38,8 +91,10 @@ internal static class Links {
                 if(hash>=0 && hash+1<raw.Length) {
                     candidate=Decode(raw[(hash+1)..]);
                 }
-                if(string.IsNullOrWhiteSpace(candidate) && Uri.TryCreate(raw,UriKind.Absolute,out var u)) {
-                    candidate=u.Host+(u.Port>0?":"+u.Port:"");
+                if(string.IsNullOrWhiteSpace(candidate)) {
+                    var (norm,_)=SplitHy2PortHopping(raw);
+                    if(Uri.TryCreate(norm,UriKind.Absolute,out var u))
+                        candidate=u.Host+(u.Port>0?":"+u.Port:"");
                 }
             }
         } catch {}
@@ -48,9 +103,16 @@ internal static class Links {
         return string.IsNullOrWhiteSpace(candidate)?"Server":candidate;
     }
 
-    public static (string Host,int Port) ExtractHostPort(string link) {
+    public static (string Host,int Port,string Protocol) ExtractEndpointInfo(string link) {
         var o=Parse(link,"p");
-        return (o["server"]!.GetValue<string>(),o["server_port"]!.GetValue<int>());
+        string host=o["server"]!.GetValue<string>();
+        string proto=o["type"]!.GetValue<string>();
+        if(o["server_port"]!=null) return (host,o["server_port"]!.GetValue<int>(),proto);
+        if(o["server_ports"] is JsonArray arr && arr.Count>0){
+            var first=arr[0]!.GetValue<string>().Split(':')[0];
+            if(int.TryParse(first,out var p)) return (host,p,proto);
+        }
+        return (host,443,proto);
     }
 
     public static JsonObject Parse(string input,string tag) {
@@ -109,7 +171,8 @@ internal static class Links {
                 ["server_port"]=Port(uriTmp.Port),["method"]=Required(ssParts[0]),["password"]=Required(ssParts[1])
             };
         }
-        var u=new Uri(raw,UriKind.Absolute);
+        var (normalized,inlineHy2Ports)=SplitHy2PortHopping(raw);
+        var u=new Uri(normalized,UriKind.Absolute);
         if(u.AbsolutePath is not ("" or "/"))throw new FormatException();
         var server=Host(u.IdnHost);
         var port=Port(u.Port>0?u.Port:(u.Scheme is "hy2" or "hysteria2" or "https"?443:0));
@@ -153,14 +216,22 @@ internal static class Links {
             o["type"]="shadowsocks";o["method"]=Required(ss[0]);o["password"]=Required(ss[1]);
             Take("plugin");Take("group");
             break;
-        case "hy2": case "hysteria2":
+        case "hy2": case "hysteria2":{
             o["type"]="hysteria2";o["password"]=Required(DecodeRaw(u.UserInfo));o["tls"]=Tls();
             var obfs=Take("obfs");
             if(obfs=="salamander")o["obfs"]=new JsonObject{["type"]=obfs,["password"]=Required(Take("obfs-password"))};
             else if(obfs!="" && obfs!="none")throw new FormatException();
-            // Benign subscription params for Hysteria2
-            foreach(var benign in new[]{"mport","pinSHA256","upmbps","downmbps","fastopen","udp","tfo","fp"}) Take(benign);
+            var mport=Take("mport");
+            string? hopSpec=!string.IsNullOrWhiteSpace(inlineHy2Ports)?inlineHy2Ports:(!string.IsNullOrWhiteSpace(mport)?mport:null);
+            if(hopSpec!=null){
+                var ranges=ParsePortRanges(hopSpec);
+                o.Remove("server_port");
+                o["server_ports"]=new JsonArray(ranges.Select(r=>(JsonNode?)JsonValue.Create(r)).ToArray());
+                o["hop_interval"]="30s";
+            }
+            foreach(var benign in new[]{"pinSHA256","upmbps","downmbps","fastopen","udp","tfo","fp","mport"}) Take(benign);
             break;
+        }
         case "trojan": case "vless":
             bool vless=u.Scheme.Equals("vless",StringComparison.OrdinalIgnoreCase);
             o["type"]=u.Scheme.ToLowerInvariant();
@@ -204,7 +275,6 @@ internal static class Links {
                 break;
             default:throw new FormatException();
             }
-            // Benign subscription params (Reality spiderX, packetEncoding, etc.)
             foreach(var benign in new[]{"spx","packetEncoding","packet-encoding","seed","mode","authority","ed","maxEarlyData","extra","fragment","udp","tfo","multiMode","host","path","serviceName"})
                 Take(benign);
             break;

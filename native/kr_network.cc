@@ -205,7 +205,8 @@ class KrSession final : public base::SupportsUserData::Data {
   explicit KrSession(Profile* profile)
       : profile_(profile->GetWeakPtr()),
         pipe_(base::ThreadPool::CreateSequencedTaskRunner(
-                  {base::MayBlock(), base::TaskPriority::USER_VISIBLE}),
+                  {base::MayBlock(), base::WithBaseSyncPrimitives(),
+                   base::TaskPriority::USER_VISIBLE}),
               profile->GetPath().AppendASCII("KRNet")) {}
   ~KrSession() override = default;
   using Reply = base::OnceCallback<void(base::DictValue)>;

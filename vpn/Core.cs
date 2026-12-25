@@ -112,6 +112,108 @@ sealed class Core:IDisposable {
             if(child.ExitCode!=0)throw new FormatException();
         }finally{if(!child.HasExited)child.Kill();}
     }
+
+    static bool IsLoopbackHost(string host)=>host is "127.0.0.1" or "::1" or "localhost";
+    static int ReserveFreePort(){
+        using var l=new TcpListener(IPAddress.Loopback,0);
+        l.Start();
+        return ((IPEndPoint)l.LocalEndpoint).Port;
+    }
+    static async Task<int> TcpPing(string host,int port){
+        var sw=Stopwatch.StartNew();
+        try{
+            using var cts=new CancellationTokenSource(2000);
+            using var tcp=new TcpClient();
+            await tcp.ConnectAsync(host,port,cts.Token);
+            sw.Stop();
+            return Math.Max(1,(int)sw.ElapsedMilliseconds);
+        }catch{ return -1; }
+    }
+
+    // Real tunnel latency test via a temporary sing-box instance (works for Hysteria2/UDP, port hopping, VLESS, Trojan, SS, VMess)
+    public async Task<Dictionary<string,int>> PingNodes(List<(string Id,string Link)> targets){
+        var results=new Dictionary<string,int>();
+        var remote=new List<(string Id,string Link,int LocalPort,JsonObject Outbound)>();
+        var loopback=new List<(string Id,string Host,int Port)>();
+
+        foreach(var (id,link) in targets){
+            try{
+                var (host,port,_)=Links.ExtractEndpointInfo(link);
+                if(IsLoopbackHost(host)){
+                    loopback.Add((id,host,port));
+                }else{
+                    var ob=Links.Parse(link,"out_"+remote.Count);
+                    remote.Add((id,link,ReserveFreePort(),ob));
+                }
+            }catch{ results[id]=-1; }
+        }
+
+        // Loopback nodes (unit tests without internet): direct TCP check
+        if(loopback.Count>0){
+            var lTasks=loopback.Select(async x=>(x.Id,Ms:await TcpPing(x.Host,x.Port))).ToArray();
+            foreach(var r in await Task.WhenAll(lTasks)) results[r.Id]=r.Ms;
+        }
+
+        if(remote.Count==0)return results;
+
+        // One temporary sing-box process mapping each local HTTP port -> its VPN outbound
+        var inbounds=new JsonArray();
+        var outbounds=new JsonArray();
+        var rules=new JsonArray();
+        for(int i=0;i<remote.Count;i++){
+            string inTag="in_"+i,outTag="out_"+i;
+            inbounds.Add(new JsonObject{["type"]="http",["tag"]=inTag,["listen"]="127.0.0.1",["listen_port"]=remote[i].LocalPort});
+            outbounds.Add(remote[i].Outbound);
+            rules.Add(new JsonObject{["inbound"]=new JsonArray(inTag),["action"]="route",["outbound"]=outTag});
+        }
+        outbounds.Add(new JsonObject{["type"]="direct",["tag"]="direct"});
+        var cfg=new JsonObject{
+            ["log"]=new JsonObject{["disabled"]=true},
+            ["inbounds"]=inbounds,
+            ["outbounds"]=outbounds,
+            ["route"]=new JsonObject{["rules"]=rules,["final"]="direct"}
+        };
+
+        using var child=Spawn("run");
+        try{
+            await Send(child,cfg);
+            // Wait until first local port is accepting connections
+            bool ready=false;
+            for(int a=0;a<40&&!child.HasExited;a++){
+                using var tcp=new TcpClient();
+                try{ await tcp.ConnectAsync(IPAddress.Loopback,remote[0].LocalPort); ready=true; break; }
+                catch(SocketException){ await Task.Delay(50); }
+            }
+            if(!ready||child.HasExited){
+                foreach(var r in remote) results[r.Id]=-1;
+                return results;
+            }
+            var sem=new SemaphoreSlim(10);
+            var tasks=remote.Select(async item=>{
+                await sem.WaitAsync();
+                try{
+                    using var handler=new SocketsHttpHandler{
+                        UseProxy=true,
+                        Proxy=new WebProxy($"http://127.0.0.1:{item.LocalPort}"),
+                        AllowAutoRedirect=false,
+                        ConnectTimeout=TimeSpan.FromSeconds(5)
+                    };
+                    using var http=new HttpClient(handler){Timeout=TimeSpan.FromSeconds(6)};
+                    var sw=Stopwatch.StartNew();
+                    using var resp=await http.GetAsync("http://cp.cloudflare.com/generate_204",HttpCompletionOption.ResponseHeadersRead);
+                    sw.Stop();
+                    return (item.Id,Ms:Math.Max(1,(int)sw.ElapsedMilliseconds));
+                }catch{
+                    return (item.Id,Ms:-1);
+                }finally{ sem.Release(); }
+            }).ToArray();
+            foreach(var r in await Task.WhenAll(tasks)) results[r.Id]=r.Ms;
+        }finally{
+            try{ if(!child.HasExited){ child.Kill(); child.WaitForExit(2000); } }catch{}
+        }
+        return results;
+    }
+
     public bool Running=>engine is {HasExited:false};
     public int Port{get;private set;}
     public async Task<int> Start(string[] links,string mode,string[] domains,string? probe){

@@ -29,7 +29,8 @@ let context
  await tab.waitForTimeout(900)
  // Visual capture of live Cryo Singularity board
  await tab.screenshot({path:'work/cryo-board-110.png'})
- // Check 1-click auto-import dialog detects local browsers without UI thread DCHECK
+ // Check 1-click auto-import dialog via compact Cryo Menu
+ await tab.click('#krMenuToggle')
  await tab.click('#krAutoImpOpen')
  await tab.waitForSelector('#krAutoImpDlg[open]')
  await tab.waitForTimeout(1200)

@@ -207,3 +207,68 @@
 
  drawFrame(!document.documentElement.classList.contains('kr-reduced'))
 })()
+
+
+// Compact Cryo Header Menu: keep only VPN (with live status dot) + "Меню" visible;
+// tuck secondary buttons neatly into a glass dropdown drawer without breaking any IDs.
+;(()=>{
+ const nav=document.querySelector('nav')
+ if(!nav||document.getElementById('krMenuToggle'))return
+ const isEn=document.documentElement.lang==='en'
+ const keepIds=new Set(['krVpn'])
+ const buttons=[...nav.querySelectorAll(':scope > button')]
+ const tucked=buttons.filter(b=>!keepIds.has(b.id))
+ if(!tucked.length)return
+
+ const wrap=document.createElement('div')
+ wrap.className='kr-menu-wrap'
+ const toggle=document.createElement('button')
+ toggle.id='krMenuToggle'
+ toggle.type='button'
+ toggle.setAttribute('aria-expanded','false')
+ toggle.textContent=isEn?'☰ Menu':'☰ Меню'
+
+ const drawer=document.createElement('div')
+ drawer.id='krNavDrawer'
+ drawer.className='kr-nav-drawer'
+ drawer.hidden=true
+
+ const icons={
+  history:'◷ ',marks:'★ ',downloads:'↓ ',
+  krShieldOpen:'◈ ',krColorsOpen:'◐ ',krPerfOpen:'⚡ ',
+  krAutoImpOpen:'⇄ ',krVotOpen:'文 ',settings:'⚙ ',language:'🌐 '
+ }
+ for(const b of tucked){
+  if(b.id==='settings'&&b.textContent.trim()==='⚙'){
+   b.textContent=isEn?'⚙ Appearance':'⚙ Оформление'
+  }else if(icons[b.id]&&!b.textContent.startsWith(icons[b.id].trim())){
+   b.textContent=icons[b.id]+b.textContent
+  }
+  b.addEventListener('click',()=>{
+   drawer.hidden=true
+   toggle.setAttribute('aria-expanded','false')
+  })
+  drawer.appendChild(b)
+ }
+
+ toggle.addEventListener('click',e=>{
+  e.stopPropagation()
+  const open=drawer.hidden
+  drawer.hidden=!open
+  toggle.setAttribute('aria-expanded',String(open))
+ })
+ document.addEventListener('click',e=>{
+  if(!drawer.hidden&&!wrap.contains(e.target)){
+   drawer.hidden=true
+   toggle.setAttribute('aria-expanded','false')
+  }
+ })
+ document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!drawer.hidden){
+   drawer.hidden=true
+   toggle.setAttribute('aria-expanded','false')
+  }
+ })
+ wrap.append(toggle,drawer)
+ nav.appendChild(wrap)
+})()

@@ -97,3 +97,56 @@ dialog button.primary{
 .kr-browser-opts{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:#cde4f5}
 .kr-browser-opts label{display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer}
 .kr-browser-opts input{width:auto;margin:0;accent-color:var(--ice)}
+
+
+/* Live VPN status badge on New Tab header & compact Cryo Menu drawer */
+#krVpn{
+ display:inline-flex !important;align-items:center;gap:7px;
+ padding-left:13px;padding-right:15px;font-weight:600;
+}
+#krVpn::before{
+ content:'';width:8px;height:8px;border-radius:50%;flex:none;
+ background:#7b8ea3;transition:background .2s ease,box-shadow .2s ease;
+}
+#krVpn.kr-vpn-on{
+ border-color:rgba(92,242,184,0.62) !important;
+ background:linear-gradient(135deg,rgba(14,56,48,0.82),rgba(12,30,46,0.88)) !important;
+ color:#afffe0 !important;
+ box-shadow:0 0 18px rgba(72,235,175,0.22);
+}
+#krVpn.kr-vpn-on::before{
+ background:#5cf2b8;box-shadow:0 0 10px #5cf2b8;
+}
+#krVpn.kr-vpn-warn{
+ border-color:rgba(255,190,110,0.6) !important;
+ background:rgba(58,36,16,0.82) !important;
+ color:#ffe0a8 !important;
+}
+#krVpn.kr-vpn-warn::before{
+ background:#ffbe6e;box-shadow:0 0 10px #ffbe6e;
+}
+.kr-menu-wrap{position:relative;display:inline-flex;align-items:center}
+#krMenuToggle{
+ padding-left:14px;padding-right:15px;font-weight:500;
+}
+.kr-nav-drawer{
+ position:absolute;top:calc(100% + 10px);right:0;z-index:60;
+ min-width:228px;padding:8px;border-radius:18px;
+ background:linear-gradient(165deg,rgba(14,24,40,0.96),rgba(8,14,26,0.97));
+ border:1px solid rgba(168,232,255,0.28);
+ box-shadow:0 22px 54px rgba(0,0,0,0.68),0 0 28px rgba(100,200,255,0.14),inset 0 1px 0 rgba(225,248,255,0.2);
+ backdrop-filter:blur(22px);
+ display:flex;flex-direction:column;gap:4px;
+}
+.kr-nav-drawer[hidden]{display:none !important}
+.kr-nav-drawer button{
+ width:100%;justify-content:flex-start;text-align:left;
+ padding:9px 13px !important;border-radius:12px;
+ border:1px solid transparent;background:transparent;
+ color:#dff0fc;font-size:13.5px !important;line-height:1.25 !important;
+}
+.kr-nav-drawer button:hover{
+ border-color:rgba(168,232,255,0.34);
+ background:rgba(158,228,255,0.12);
+ transform:none;
+}
