@@ -1,5 +1,5 @@
 const fs=require('fs'),path=require('path'),crypto=require('crypto'),assert=require('assert/strict')
-const version=process.argv[2]||'1.0.1'
+const version=process.argv[2]||'1.0.2'
 assert(/^\d+\.\d+\.\d+$/.test(version))
 const base=path.resolve('release/KRbrowser-'+version+'-dev')
 const out=path.resolve('work/wix-local')
@@ -25,13 +25,22 @@ const xml=[]
 const put=x=>xml.push(x)
 put(`<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
 <Package Name="KRbrowser" Manufacturer="Kubik Rubik" Version="${version}" Language="1049" Codepage="1251" Scope="perUser" UpgradeCode="EBA0D30C-5FB5-49CF-A8E9-44C4747E679F" InstallerVersion="500">
-<SummaryInformation Description="KRbrowser Windows x64" Manufacturer="Kubik Rubik" Codepage="1251" />
+<SummaryInformation Description="KRbrowser · Твой интернет. Твои правила." Manufacturer="Kubik Rubik" Codepage="1251" />
 <MajorUpgrade DowngradeErrorMessage="Уже установлена более новая версия KRbrowser." Schedule="afterInstallInitialize" />
-<MediaTemplate EmbedCab="yes" CompressionLevel="medium" />
+<MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 <Icon Id="KR.ico" SourceFile="${esc(path.resolve('logo.ico'))}" />
 <Property Id="ARPPRODUCTICON" Value="KR.ico" />
+<Property Id="ARPHELPLINK" Value="https://github.com/" />
+<Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Запустить KRbrowser" />
+<Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+<CustomAction Id="LaunchKRbrowser" FileRef="KrLauncher" ExeCommand="" Impersonate="yes" Return="asyncNoWait" />
 <ui:WixUI Id="WixUI_FeatureTree" />
+<UI>
+  <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchKRbrowser" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed" />
+</UI>
 <WixVariable Id="WixUILicenseRtf" Value="notice.rtf"/>
+<WixVariable Id="WixUIDialogBmp" Value="dialog.bmp"/>
+<WixVariable Id="WixUIBannerBmp" Value="banner.bmp"/>
 <StandardDirectory Id="ProgramMenuFolder" />
 <StandardDirectory Id="DesktopFolder" />
 <StandardDirectory Id="LocalAppDataFolder">
@@ -76,7 +85,7 @@ put(reg(client+'\\DefaultIcon','','[#KrLauncher],0'))
 put(reg(client+'\\shell\\open\\command','',command))
 put(reg(capabilities,'ApplicationName','KRbrowser'))
 put(reg(capabilities,'ApplicationIcon','[#KrLauncher],0'))
-put(reg(capabilities,'ApplicationDescription','Персональный браузер KRbrowser'))
+put(reg(capabilities,'ApplicationDescription','Персональный браузер KRbrowser · Dark Liquid Matte'))
 put(reg(capabilities+'\\StartMenu','StartMenuInternet','KRbrowser'))
 for(const protocol of ['http','https'])put(reg(capabilities+'\\URLAssociations',protocol,'KRbrowser.Url'))
 put(reg('RegisteredApplications','KRbrowser','Software\\'+capabilities))
@@ -92,14 +101,14 @@ for(const [name,folder] of [['Menu','ProgramMenuFolder'],['Desktop','DesktopFold
  put('</Component>')
 }
 put(`</Directory></Directory></StandardDirectory>
-<Feature Id="Core" Title="KRbrowser" Description="Браузер и ярлык в меню Пуск" AllowAbsent="no" Level="1">
+<Feature Id="Core" Title="KRbrowser" Description="Основной браузер, VPN KRNet, Media Hunter и ярлык в меню Пуск" AllowAbsent="no" Level="1">
 <ComponentRef Id="KrMenu"/><ComponentRef Id="RegisterBrowser"/>
 ${components.map(id=>'<ComponentRef Id="'+id+'"/>').join('\n')}
 </Feature>
-<Feature Id="Desktop" Title="Ярлык на рабочем столе" Level="1"><ComponentRef Id="KrDesktop"/></Feature>
+<Feature Id="Desktop" Title="Ярлык на рабочем столе" Description="Создать ярлык KRbrowser на рабочем столе" Level="1"><ComponentRef Id="KrDesktop"/></Feature>
 </Package></Wix>`)
 fs.writeFileSync(path.join(out,'kr.wxs'),xml.join('\n'))
-const notice='KRbrowser '+version+' · Тестовая сборка Windows x64\n\nУстановка выполняется для текущего пользователя. Браузер по умолчанию не изменяется. В меню Пуск появится ярлык. Ярлык рабочего стола можно отключить в выборе компонентов.\n\nПрофиль Data сохраняется после удаления программы. Экспериментальная версия без автоматических обновлений. Не используйте реальные пароли и платёжные данные. Для сетевого модуля требуется .NET Runtime 10 x64. Системные сертификаты не меняются.\n\nЛицензии компонентов доступны в chrome://credits, LICENSE-Chromium.txt и каталогах Application/KRNet и Application/licenses.\n\n'+fs.readFileSync(path.join(base,'LICENSE-Chromium.txt'),'utf8')
+const notice='KRbrowser '+version+' · Персональный браузер (Windows x64)\nKubik Rubik · Твой интернет. Твои правила.\n\n• Установка выполняется для текущего пользователя в LocalAppData\\Programs\\KRbrowser без запроса прав администратора.\n• Дополнительные библиотеки (.NET и др.) не требуются — все компоненты, включая встроенный VPN KRNet и медиакодеки H.264/AAC/VP9/AV1, уже в комплекте.\n• Браузер по умолчанию не меняется принудительно — при желании можно выбрать KRbrowser в Параметрах Windows.\n• Пользовательские данные (профиль Data) сохраняются при обновлении и удалении программы.\n• Системные настройки сети и сертификаты Windows не изменяются.\n\nЛицензии открытых компонентов доступны в chrome://credits, LICENSE-Chromium.txt и каталогах Application\\KRNet и Application\\licenses.\n\n'+fs.readFileSync(path.join(base,'LICENSE-Chromium.txt'),'utf8')
 const rtf=notice.replace(/([\\{}])/g,'\\$1').replace(/[^\x00-\x7F]/g,c=>'\\u'+c.charCodeAt(0)+'?').replace(/\r?\n/g,'\\par ')
 fs.writeFileSync(path.join(out,'notice.rtf'),'{\\rtf1\\ansi{\\fonttbl{\\f0 Segoe UI;}}\\f0\\fs19 '+rtf+'}')
 console.log('Verified',files.size,'package files')

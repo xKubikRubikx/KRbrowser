@@ -1,5 +1,6 @@
 work/
 release/
+dist/
 node_modules/
 app/core/
 app/Data/

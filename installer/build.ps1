@@ -1,4 +1,4 @@
-param([ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version='1.0.1')
+param([ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version='1.0.2')
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot\..").Path
 $local="$root\work\wix-local"
@@ -22,6 +22,8 @@ if(!(Test-Path $extension)){
 }
 if((Get-FileHash $extension).Hash -ne '5CE7F958B6A2B57BCB98C19615C5A3DA46976A6E78A6AF055FDEF99E9E9E8F06'){throw 'Unexpected UI package'}
 Set-Location $root
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\art.ps1" -OutDir $local
+if($LASTEXITCODE){throw 'Installer art generation failed'}
 node installer/generate.cjs $Version
 if($LASTEXITCODE){throw 'Installer inputs failed verification'}
 Set-Location $local

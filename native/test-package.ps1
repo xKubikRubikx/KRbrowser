@@ -1,4 +1,4 @@
-param([string]$Version='1.0.1-dev',[switch]$CaptureOnly)
+param([string]$Version='1.0.2-dev',[switch]$CaptureOnly)
 $ErrorActionPreference='Stop'
 if($Version -notmatch '^[0-9]+\.[0-9]+(?:\.[0-9]+)?-dev[0-9]*$'){throw 'Invalid build name'}
 Set-Location "$PSScriptRoot\.."
@@ -21,7 +21,7 @@ foreach($file in Get-ChildItem $dir -Recurse -File -Force){
  if($relative -ne 'SHA256SUMS.txt' -and !$files.ContainsKey($relative)){throw "Unlisted file $relative"}
 }
 if($Version -ne '0.1-dev'){
- foreach($item in @('KRbrowser.exe','Application\chrome.exe','Application\chrome.dll','Application\KRNet\sing-box.exe','Application\KRNet\KRNet.dll','Application\KRNet\LICENSE','Application\licenses\KRShield\attribution.json')){
+ foreach($item in @('KRbrowser.exe','Application\chrome.exe','Application\chrome.dll','Application\KRNet\sing-box.exe','Application\KRNet\KRNet.exe','Application\KRNet\LICENSE','Application\licenses\KRShield\attribution.json')){
   if(!$files.ContainsKey($item)){throw "Missing required file $item"}
  }
 }

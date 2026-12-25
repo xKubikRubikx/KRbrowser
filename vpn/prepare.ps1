@@ -15,7 +15,7 @@ if(!(Test-Path "$cache\core.zip")){
 if((Get-FileHash "$cache\core.zip").Hash -ne '51fe912f6b357aca1863a747e9e521603c922fdc1557eecbef5f1271186c76f1'){throw 'Unexpected sing-box digest'}
 tar -xf "$cache\core.zip" -C $cache
 if($LASTEXITCODE){throw 'Unpack failed'}
-dotnet build KRNet.csproj -c Release --nologo -o "$cache\bin"
+dotnet publish KRNet.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false --nologo -o "$cache\bin"
 if($LASTEXITCODE){throw 'Build failed'}
 Copy-Item -LiteralPath "$cache\$package\sing-box.exe","$cache\$package\libcronet.dll","$cache\$package\LICENSE" -Destination "$cache\bin"
 

@@ -62,7 +62,7 @@ for(const [src,dest] of [['network.js','home.js'],['network.css','ui.css']]){
 if(!stage && !process.argv.includes('--sources')){
  const dest=path.join(root,'out/KR/KRNet')
  fs.mkdirSync(dest,{recursive:true})
- for(const name of ['KRNet.exe','KRNet.dll','KRNet.deps.json','KRNet.runtimeconfig.json','System.Security.Cryptography.ProtectedData.dll','sing-box.exe','libcronet.dll','LICENSE']){
+ for(const name of ['KRNet.exe','sing-box.exe','libcronet.dll','LICENSE']){
    fs.copyFileSync(path.join(work,'vpn/bin',name),path.join(dest,name))
  }
 }

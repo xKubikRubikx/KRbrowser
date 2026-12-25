@@ -7,7 +7,7 @@ if($last -notmatch 'native-test OK$'){throw "No successful smoke for latest buil
 $engine='native/src/out/KR'
 $run=Join-Path "$pwd\work" ('regression-'+(Get-Date -Format yyyyMMdd-HHmmss))
 New-Item -ItemType Directory -Path $run|Out-Null
-$manifest=@('chrome.exe','chrome.dll','resources.pak','locales\ru.pak','locales\en-US.pak','KRNet\KRNet.dll','KRNet\sing-box.exe')
+$manifest=@('chrome.exe','chrome.dll','resources.pak','locales\ru.pak','locales\en-US.pak','KRNet\KRNet.exe','KRNet\sing-box.exe')
 function Get-KrInputs {
  foreach($name in $manifest){
   "$((Get-FileHash -LiteralPath "$engine\$name").Hash)  $name"
