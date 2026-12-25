@@ -94,6 +94,24 @@ sealed class Core:IDisposable {
             if(child.ExitCode!=0)throw new FormatException();
         }finally{if(!child.HasExited)child.Kill();}
     }
+    public async Task CheckBatch(string[] links){
+        if(links.Length==0)throw new FormatException();
+        var outbounds=new JsonArray();
+        for(int i=0;i<links.Length;i++) outbounds.Add(Links.Parse(links[i],"s"+i));
+        outbounds.Add(new JsonObject{["type"]="direct",["tag"]="local"});
+        var config=new JsonObject{
+            ["log"]=new JsonObject{["disabled"]=true},
+            ["inbounds"]=new JsonArray(new JsonObject{["type"]="mixed",["listen"]="127.0.0.1",["listen_port"]=16118}),
+            ["outbounds"]=outbounds,
+            ["route"]=new JsonObject{["final"]="s0"}
+        };
+        using var child=Spawn("check");
+        try{
+            await Send(child,config);
+            await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15));
+            if(child.ExitCode!=0)throw new FormatException();
+        }finally{if(!child.HasExited)child.Kill();}
+    }
     public bool Running=>engine is {HasExited:false};
     public int Port{get;private set;}
     public async Task<int> Start(string[] links,string mode,string[] domains,string? probe){

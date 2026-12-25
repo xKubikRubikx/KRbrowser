@@ -10,9 +10,14 @@ function edit(name,changes){
  fs.writeFileSync(file,data)
 }
 
+edit('chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn',[
+ ['    "//components/proxy_config",',
+  '    "//components/proxy_config",\n    "//sql",']
+])
+
 edit('chrome/browser/ui/webui/new_tab_page_third_party/kr_network.cc',[
  ['#include "base/files/file_path.h"',
-  '#include "base/files/file_path.h"\n#include "base/files/file_util.h"\n#include "base/task/thread_pool.h"'],
+  '#include <algorithm>\n#include <set>\n#include "base/files/file_path.h"\n#include "base/files/file_util.h"\n#include "base/task/thread_pool.h"\n#include "sql/database.h"\n#include "sql/statement.h"'],
  ['  void OnCommand(const base::ListValue& args) {',
   fs.readFileSync(path.join(__dirname,'auto_import.h'),'utf8').replaceAll('\r\n','\n')+'\n  void OnCommand(const base::ListValue& args) {'],
  ['*op != "update-read"', '*op != "update-read" && *op != "import-detect"'],

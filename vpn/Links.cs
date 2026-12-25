@@ -12,75 +12,166 @@ internal static class Links {
         if (Uri.CheckHostName(host)!=UriHostNameType.Dns || host.Length>253) throw new FormatException();
         return host;
     }
-    static string Decode(string v) => Uri.UnescapeDataString(v);
-    static byte[] Unpack(string s) {
+    static string Decode(string v) {
+        try { return Uri.UnescapeDataString(v.Replace('+',' ')); }
+        catch { return Uri.UnescapeDataString(v); }
+    }
+    static string DecodeRaw(string v) => Uri.UnescapeDataString(v);
+    public static byte[] Unpack(string s) {
+        s=new string(s.Where(c=>!char.IsWhiteSpace(c)).ToArray());
         s=s.TrimEnd('=').Replace('-','+').Replace('_','/');
         return Convert.FromBase64String(s.PadRight((s.Length+3)/4*4,'='));
     }
     static string Required(string value) => string.IsNullOrWhiteSpace(value)?throw new FormatException():value;
+
+    public static string ExtractName(string rawLink) {
+        string raw=rawLink.Trim();
+        string candidate="";
+        try {
+            if(raw.StartsWith("vmess://",StringComparison.OrdinalIgnoreCase)){
+                var obj=JsonNode.Parse(Unpack(raw[8..].Split('#')[0]))!.AsObject();
+                candidate=obj["ps"]?.ToString()??"";
+                if(string.IsNullOrWhiteSpace(candidate))
+                    candidate=(obj["add"]?.ToString()??"VMess")+":"+(obj["port"]?.ToString()??"");
+            } else {
+                int hash=raw.IndexOf('#');
+                if(hash>=0 && hash+1<raw.Length) {
+                    candidate=Decode(raw[(hash+1)..]);
+                }
+                if(string.IsNullOrWhiteSpace(candidate) && Uri.TryCreate(raw,UriKind.Absolute,out var u)) {
+                    candidate=u.Host+(u.Port>0?":"+u.Port:"");
+                }
+            }
+        } catch {}
+        candidate=new string(candidate.Where(c=>!char.IsControl(c)).ToArray()).Replace("://"," ").Trim();
+        if(candidate.Length>110) candidate=candidate[..110].Trim();
+        return string.IsNullOrWhiteSpace(candidate)?"Server":candidate;
+    }
+
+    public static (string Host,int Port) ExtractHostPort(string link) {
+        var o=Parse(link,"p");
+        return (o["server"]!.GetValue<string>(),o["server_port"]!.GetValue<int>());
+    }
+
     public static JsonObject Parse(string input,string tag) {
         if (input.Length>16384||input.Any(char.IsControl)) throw new FormatException();
         var raw=input.Trim();
         if(raw.StartsWith("vmess://",StringComparison.OrdinalIgnoreCase)){
             var obj=JsonNode.Parse(Unpack(raw[8..].Split('#')[0]))!.AsObject();
             string V(string k,string fallback="")=>obj[k]?.ToString()??fallback;
-            if(V("net","tcp")!="tcp"||V("type","none")!="none"||V("tls")!="tls")throw new FormatException();
             var host=Host(V("add"));
-            return new JsonObject {["tag"]=tag,["type"]="vmess",["server"]=host,["server_port"]=Port(int.Parse(V("port"))),
-                ["uuid"]=Guid.Parse(V("id")).ToString(),["security"]=V("scy","auto"),["alter_id"]=int.Parse(V("aid","0")),
-                ["tls"]=new JsonObject{["enabled"]=true,["server_name"]=Host(V("sni").Length>0?V("sni"):host)}};
+            var tlsFlag=V("tls").ToLowerInvariant();
+            var vm=new JsonObject {
+                ["tag"]=tag,["type"]="vmess",["server"]=host,["server_port"]=Port(int.Parse(V("port"))),
+                ["uuid"]=Guid.Parse(V("id")).ToString(),["security"]=V("scy","auto"),
+                ["alter_id"]=int.TryParse(V("aid","0"),out var aid)?aid:0
+            };
+            if(tlsFlag=="tls"){
+                var sni=V("sni");
+                if(string.IsNullOrWhiteSpace(sni))sni=V("host");
+                var t=new JsonObject{["enabled"]=true,["server_name"]=Host(!string.IsNullOrWhiteSpace(sni)?sni:host)};
+                var fp=V("fp");
+                if(!string.IsNullOrWhiteSpace(fp))t["utls"]=new JsonObject{["enabled"]=true,["fingerprint"]=fp};
+                vm["tls"]=t;
+            } else if(tlsFlag is not ("" or "none")) {
+                throw new FormatException();
+            }
+            var netType=V("net","tcp").ToLowerInvariant();
+            if(netType=="ws"){
+                var ws=new JsonObject{["type"]="ws",["path"]=string.IsNullOrEmpty(V("path"))?"/":V("path")};
+                var wsHost=V("host");
+                if(!string.IsNullOrWhiteSpace(wsHost))ws["headers"]=new JsonObject{["Host"]=Host(wsHost)};
+                vm["transport"]=ws;
+            } else if(netType=="grpc"){
+                vm["transport"]=new JsonObject{["type"]="grpc",["service_name"]=V("path")};
+            } else if(netType=="httpupgrade"){
+                var hu=new JsonObject{["type"]="httpupgrade",["path"]=string.IsNullOrEmpty(V("path"))?"/":V("path")};
+                var huHost=V("host");
+                if(!string.IsNullOrWhiteSpace(huHost))hu["host"]=Host(huHost);
+                vm["transport"]=hu;
+            } else if(netType!="tcp" || V("type","none")!="none") {
+                throw new FormatException();
+            }
+            return vm;
+        }
+        // Support legacy ss://base64(method:pass@host:port)#name
+        if(raw.StartsWith("ss://",StringComparison.OrdinalIgnoreCase) && !raw.Split('#')[0].Contains('@')){
+            var noFrag=raw[5..].Split('#')[0].Split('?')[0];
+            var decoded=Encoding.UTF8.GetString(Unpack(noFrag));
+            int at=decoded.LastIndexOf('@');
+            if(at<=0)throw new FormatException();
+            string creds=decoded[..at],hostport=decoded[(at+1)..];
+            var ssParts=creds.Split(':',2);
+            if(ssParts.Length!=2||ssParts[0] is "none" or "plain")throw new FormatException();
+            var uriTmp=new Uri("ss://"+hostport);
+            return new JsonObject{
+                ["tag"]=tag,["type"]="shadowsocks",["server"]=Host(uriTmp.IdnHost),
+                ["server_port"]=Port(uriTmp.Port),["method"]=Required(ssParts[0]),["password"]=Required(ssParts[1])
+            };
         }
         var u=new Uri(raw,UriKind.Absolute);
         if(u.AbsolutePath is not ("" or "/"))throw new FormatException();
         var server=Host(u.IdnHost);
-        var port=Port(u.Port);
+        var port=Port(u.Port>0?u.Port:(u.Scheme is "hy2" or "hysteria2" or "https"?443:0));
         var q=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
         foreach(var pair in u.Query.TrimStart('?').Split('&',StringSplitOptions.RemoveEmptyEntries)){
             var parts=pair.Split('=',2);
-            if(parts.Length!=2||!q.TryAdd(Decode(parts[0]),Decode(parts[1])))throw new FormatException();
+            if(parts.Length!=2)throw new FormatException();
+            var k=DecodeRaw(parts[0]);
+            var v=DecodeRaw(parts[1]);
+            if(!q.TryAdd(k,v))throw new FormatException();
         }
         string Take(string key,string fallback="")=>q.Remove(key,out var v)?v:fallback;
         var o=new JsonObject{["tag"]=tag,["server"]=server,["server_port"]=port};
-        var auth=u.UserInfo.Split(':',2).Select(Decode).ToArray();
+        var auth=u.UserInfo.Split(':',2).Select(DecodeRaw).ToArray();
         var user=auth[0];
         JsonObject Tls(){
-            var t=new JsonObject{["enabled"]=true,["server_name"]=Host(Take("sni",server))};
+            var sniVal=Take("sni",server);
+            if(string.IsNullOrWhiteSpace(sniVal))sniVal=server;
+            var t=new JsonObject{["enabled"]=true,["server_name"]=Host(sniVal)};
             var alpn=Take("alpn");
-            if(alpn!="")t["alpn"]=new JsonArray(alpn.Split(',').Select(x=>(JsonNode?)JsonValue.Create(x)).ToArray());
+            if(alpn!="")t["alpn"]=new JsonArray(alpn.Split(',',StringSplitOptions.RemoveEmptyEntries).Select(x=>(JsonNode?)JsonValue.Create(x.Trim())).ToArray());
             return t;
         }
-        foreach(var name in new[]{"insecure","allowInsecure","skip-cert-verify"})
-            if(Take(name,"0") is not ("false" or "0"))throw new FormatException();
-        switch(u.Scheme){
+        foreach(var name in new[]{"insecure","allowInsecure","skip-cert-verify"}){
+            var v=Take(name,"0").Trim().ToLowerInvariant();
+            if(v is not ("false" or "0" or ""))throw new FormatException();
+        }
+        switch(u.Scheme.ToLowerInvariant()){
         case "http": case "https": case "socks5": case "socks":
-            var socks=u.Scheme.StartsWith("socks",StringComparison.Ordinal);
+            var socks=u.Scheme.StartsWith("socks",StringComparison.OrdinalIgnoreCase);
             o["type"]=socks?"socks":"http";
             if(socks)o["version"]="5";
-            if(u.Scheme=="https")o["tls"]=Tls();
+            if(u.Scheme.Equals("https",StringComparison.OrdinalIgnoreCase))o["tls"]=Tls();
             if(auth.Length==2){o["username"]=Required(user);o["password"]=Required(auth[1]);}
             else if(user!="")throw new FormatException();
+            if(q.Count!=0)throw new FormatException();
             break;
         case "ss":
             var ss=auth.Length==2?auth:Encoding.UTF8.GetString(Unpack(user)).Split(':',2);
             if(ss.Length!=2||ss[0] is "none" or "plain")throw new FormatException();
-            o["type"]="shadowsocks";o["method"]=Required(ss[0]);o["password"]=Required(ss[1]);break;
+            o["type"]="shadowsocks";o["method"]=Required(ss[0]);o["password"]=Required(ss[1]);
+            Take("plugin");Take("group");
+            break;
         case "hy2": case "hysteria2":
-            o["type"]="hysteria2";o["password"]=Required(Decode(u.UserInfo));o["tls"]=Tls();
+            o["type"]="hysteria2";o["password"]=Required(DecodeRaw(u.UserInfo));o["tls"]=Tls();
             var obfs=Take("obfs");
             if(obfs=="salamander")o["obfs"]=new JsonObject{["type"]=obfs,["password"]=Required(Take("obfs-password"))};
-            else if(obfs!="")throw new FormatException();
+            else if(obfs!="" && obfs!="none")throw new FormatException();
+            // Benign subscription params for Hysteria2
+            foreach(var benign in new[]{"mport","pinSHA256","upmbps","downmbps","fastopen","udp","tfo","fp"}) Take(benign);
             break;
         case "trojan": case "vless":
-            bool vless=u.Scheme=="vless";
-            o["type"]=u.Scheme;
+            bool vless=u.Scheme.Equals("vless",StringComparison.OrdinalIgnoreCase);
+            o["type"]=u.Scheme.ToLowerInvariant();
             if(vless){
                 if(auth.Length!=1||Take("encryption","none")!="none")throw new FormatException();
                 o["uuid"]=Guid.Parse(user).ToString();
                 var flow=Take("flow");
-                if(flow=="xtls-rprx-vision")o["flow"]=flow;
-                else if(flow!="")throw new FormatException();
-            }else o["password"]=Required(Decode(u.UserInfo));
-            var security=Take("security",vless?"":"tls");
+                if(flow=="xtls-rprx-vision"||flow=="xtls-rprx-vision-udp443")o["flow"]="xtls-rprx-vision";
+                else if(flow!=""&&flow!="none")throw new FormatException();
+            }else o["password"]=Required(DecodeRaw(u.UserInfo));
+            var security=Take("security",vless?"":"tls").ToLowerInvariant();
             if(security is not ("reality" or "tls"))throw new FormatException();
             if(security=="reality"&&!q.ContainsKey("sni"))throw new FormatException();
             var tls=Tls();
@@ -92,19 +183,33 @@ internal static class Links {
                 tls["reality"]=new JsonObject{["enabled"]=true,["public_key"]=key,["short_id"]=id};
             }
             o["tls"]=tls;
-            switch(Take("type","tcp")){
-            case "tcp":case "raw": if(Take("headerType","none")!="none")throw new FormatException();break;
-            case "grpc":o["transport"]=new JsonObject{["type"]="grpc",["service_name"]=Take("serviceName")};break;
+            switch(Take("type","tcp").ToLowerInvariant()){
+            case "tcp":case "raw":
+                var ht=Take("headerType","none").ToLowerInvariant();
+                if(ht!=""&&ht!="none")throw new FormatException();
+                break;
+            case "grpc":
+                o["transport"]=new JsonObject{["type"]="grpc",["service_name"]=Take("serviceName")};
+                Take("mode");Take("authority");
+                break;
             case "ws":
                 var ws=new JsonObject{["type"]="ws",["path"]=Take("path","/")};
-                if(q.ContainsKey("host"))ws["headers"]=new JsonObject{["Host"]=Host(Take("host"))};
-                o["transport"]=ws;break;
+                if(q.ContainsKey("host")){var h=Take("host");if(!string.IsNullOrWhiteSpace(h))ws["headers"]=new JsonObject{["Host"]=Host(h)};}
+                o["transport"]=ws;
+                break;
+            case "httpupgrade":
+                var hu=new JsonObject{["type"]="httpupgrade",["path"]=Take("path","/")};
+                if(q.ContainsKey("host")){var h=Take("host");if(!string.IsNullOrWhiteSpace(h))hu["host"]=Host(h);}
+                o["transport"]=hu;
+                break;
             default:throw new FormatException();
             }
+            // Benign subscription params (Reality spiderX, packetEncoding, etc.)
+            foreach(var benign in new[]{"spx","packetEncoding","packet-encoding","seed","mode","authority","ed","maxEarlyData","extra","fragment","udp","tfo","multiMode","host","path","serviceName"})
+                Take(benign);
             break;
         default: throw new FormatException();
         }
-        if(q.Count!=0)throw new FormatException();
         return o;
     }
     static int Port(int p)=>p is >0 and <=65535?p:throw new FormatException();

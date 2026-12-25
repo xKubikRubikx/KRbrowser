@@ -75,15 +75,25 @@ dialog button.primary{
  box-shadow:0 4px 16px rgba(120,206,245,0.28);
 }
 #krAutoImportBanner{
- max-width:740px;margin:14px auto 0;padding:12px 16px;border-radius:18px;
+ max-width:780px;margin:14px auto 0;padding:12px 16px;border-radius:18px;
  background:linear-gradient(135deg,rgba(18,32,52,0.82),rgba(10,18,32,0.88));
  border:1px solid rgba(168,232,255,0.28);backdrop-filter:blur(16px);
  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;
  box-shadow:0 10px 28px rgba(0,0,0,0.42),inset 0 1px 0 rgba(220,248,255,0.18);
 }
-#krAutoImportList{display:flex;flex-direction:column;gap:8px;margin:12px 0}
-.kr-browser-row{
- display:flex;align-items:center;justify-content:space-between;gap:10px;
- padding:10px 12px;border-radius:14px;background:rgba(12,20,34,0.76);
- border:1px solid rgba(168,232,255,0.16);
+.kr-banner-actions{display:flex;align-items:center;gap:8px}
+.kr-banner-close{
+ min-width:34px;min-height:34px;padding:0 10px;border-radius:12px;
+ background:rgba(255,255,255,0.06);border:1px solid rgba(168,232,255,0.2);color:#c7dced;cursor:pointer;
 }
+.kr-banner-close:hover{background:rgba(255,120,120,0.18);border-color:rgba(255,140,140,0.45);color:#fff}
+#krAutoImportList{display:flex;flex-direction:column;gap:10px;margin:12px 0}
+.kr-browser-row{
+ display:flex;flex-direction:column;gap:8px;
+ padding:12px 14px;border-radius:14px;background:rgba(12,20,34,0.78);
+ border:1px solid rgba(168,232,255,0.18);
+}
+.kr-browser-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.kr-browser-opts{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:#cde4f5}
+.kr-browser-opts label{display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer}
+.kr-browser-opts input{width:auto;margin:0;accent-color:var(--ice)}

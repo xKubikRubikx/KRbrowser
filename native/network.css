@@ -1,26 +1,47 @@
-#krNetwork{max-height:90vh;overflow-y:auto;width:min(500px,96%);padding:23px}
+#krNetwork{max-height:90vh;overflow-y:auto;width:min(580px,96%);padding:0 20px 0;scroll-padding:70px 0 82px}
 #krNetwork .kr-head,#krNetwork .kr-server,#krNetwork .kr-server label{display:flex;align-items:center;gap:8px}
-#krNetwork .kr-head{justify-content:space-between}
-#krNetwork .kr-server{border-bottom:1px solid #ffffff14}
-#krNetwork .kr-server label{flex:1;min-width:0;cursor:pointer}
-#krNetwork .kr-server label span{overflow-wrap:anywhere}
-#krNetwork .kr-server input{width:auto;margin:0;accent-color:var(--ice)}
-#krNetwork .kr-server button{padding:6px 10px}
-#krNetwork [role=alert]{color:#ffbbab}
-#krNetwork [role=status]{color:var(--ice);overflow-wrap:anywhere}
-#krNetwork button:disabled{opacity:.45;cursor:default}
-#krNetwork form{padding:1px 14px 14px;background:#ffffff06;border-radius:16px}
-#krNetwork #krLink{font-size:13px}
-#krVpn{display:inline-block}
-#krNetwork{padding:0 20px 0;scroll-padding:70px 0 82px}
-#krNetwork .kr-head,#krNetwork footer{position:sticky;background:#1b2028;z-index:2;padding:14px 0}
-#krNetwork .kr-head{top:0;border-bottom:1px solid #ffffff17}
-#krNetwork footer{bottom:0;margin-top:13px;border-top:1px solid #ffffff17;box-shadow:0 -12px 20px #1b2028}
-#krNetwork label{margin:10px 0}
-#krNetwork .kr-server label{margin:7px 0}
+#krNetwork .kr-head{justify-content:space-between;position:sticky;top:0;background:#111927;z-index:2;padding:14px 0;border-bottom:1px solid rgba(168,232,255,0.16)}
+#krNetwork .kr-head h2{font-size:18px;margin:0}
+#krNetwork footer{position:sticky;bottom:0;background:#111927;z-index:2;padding:14px 0;margin-top:13px;border-top:1px solid rgba(168,232,255,0.16);box-shadow:0 -12px 20px #111927}
+#krNetwork .kr-vpn-card{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;margin:12px 0 8px;border-radius:14px;border:1px solid rgba(168,232,255,0.18);background:rgba(16,28,46,0.78)}
+#krNetwork .kr-vpn-card.on{border-color:rgba(110,240,190,0.55);background:linear-gradient(135deg,rgba(14,48,44,0.72),rgba(12,26,42,0.85))}
+#krNetwork .kr-vpn-card.warn{border-color:rgba(255,190,110,0.55);background:rgba(52,32,16,0.72)}
+#krNetwork .kr-vpn-status-left{display:flex;align-items:center;gap:10px;min-width:0}
+#krNetwork .kr-vpn-dot{width:10px;height:10px;border-radius:50%;flex:none;background:#6d7d90}
+#krNetwork .kr-vpn-card.on .kr-vpn-dot{background:#5cf2b8;box-shadow:0 0 12px #5cf2b8}
+#krNetwork .kr-vpn-card.warn .kr-vpn-dot{background:#ffbe6e;box-shadow:0 0 10px #ffbe6e}
+#krNetwork [role=status]{margin:0;color:#eaf6ff;font-size:14px;overflow-wrap:anywhere}
+#krNetwork .kr-vpn-ok{color:#8ff5cb;font-size:13px;margin:6px 2px}
+#krNetwork .kr-vpn-ok:empty{display:none}
+#krNetwork [role=alert]{color:#ffbbab;font-size:13px;margin:6px 2px}
 #krNetwork [role=alert]:empty{display:none}
-#krNetwork [role=status]{margin:10px 0}
-#krNetwork .kr-head h2{font-size:18px}
-#krNetwork #krLink::placeholder{color:#a2afbc}
+#krNetwork form{padding:6px 14px 14px;background:rgba(255,255,255,0.035);border:1px solid rgba(168,232,255,0.12);border-radius:16px;margin:8px 0 14px}
+#krNetwork .kr-form-row{display:flex;gap:8px;margin-top:8px}
+#krNetwork #krLink{font-size:13px}
+#krNetwork #krLink::placeholder,#krNetwork #krLabel::placeholder{color:#8ca0b5}
+#krNetwork label{margin:8px 0}
+#krNetwork .kr-list-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 2px 6px}
+#krNetwork .kr-sub-group{margin:8px 0 12px;padding:10px 12px;border-radius:14px;background:rgba(12,22,38,0.62);border:1px solid rgba(168,232,255,0.15)}
+#krNetwork .kr-sub-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-bottom:8px;margin-bottom:4px;border-bottom:1px solid rgba(168,232,255,0.12)}
+#krNetwork .kr-sub-head small{color:#9cc4df;font-size:12px}
+#krNetwork .kr-sub-acts{display:flex;gap:6px}
+#krNetwork .kr-sub-acts button{padding:4px 10px;min-height:30px;font-size:12px}
+#krNetwork .kr-server{border-bottom:1px solid rgba(255,255,255,0.08);padding:4px 4px;border-radius:10px}
+#krNetwork .kr-server:last-child{border-bottom:none}
+#krNetwork .kr-server.kr-server-active{background:rgba(92,242,184,0.1);border-color:rgba(92,242,184,0.28)}
+#krNetwork .kr-server label{flex:1;min-width:0;cursor:pointer;margin:5px 0}
+#krNetwork .kr-server label span{overflow-wrap:anywhere;font-size:13.5px}
+#krNetwork .kr-server input{width:auto;margin:0;accent-color:var(--ice)}
+#krNetwork .kr-server button{padding:5px 10px;min-height:32px;font-size:12.5px}
+#krNetwork .kr-server button.kr-quick{background:rgba(158,228,255,0.16);border:1px solid rgba(158,228,255,0.34);color:#dff6ff}
+#krNetwork .kr-server button.kr-quick.active{background:rgba(92,242,184,0.2);border-color:rgba(92,242,184,0.5);color:#afffe0}
+#krNetwork .kr-ping{font-style:normal;font-size:11.5px;padding:2px 7px;border-radius:999px;margin-left:4px;white-space:nowrap}
+#krNetwork .kr-ping.good{background:rgba(70,220,160,0.18);color:#8df7cb}
+#krNetwork .kr-ping.mid{background:rgba(255,200,90,0.18);color:#ffe094}
+#krNetwork .kr-ping.bad{background:rgba(255,110,110,0.18);color:#ffaaaa}
+#krNetwork .kr-empty-hint{font-size:13px;color:#9bb3c9;padding:12px;border-radius:12px;background:rgba(255,255,255,0.03);margin:4px 0}
+#krNetwork .kr-route-box{margin-top:12px;padding-top:8px;border-top:1px solid rgba(168,232,255,0.12)}
 #krNetwork button{min-height:36px}
+#krNetwork button:disabled{opacity:.45;cursor:default}
+#krVpn{display:inline-block}
 @media(max-height:620px){#krNetwork .kr-head,#krNetwork footer{padding:7px 0}}

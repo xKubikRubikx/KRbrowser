@@ -213,9 +213,11 @@ class KrSession final : public base::SupportsUserData::Data {
   void Send(const base::DictValue& command, Reply reply) {
     const auto* op = command.FindString("op");
     auto encoded = base::WriteJson(command);
-    if (!profile_ || !op || !encoded || encoded->size() > 49152 ||
+    if (!profile_ || !op || !encoded || encoded->size() > 131072 ||
         (*op != "list" && *op != "status" && *op != "check" &&
-         *op != "put" && *op != "remove" && *op != "start" && *op != "stop")) {
+         *op != "put" && *op != "put-many" && *op != "subscribe" &&
+         *op != "remove-sub" && *op != "ping" &&
+         *op != "remove" && *op != "start" && *op != "stop")) {
       std::move(reply).Run(Error("invalid-request"));
       return;
     }
