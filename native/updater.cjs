@@ -1,0 +1,42 @@
+const fs=require('fs'),path=require('path')
+const root=path.join(__dirname,'src')
+function edit(name,changes){
+ const file=path.join(root,name)
+ let data=fs.readFileSync(file,'utf8')
+ for(const [a,b] of changes){
+  if(data.split(a).length!==2)throw Error('Review '+name+' '+a)
+  data=data.replace(a,()=>b)
+ }
+ fs.writeFileSync(file,data)
+}
+
+edit('chrome/browser/net/profile_network_context_service.cc',[
+ ['  registry->RegisterDictionaryPref("kr.video_translate");',
+  '  registry->RegisterDictionaryPref("kr.video_translate");\n  registry->RegisterStringPref("kr.update_manifest", "");']
+])
+
+edit('chrome/browser/ui/webui/new_tab_page_third_party/kr_network.cc',[
+ ['address_loader_.reset(); parser_.reset(); history_tasks_',
+  'update_loader_.reset(); address_loader_.reset(); parser_.reset(); history_tasks_'],
+ ['  void OnCommand(const base::ListValue& args) {',
+  fs.readFileSync(path.join(__dirname,'updater.h'),'utf8').replaceAll('\r\n','\n')+'\n  void OnCommand(const base::ListValue& args) {'],
+ ['*op != "vot-read"', '*op != "vot-read" && *op != "update-read"'],
+ ['    if (*op=="vot-read" || *op=="vot-set") return VotPrefs(token,profile,cmd,*op=="vot-set");',
+  '    if (*op=="update-read" || *op=="update-set") return UpdatePrefs(token,profile,cmd,*op=="update-set");\n    if (*op=="update-check") return CheckUpdate(token,profile);\n    if (*op=="vot-read" || *op=="vot-set") return VotPrefs(token,profile,cmd,*op=="vot-set");']
+])
+
+edit('chrome/browser/resources/kr/home.js',[
+ [" const open=el('button',$('nav'),'VPN')",
+  fs.readFileSync(path.join(__dirname,'updater.js'),'utf8')+"\n const open=el('button',$('nav'),'VPN')"]
+])
+
+fs.appendFileSync(path.join(root,'chrome/browser/resources/kr/ui.css'),`
+/* KR_UPDATER */
+#krUpdateDlg{width:min(500px,96%);max-height:92vh;overflow:auto}
+#krUpdateDlg p{color:#d9e6ef;font-size:14px;margin:8px 0}
+#krUpdateDlg small{color:#a7b6c4;display:block;line-height:1.45;margin-bottom:10px}
+#krUpdateDlg label{display:block;margin-top:12px}
+#krUpdateDlg input{display:block;width:100%;margin-top:6px;background:#10151b;color:#d9e6ef;border:1px solid #ffffff16;border-radius:12px;padding:9px 11px;font:inherit}
+#krUpdateDlg .row{margin-top:12px}
+#krUpdateDlg footer{position:sticky;bottom:-26px;background:#1b2028;padding:12px 0;margin-top:14px}
+`)

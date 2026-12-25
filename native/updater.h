@@ -1,0 +1,110 @@
+  static std::array<int, 3> ParseSemver(std::string_view v) {
+    std::array<int, 3> out{0, 0, 0};
+    size_t pos = 0;
+    for (int i = 0; i < 3 && pos < v.size(); ++i) {
+      size_t end = pos;
+      while (end < v.size() && v[end] >= '0' && v[end] <= '9') ++end;
+      if (end == pos) break;
+      int n = 0;
+      base::StringToInt(v.substr(pos, end - pos), &n);
+      out[i] = n;
+      if (end >= v.size() || v[end] != '.') break;
+      pos = end + 1;
+    }
+    return out;
+  }
+
+  static bool ValidUpdateUrl(const std::string& raw) {
+    if (raw.empty() || raw.size() > 2048) return false;
+    const GURL u(raw);
+    if (!u.is_valid() || u.has_username() || u.has_password()) return false;
+    return u.SchemeIs("https") ||
+           (u.SchemeIs("http") && (u.host() == "127.0.0.1" || u.host() == "localhost"));
+  }
+
+  void UpdatePrefs(int token, Profile* profile, const base::DictValue& cmd, bool write) {
+    auto* prefs = profile->GetPrefs();
+    if (!prefs || !prefs->FindPreference("kr.update_manifest"))
+      return Reply(token, Error("unavailable"));
+    if (write) {
+      const auto* url = cmd.FindString("url");
+      if (!url || (!url->empty() && !ValidUpdateUrl(*url)))
+        return Reply(token, Error("bad-url"));
+      prefs->SetString("kr.update_manifest", *url);
+    }
+    base::DictValue out;
+    out.Set("ok", true);
+    out.Set("current", "1.0.0-dev");
+    out.Set("chromium", "159.0.8154.107");
+    out.Set("url", prefs->GetString("kr.update_manifest"));
+    Reply(token, std::move(out));
+  }
+
+  void CheckUpdate(int token, Profile* profile) {
+    auto* prefs = profile->GetPrefs();
+    if (!prefs || !prefs->FindPreference("kr.update_manifest"))
+      return Reply(token, Error("unavailable"));
+    const auto url = prefs->GetString("kr.update_manifest");
+    if (!ValidUpdateUrl(url)) return Reply(token, Error("no-manifest"));
+    update_loader_.reset();
+    auto req = std::make_unique<network::ResourceRequest>();
+    req->url = GURL(url);
+    req->method = "GET";
+    req->credentials_mode = network::mojom::CredentialsMode::kOmit;
+    req->redirect_mode = network::mojom::RedirectMode::kError;
+    req->load_flags = net::LOAD_DISABLE_CACHE;
+    static constexpr net::NetworkTrafficAnnotationTag traffic =
+        net::DefineNetworkTrafficAnnotation("kr_update_check", R"(
+          semantics {
+            sender: "KRbrowser Update Checker"
+            description: "Fetches user-configured update manifest JSON on explicit click."
+            trigger: "User clicks Check for updates."
+            data: "None."
+            destination: OTHER
+          }
+          policy {
+            cookies_allowed: NO
+            setting: "Configured in KRbrowser Updates dialog."
+            policy_exception_justification: "Explicit user action only."
+          })");
+    update_loader_ = network::SimpleURLLoader::Create(std::move(req), traffic);
+    update_loader_->SetTimeoutDuration(base::Seconds(15));
+    auto factory = profile->GetDefaultStoragePartition()->GetURLLoaderFactoryForBrowserProcess();
+    update_loader_->DownloadToString(
+        factory.get(),
+        base::BindOnce(&KrNetworkHandler::OnUpdateManifest, weak_.GetWeakPtr(), token),
+        256 * 1024);
+  }
+
+  void OnUpdateManifest(int token, std::optional<std::string> body) {
+    update_loader_.reset();
+    if (!body) return Reply(token, Error("unreachable"));
+    auto parsed = base::JSONReader::Read(*body, base::JSON_PARSE_RFC);
+    if (!parsed || !parsed->is_dict()) return Reply(token, Error("bad-manifest"));
+    const auto& d = parsed->GetDict();
+    const auto* version = d.FindString("version");
+    const auto* sha = d.FindString("sha256");
+    const auto* dl = d.FindString("url");
+    if (!version || version->empty() || version->size() > 32 ||
+        !sha || sha->size() != 64 || !dl || !ValidUpdateUrl(*dl))
+      return Reply(token, Error("bad-manifest"));
+    for (char c : *sha) {
+      if (!base::IsHexDigit(c)) return Reply(token, Error("bad-manifest"));
+    }
+    const auto remote_v = ParseSemver(*version);
+    const auto local_v = ParseSemver("1.0.0-dev");
+    const bool available = remote_v > local_v;
+    base::DictValue out;
+    out.Set("ok", true);
+    out.Set("current", "1.0.0-dev");
+    out.Set("version", *version);
+    out.Set("available", available);
+    out.Set("sha256", base::ToUpperASCII(*sha));
+    out.Set("url", *dl);
+    if (const auto* notes = d.FindString("notes"); notes && notes->size() <= 4096)
+      out.Set("notes", *notes);
+    if (const auto* chr = d.FindString("chromium"); chr && chr->size() <= 64)
+      out.Set("chromium", *chr);
+    Reply(token, std::move(out));
+  }
+  std::unique_ptr<network::SimpleURLLoader> update_loader_;

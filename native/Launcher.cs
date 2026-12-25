@@ -9,7 +9,7 @@ using System.Text;
 [assembly: AssemblyTitle("KRbrowser")]
 [assembly: AssemblyProduct("KRbrowser")]
 [assembly: AssemblyCompany("Kubik Rubik")]
-[assembly: AssemblyVersion("0.9.0.0")]
+[assembly: AssemblyVersion("1.0.0.0")]
 
 internal static class Launcher {
     [STAThread]
