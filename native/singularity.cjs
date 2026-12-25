@@ -1,0 +1,300 @@
+const fs=require('fs'),path=require('path')
+const root=path.join(__dirname,'src')
+function edit(name,changes){
+ const file=path.join(root,name)
+ let data=fs.readFileSync(file,'utf8')
+ for(const [a,b] of changes){
+  if(data.split(a).length!==2)throw Error('Review '+name+' '+a)
+  data=data.replace(a,()=>b)
+ }
+ fs.writeFileSync(file,data)
+}
+
+// ============================================================================
+// 1. Global KRbrowser Singularity Design System Palette in ui::AddSysColorMixer
+// Automatically themes Settings, History, Downloads, Bookmarks, Extensions,
+// Password Manager, Context Menus, App Menu, Omnibox Popup, Bubbles & Dialogs.
+// Palette:
+//   Primary BG:      #070B12 (7, 11, 18)
+//   Secondary BG:    #0D1520 (13, 21, 32)
+//   Surface:         #14202D (20, 32, 45)
+//   Elevated:        #1A2A3B (26, 42, 59)
+//   Primary Accent:  #A8DFF5 (168, 223, 245)
+//   Secondary Acc:   #5A9DC2 (90, 157, 194)
+//   Primary Text:    #E7F0F7 (231, 240, 247)
+//   Secondary Text:  #8296AA (130, 150, 170)
+// ============================================================================
+edit('ui/color/sys_color_mixer.cc',[
+ [`  // If grayscale is specified the design intention is to apply the grayscale
+  // overrides over the baseline palette.
+  if (key.user_color_source == ColorProviderKey::UserColorSource::kGrayscale) {
+    AddGrayscaleSysColorOverrides(mixer, key);
+  } else if (key.user_color_source ==
+                 ColorProviderKey::UserColorSource::kAccent &&
+             key.user_color.has_value()) {
+    AddThemedSysColorOverrides(mixer, key);
+  }
+}`,
+  `  // If grayscale is specified the design intention is to apply the grayscale
+  // overrides over the baseline palette.
+  if (key.user_color_source == ColorProviderKey::UserColorSource::kGrayscale) {
+    AddGrayscaleSysColorOverrides(mixer, key);
+  } else if (key.user_color_source ==
+                 ColorProviderKey::UserColorSource::kAccent &&
+             key.user_color.has_value()) {
+    AddThemedSysColorOverrides(mixer, key);
+  }
+
+  // KRbrowser Singularity Design system tokens (dark default without custom user color)
+  if (dark_mode && !key.user_color.has_value()) {
+    constexpr SkColor kBg = SkColorSetRGB(7, 11, 18);          // #070B12
+    constexpr SkColor kBgInactive = SkColorSetRGB(5, 8, 14);   // #05080E
+    constexpr SkColor kBg2 = SkColorSetRGB(13, 21, 32);        // #0D1520
+    constexpr SkColor kSurf = SkColorSetRGB(20, 32, 45);       // #14202D
+    constexpr SkColor kElev = SkColorSetRGB(26, 42, 59);       // #1A2A3B
+    constexpr SkColor kAcc = SkColorSetRGB(168, 223, 245);     // #A8DFF5
+    constexpr SkColor kAcc2 = SkColorSetRGB(90, 157, 194);     // #5A9DC2
+    constexpr SkColor kTxt = SkColorSetRGB(231, 240, 247);     // #E7F0F7
+    constexpr SkColor kTxt2 = SkColorSetRGB(130, 150, 170);    // #8296AA
+    constexpr SkColor kLine = SkColorSetARGB(40, 168, 223, 245);
+    constexpr SkColor kHover = SkColorSetARGB(28, 168, 223, 245);
+    constexpr SkColor kPress = SkColorSetARGB(46, 168, 223, 245);
+
+    mixer[kColorSysPrimary] = {kAcc};
+    mixer[kColorSysOnPrimary] = {kBg};
+    mixer[kColorSysPrimaryContainer] = {kElev};
+    mixer[kColorSysOnPrimaryContainer] = {kTxt};
+    mixer[kColorSysSecondary] = {kAcc2};
+    mixer[kColorSysOnSecondary] = {kBg};
+    mixer[kColorSysSecondaryContainer] = {kSurf};
+    mixer[kColorSysOnSecondaryContainer] = {kTxt};
+
+    mixer[kColorSysSurface] = {kBg2};
+    mixer[kColorSysSurface1] = {kBg};
+    mixer[kColorSysSurface2] = {kBg2};
+    mixer[kColorSysSurface3] = {kSurf};
+    mixer[kColorSysSurface4] = {kSurf};
+    mixer[kColorSysSurface5] = {kElev};
+    mixer[kColorSysSurfaceSection] = {kBg};
+    mixer[kColorSysSurfaceVariant] = {kSurf};
+    mixer[kColorSysSurfaceNumberedForeground] = {kAcc};
+    mixer[kColorSysSurfaceContainerLowest] = {kBg};
+    mixer[kColorSysSurfaceContainerLow] = {kBg2};
+    mixer[kColorSysSurfaceContainer] = {kSurf};
+    mixer[kColorSysSurfaceContainerHigh] = {kElev};
+    mixer[kColorSysSurfaceContainerHighest] = {SkColorSetRGB(32, 51, 72)};
+
+    mixer[kColorSysBase] = {kBg2};
+    mixer[kColorSysBaseContainer] = {kSurf};
+    mixer[kColorSysBaseContainerElevated] = {kElev};
+    mixer[kColorSysBaseContainerOnSurface] = {kElev};
+
+    mixer[kColorSysHeader] = {kBg};
+    mixer[kColorSysHeaderInactive] = {kBgInactive};
+    mixer[kColorSysHeaderContainer] = {kSurf};
+    mixer[kColorSysHeaderContainerInactive] = {kBg2};
+    mixer[kColorSysOnHeaderDivider] = {SK_ColorTRANSPARENT};
+    mixer[kColorSysOnHeaderPrimary] = {kTxt};
+
+    mixer[kColorSysOmniboxContainer] = {SkColorSetRGB(10, 17, 27)};
+    mixer[kColorSysTonalContainer] = {kSurf};
+    mixer[kColorSysOnTonalContainer] = {kTxt};
+    mixer[kColorSysBaseTonalContainer] = {kBg2};
+    mixer[kColorSysOnBaseTonalContainer] = {kTxt};
+    mixer[kColorSysNeutralContainer] = {kSurf};
+    mixer[kColorSysTonalOutline] = {kAcc2};
+    mixer[kColorSysNeutralOutline] = {kLine};
+    mixer[kColorSysOutline] = {kLine};
+    mixer[kColorSysDivider] = {kLine};
+
+    mixer[kColorSysOnSurface] = {kTxt};
+    mixer[kColorSysOnSurfacePrimary] = {kTxt};
+    mixer[kColorSysOnSurfacePrimaryInactive] = {kTxt2};
+    mixer[kColorSysOnSurfaceSecondary] = {kTxt2};
+    mixer[kColorSysOnSurfaceSubtle] = {kTxt2};
+    mixer[kColorSysOnSurfaceVariant] = {kTxt2};
+
+    mixer[kColorSysStateHover] = {kHover};
+    mixer[kColorSysStateHoverOnSubtle] = {kHover};
+    mixer[kColorSysStateHeaderHover] = {kHover};
+    mixer[kColorSysStateFocus] = {kPress};
+    mixer[kColorSysStatePressed] = {kPress};
+    mixer[kColorSysStateFocusRing] = {kAcc};
+  }
+}`]
+])
+
+// ============================================================================
+// 2. Native Tab Strip, Frame, New Tab Button & Toolbar Palette (Singularity)
+// ============================================================================
+edit('chrome/browser/ui/color/material_tab_strip_color_mixer.cc',[
+ [`  if (dark_mode && !key.custom_theme && !key.user_color && !ShouldApplyHighContrastColors(key)) {
+    mixer[ui::kColorFrameActive] = {SkColorSetRGB(7, 10, 18)};
+    mixer[kColorTabBackgroundActiveFrameActive] = {SkColorSetRGB(22, 36, 56)};
+    mixer[kColorDetachedTabBackgroundActiveFrameActive] = {
+        kColorTabBackgroundActiveFrameActive};
+    mixer[kColorTabBackgroundInactiveFrameActive] = {SkColorSetRGB(10, 15, 25)};
+    mixer[kColorTabBackgroundInactiveHoverFrameActive] = {
+        SkColorSetRGB(17, 27, 43)};
+    mixer[kColorToolbar] = {SkColorSetRGB(12, 18, 30)};
+    mixer[kColorLocationBarBackground] = {SkColorSetRGB(7, 12, 22)};
+    mixer[kColorLocationBarBackgroundHovered] = {SkColorSetRGB(13, 21, 35)};
+  }`,
+  `  if (dark_mode && !key.custom_theme && !key.user_color && !ShouldApplyHighContrastColors(key)) {
+    mixer[ui::kColorFrameActive] = {SkColorSetRGB(7, 11, 18)};
+    mixer[ui::kColorFrameInactive] = {SkColorSetRGB(5, 8, 14)};
+    mixer[kColorTabBackgroundActiveFrameActive] = {SkColorSetRGB(20, 32, 45)};
+    mixer[kColorDetachedTabBackgroundActiveFrameActive] = {
+        kColorTabBackgroundActiveFrameActive};
+    // Inactive tabs dissolve cleanly into the deep cosmic frame
+    mixer[kColorTabBackgroundInactiveFrameActive] = {SkColorSetRGB(7, 11, 18)};
+    mixer[kColorTabBackgroundInactiveHoverFrameActive] = {
+        SkColorSetRGB(18, 29, 42)};
+    mixer[kColorToolbar] = {SkColorSetRGB(13, 21, 32)};
+    mixer[kColorToolbarContentAreaSeparator] = {SkColorSetARGB(30, 168, 223, 245)};
+    mixer[kColorLocationBarBackground] = {SkColorSetRGB(10, 17, 27)};
+    mixer[kColorLocationBarBackgroundHovered] = {SkColorSetRGB(16, 26, 39)};
+  }`],
+ [`  // TabDivider colors.
+  mixer[kColorTabDividerFrameActive] = {ui::kColorSysOnHeaderDivider};
+  mixer[kColorTabDividerFrameInactive] = {ui::kColorSysOnHeaderDividerInactive};`,
+  `  // TabDivider colors: removed Chrome vertical bars so capsule tabs float freely.
+  mixer[kColorTabDividerFrameActive] = {SK_ColorTRANSPARENT};
+  mixer[kColorTabDividerFrameInactive] = {SK_ColorTRANSPARENT};`],
+ [`  // Tabstrip Control Button colors.
+  mixer[kColorNewTabButtonCRForegroundFrameActive] = {
+      ui::kColorSysOnSurfaceSubtle};`,
+  `  // Tabstrip Control Button colors: floating Singularity glass "+" capsule.
+  mixer[kColorNewTabButtonCRForegroundFrameActive] = {
+      dark_mode ? SkColorSetRGB(168, 223, 245) : ui::kColorSysOnSurfaceSubtle};`]
+])
+
+// ============================================================================
+// 3. Floating Liquid-Glass Tabs & Omnibox live in native/matte.patch so
+//    refresh.ps1 reverse-check stays 100% consistent.
+// ============================================================================
+
+// ============================================================================
+// 5. Refine KR toolbar button to match calm luxury Singularity glass aesthetic
+// ============================================================================
+edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
+ ['  kr_button_->SetEnabledTextColors(SkColorSetRGB(7, 14, 24));\n  kr_button_->SetBackground(\n      views::CreateRoundedRectBackground(SkColorSetRGB(154, 228, 255), 15));',
+  '  kr_button_->SetEnabledTextColors(SkColorSetRGB(168, 223, 245));\n  kr_button_->SetBackground(\n      views::CreateRoundedRectBackground(SkColorSetRGB(20, 32, 45), 15));']
+])
+
+// ============================================================================
+// 6. Unify all Chromium internal WebUI pages (Settings, History, Downloads,
+//    Bookmarks, Extensions, Password Manager) via cr_shared_vars.css
+// ============================================================================
+edit('ui/webui/resources/cr_elements/cr_shared_vars.css',[
+ [`    --cr-fallback-color-outline: rgb(142, 145, 143);
+    --cr-fallback-color-primary: rgb(168, 199, 250);
+    --cr-fallback-color-on-primary: rgb(6, 46, 111);
+    --cr-fallback-color-primary-container: rgb(8, 66, 160);
+    --cr-fallback-color-on-primary-container: rgb(211, 227, 253);
+    --cr-fallback-color-secondary-container: rgb(0, 74, 119);
+    --cr-fallback-color-on-secondary-container: rgb(194, 231, 255);
+    --cr-fallback-color-neutral-container: rgb(40, 40, 40);
+    --cr-fallback-color-neutral-outline: rgb(117, 117, 117);
+    --cr-fallback-color-surface: rgb(31, 31, 31);
+    --cr-fallback-color-surface1: rgb(39, 40, 42);
+    --cr-fallback-color-surface2: rgb(45, 47, 49);
+    --cr-fallback-color-surface3: rgb(51, 52, 56);
+    --cr-fallback-color-surface4: rgb(52, 54, 58);
+    --cr-fallback-color-surface5: rgb(56, 58, 62);
+    --cr-fallback-color-on-surface-rgb: 227, 227, 227;
+    --cr-fallback-color-surface-variant: rgb(68, 71, 70);
+    --cr-fallback-color-on-surface-variant: rgb(196, 199, 197);
+    --cr-fallback-color-on-surface-subtle: rgb(199, 199, 199);
+    --cr-fallback-color-inverse-primary: rgb(11, 87, 208);
+    --cr-fallback-color-inverse-surface: rgb(227, 227, 227);
+    --cr-fallback-color-inverse-on-surface: rgb(31, 31, 31);
+    --cr-fallback-color-tonal-container: rgb(0, 74, 119);
+    --cr-fallback-color-on-tonal-container: rgb(194, 231, 255);
+    --cr-fallback-color-tonal-outline: rgb(4, 125, 183);
+    --cr-fallback-color-error: rgb(242, 184, 181);
+    --cr-fallback-color-divider: rgb(94, 94, 94);
+    --cr-fallback-color-state-hover-on-prominent_: rgba(31, 31, 31, .06);
+    --cr-fallback-color-state-on-subtle-rgb_: 253, 252, 251;
+    --cr-fallback-color-state-hover-on-subtle_: rgba(
+        var(--cr-fallback-color-state-on-subtle-rgb_), .10);
+    --cr-fallback-color-state-ripple-neutral-on-subtle_: rgba(
+        var(--cr-fallback-color-state-on-subtle-rgb_), .16);
+    --cr-fallback-color-state-ripple-primary-rgb_: 76, 141, 246;
+    --cr-fallback-color-base-container: rgba(40, 40, 40, 1);
+
+    --cr-card-background-color: var(--google-grey-900-white-4-percent);
+    --cr-focused-item-color: var(--google-grey-800);
+    --cr-form-field-label-color: var(--dark-secondary-color);
+    --cr-hairline-rgb: 255, 255, 255;
+    --cr-iph-anchor-highlight-color: rgba(var(--google-grey-100-rgb), 0.1);
+    --cr-menu-background-color: var(--google-grey-900);
+    --cr-menu-background-focus-color: var(--google-grey-700);
+    --cr-menu-background-sheen: rgba(255, 255, 255, .06);  /* Only dark mode. */
+    --cr-menu-shadow: rgba(0, 0, 0, .3) 0 1px 2px 0,
+                      rgba(0, 0, 0, .15) 0 3px 6px 2px;
+    --cr-separator-color: rgba(255, 255, 255, .1);
+    --cr-title-text-color: var(--cr-primary-text-color);
+    --cr-scrollable-border-color: var(--google-grey-700);`,
+  `    --cr-fallback-color-outline: rgba(168, 223, 245, 0.22);
+    --cr-fallback-color-primary: rgb(168, 223, 245);
+    --cr-fallback-color-on-primary: rgb(7, 11, 18);
+    --cr-fallback-color-primary-container: rgb(26, 42, 59);
+    --cr-fallback-color-on-primary-container: rgb(231, 240, 247);
+    --cr-fallback-color-secondary-container: rgb(20, 32, 45);
+    --cr-fallback-color-on-secondary-container: rgb(231, 240, 247);
+    --cr-fallback-color-neutral-container: rgb(20, 32, 45);
+    --cr-fallback-color-neutral-outline: rgba(168, 223, 245, 0.20);
+    --cr-fallback-color-surface: rgb(7, 11, 18);
+    --cr-fallback-color-surface1: rgb(10, 16, 26);
+    --cr-fallback-color-surface2: rgb(13, 21, 32);
+    --cr-fallback-color-surface3: rgb(20, 32, 45);
+    --cr-fallback-color-surface4: rgb(20, 32, 45);
+    --cr-fallback-color-surface5: rgb(26, 42, 59);
+    --cr-fallback-color-on-surface-rgb: 231, 240, 247;
+    --cr-fallback-color-surface-variant: rgb(20, 32, 45);
+    --cr-fallback-color-on-surface-variant: rgb(130, 150, 170);
+    --cr-fallback-color-on-surface-subtle: rgb(130, 150, 170);
+    --cr-fallback-color-inverse-primary: rgb(90, 157, 194);
+    --cr-fallback-color-inverse-surface: rgb(231, 240, 247);
+    --cr-fallback-color-inverse-on-surface: rgb(7, 11, 18);
+    --cr-fallback-color-tonal-container: rgb(20, 32, 45);
+    --cr-fallback-color-on-tonal-container: rgb(231, 240, 247);
+    --cr-fallback-color-tonal-outline: rgb(90, 157, 194);
+    --cr-fallback-color-error: rgb(242, 184, 181);
+    --cr-fallback-color-divider: rgba(168, 223, 245, 0.16);
+    --cr-fallback-color-state-hover-on-prominent_: rgba(168, 223, 245, .08);
+    --cr-fallback-color-state-on-subtle-rgb_: 168, 223, 245;
+    --cr-fallback-color-state-hover-on-subtle_: rgba(
+        var(--cr-fallback-color-state-on-subtle-rgb_), .11);
+    --cr-fallback-color-state-ripple-neutral-on-subtle_: rgba(
+        var(--cr-fallback-color-state-on-subtle-rgb_), .18);
+    --cr-fallback-color-state-ripple-primary-rgb_: 168, 223, 245;
+    --cr-fallback-color-base-container: rgb(20, 32, 45);
+
+    --google-grey-800-rgb: 20, 32, 45;
+    --google-grey-800: rgb(20, 32, 45);
+    --google-grey-900-rgb: 7, 11, 18;
+    --google-grey-900: rgb(7, 11, 18);
+    --google-grey-900-white-4-percent: rgb(20, 32, 45);
+    --cr-card-background-color: rgb(20, 32, 45);
+    --cr-focused-item-color: rgb(26, 42, 59);
+    --cr-form-field-label-color: rgb(130, 150, 170);
+    --cr-hairline-rgb: 168, 223, 245;
+    --cr-iph-anchor-highlight-color: rgba(168, 223, 245, 0.14);
+    --cr-menu-background-color: rgb(13, 21, 32);
+    --cr-menu-background-focus-color: rgb(26, 42, 59);
+    --cr-menu-background-sheen: rgba(168, 223, 245, 0.05);
+    --cr-menu-shadow: rgba(0, 0, 0, .55) 0 8px 28px 0,
+                      rgba(168, 223, 245, .08) 0 0 0 1px;
+    --cr-separator-color: rgba(168, 223, 245, .13);
+    --cr-title-text-color: var(--cr-primary-text-color);
+    --cr-scrollable-border-color: rgba(168, 223, 245, .18);`]
+])
+
+// ============================================================================
+// 7. Upgrade KR New Tab Page to WebGL2 Gargantua Singularity + 4 Atmosphere
+//    Modes + Liquid Frosted Glass Design System
+// ============================================================================
+fs.appendFileSync(path.join(root,'chrome/browser/resources/kr/home.js'),'\n'+fs.readFileSync(path.join(__dirname,'singularity_bg.js'),'utf8'))
+fs.appendFileSync(path.join(root,'chrome/browser/resources/kr/ui.css'),'\n'+fs.readFileSync(path.join(__dirname,'singularity.css'),'utf8'))

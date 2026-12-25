@@ -76,3 +76,12 @@ work/msi070.log проверил 281 файл и 2 ярлыка. MSI SHA256 A7CA
 ## 25 декабря 2026 (1.1.3-dev)
 - `node replay-test.cjs`, `native/compile.ps1`, `node vpn/sub-test.cjs` (на реальной `chrome://newtab/`), `node vpn/native-test.cjs` — все пройдены (код 0).
 - `native/package.ps1` + `native/test-package.ps1` + `installer/build.ps1` (280 хешей, MSI audit) + `installer/build-setup.ps1`: `dist/KRbrowser-Setup-1.1.3-x64.exe` (305.6 MiB, SHA-256 `D9860069E9C87F80E72BEF0E71A4F19D1153E10BF03855258D7B701C53148856`) OK.
+
+
+## 25 декабря 2026 (2.0.0-dev — Singularity Design)
+- `vpn/prepare.ps1` + `node vpn/test.cjs`: Hysteria2 port-hopping, туннельный пинг через `sing-box`, все 9 протоколов и kill-switch OK.
+- `node replay-test.cjs`: чистая реконструкция 116 файлов, повторный проход и защита ручных правок OK.
+- `native/compile.ps1` + `native/smoke.cjs`: полная сборка оболочки Views/Skia/ColorMixer + WebUI и smoke OK.
+- `node native/singularity-test.cjs`: WebGL Чёрная дыра, все 4 атмосферных режима (`Singularity`, `Frozen Space`, `Deep Space`, `Minimal`), `chrome://settings`, `chrome://history`, 0 JS ошибок OK.
+- Регрессионный пакет: `node vpn/sub-test.cjs`, `node vpn/native-test.cjs`, `node native/media-dlp-test.cjs`, `node native/filters/browser-test.cjs` — все пройдены (код 0).
+- `native/package.ps1` + `native/test-package.ps1` + `installer/build.ps1` (280 хешей, MSI audit) + `installer/build-setup.ps1`: `dist/KRbrowser-Setup-2.0.0-x64.exe` (305.6 MiB, SHA-256 `F2A594C354EC343C2F1CD9F36CFB6EE562C6AA2244A28DCD69B08C326384B3BF`) OK.

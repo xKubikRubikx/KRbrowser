@@ -1,17 +1,118 @@
 diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/browser/ui/views/location_bar/location_bar_view.cc
-index a6921243f5..36befc92eb 100644
+index a6921243f5..014ebfa57f 100644
 --- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
 +++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
-@@ -587,7 +587,7 @@ std::unique_ptr<views::Background> LocationBarView::CreateRoundRectBackground(
+@@ -3,6 +3,10 @@
+ // found in the LICENSE file.
+ 
+ #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
++#include "cc/paint/paint_flags.h"
++#include "cc/paint/paint_shader.h"
++#include "ui/gfx/canvas.h"
++#include "ui/views/painter.h"
+ 
+ #include <algorithm>
+ #include <memory>
+@@ -580,6 +584,76 @@ int LocationBarView::ComputeBorderRadius(gfx::Size size) {
+ }
+ 
+ // static
++namespace {
++class KrSingularityGlassPainter final : public views::Painter {
++ public:
++  KrSingularityGlassPainter(SkColor bg, SkColor stroke, float radius)
++      : bg_(bg), stroke_(stroke), radius_(radius) {}
++  ~KrSingularityGlassPainter() override = default;
++
++  gfx::Size GetMinimumSize() const override { return gfx::Size(2, 2); }
++
++  void Paint(gfx::Canvas* canvas, const gfx::Size& size) override {
++    gfx::RectF rect(size);
++    const float r = std::min(radius_, rect.height() * 0.5f);
++    const bool focused = SkColorGetA(stroke_) > 180;
++
++    // Outer light propagation glow when omnibox is focused
++    if (focused) {
++      gfx::RectF glow_rect = rect;
++      glow_rect.Inset(0.75f);
++      cc::PaintFlags glow;
++      glow.setAntiAlias(true);
++      glow.setStyle(cc::PaintFlags::kStroke_Style);
++      glow.setStrokeWidth(3.0f);
++      glow.setColor(SkColorSetARGB(54, 168, 223, 245));
++      canvas->DrawRoundRect(glow_rect, r, glow);
++    }
++
++    // Main frosted glass body
++    gfx::RectF body = rect;
++    body.Inset(1.0f);
++    cc::PaintFlags fill;
++    fill.setAntiAlias(true);
++    fill.setColor(bg_);
++    canvas->DrawRoundRect(body, r, fill);
++
++    // Subtle liquid-glass top sheen inside the capsule
++    const SkPoint v_axis[] = {{0.f, body.y()}, {0.f, body.bottom()}};
++    const SkColor4f sheen_stops[] = {
++        {0.76f, 0.93f, 1.f, focused ? 0.14f : 0.08f},
++        {0.66f, 0.87f, 0.96f, 0.02f},
++        {0.02f, 0.04f, 0.08f, 0.14f}};
++    const SkScalar sheen_pos[] = {0.f, 0.35f, 1.f};
++    cc::PaintFlags sheen;
++    sheen.setAntiAlias(true);
++    sheen.setShader(cc::PaintShader::MakeLinearGradient(
++        v_axis, sheen_stops, sheen_pos, 3, SkTileMode::kClamp));
++    canvas->DrawRoundRect(body, r, sheen);
++
++    // Specular ice rim (brighter across top contour when focused)
++    if (stroke_ != SK_ColorTRANSPARENT) {
++      const SkColor4f rim_stops[] = {
++          {0.78f, 0.94f, 1.f, focused ? 0.92f : 0.34f},
++          {0.35f, 0.62f, 0.76f, focused ? 0.48f : 0.12f}};
++      const SkScalar rim_pos[] = {0.f, 1.f};
++      cc::PaintFlags rim;
++      rim.setAntiAlias(true);
++      rim.setStyle(cc::PaintFlags::kStroke_Style);
++      rim.setStrokeWidth(focused ? 1.4f : 1.0f);
++      rim.setShader(cc::PaintShader::MakeLinearGradient(
++          v_axis, rim_stops, rim_pos, 2, SkTileMode::kClamp));
++      canvas->DrawRoundRect(body, r, rim);
++    }
++  }
++
++ private:
++  SkColor bg_;
++  SkColor stroke_;
++  float radius_;
++};
++}  // namespace
++
+ std::unique_ptr<views::Background> LocationBarView::CreateRoundRectBackground(
+     SkColor background_color,
+     SkColor stroke_color,
+@@ -587,17 +661,10 @@ std::unique_ptr<views::Background> LocationBarView::CreateRoundRectBackground(
      SkBlendMode blend_mode,
      bool antialias,
      bool should_border_scale) {
 -  const int radius = ComputeBorderRadius(size);
-+  const int radius = size.height() / 2;
-   auto painter =
-       stroke_color == SK_ColorTRANSPARENT
-           ? views::Painter::CreateSolidRoundRectPainter(
-@@ -1539,7 +1539,9 @@ void LocationBarView::RefreshBackground() {
+-  auto painter =
+-      stroke_color == SK_ColorTRANSPARENT
+-          ? views::Painter::CreateSolidRoundRectPainter(
+-                background_color, radius, gfx::Insets(), blend_mode, antialias)
+-          : views::Painter::CreateRoundRectWith1PxBorderPainter(
+-                background_color, stroke_color, radius, blend_mode, antialias,
+-                should_border_scale);
+-  std::unique_ptr<views::Background> background =
+-      CreateBackgroundFromPainter(std::move(painter));
+-  return background;
++  const float radius = static_cast<float>(size.height()) * 0.5f;
++  return CreateBackgroundFromPainter(
++      std::make_unique<KrSingularityGlassPainter>(
++          background_color, stroke_color, radius));
+ }
+ 
+ gfx::Point LocationBarView::GetOmniboxViewOrigin() const {
+@@ -1539,7 +1606,9 @@ void LocationBarView::RefreshBackground() {
      background_color_ = gfx::Tween::ColorValueBetween(opacity, normal, hovered);
    }
  
@@ -23,7 +124,7 @@ index a6921243f5..36befc92eb 100644
      // High contrast schemes get a border stroke even on a rounded omnibox.
      border_color =
 diff --git a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
-index eb4c423198..b77683a13a 100644
+index eb4c423198..25e627deb8 100644
 --- a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
 +++ b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
 @@ -12,6 +12,7 @@
@@ -44,12 +145,15 @@ index eb4c423198..b77683a13a 100644
        path_type == TabStyle::PathType::kHitTest) {
      float top_left_corner_radius = content_corner_radius;
      float top_right_corner_radius = content_corner_radius;
-@@ -163,6 +165,17 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
+@@ -163,6 +165,20 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
        }
      }
  
-+    // KRbrowser: keep the full pointer target, round only painted edges.
++    // KRbrowser Singularity Design: detached floating glass capsule tabs.
 +    if (path_type != TabStyle::PathType::kHitTest) {
++      const float v_inset = 1.5f * scale;
++      top += v_inset;
++      tab_height = std::max(tab_height - v_inset * 2.0f, 16.0f * scale);
 +      const float r = tab_height * 0.5f;
 +      if (top_left_corner_radius > 0) {
 +        top_left_corner_radius = bottom_left_corner_radius = r;
@@ -62,41 +166,70 @@ index eb4c423198..b77683a13a 100644
      // Radii are clockwise from top left.
      const SkVector radii[4] = {
          SkVector(top_left_corner_radius, top_left_corner_radius),
-@@ -787,6 +800,32 @@ void HorizontalTabStyleViews::PaintTabBackgroundFill(
+@@ -787,6 +803,61 @@ void HorizontalTabStyleViews::PaintTabBackgroundFill(
                       flags);
    }
  
-+  // KRbrowser: draw a subtle reflection inside the clipped active surface.
-+  if (!fill_id && selection_state == TabStyle::TabSelectionState::kActive &&
-+      !fill_path.isEmpty()) {
++  // KRbrowser Singularity Design: liquid frosted glass capsule finish & glow.
++  if (!fill_id && !fill_path.isEmpty()) {
 +    const auto bounds = fill_path.getBounds();
 +    const SkPoint axis[] = {{0.f, bounds.top()}, {0.f, bounds.bottom()}};
-+    const SkColor4f stops[] = {{0.76f, 0.94f, 1.f, 0.28f},
-+                               {0.52f, 0.84f, 1.f, 0.10f},
-+                               {0.18f, 0.36f, 0.56f, 0.02f},
-+                               {0.02f, 0.05f, 0.12f, 0.20f}};
-+    const SkScalar offsets[] = {0.f, 0.18f, 0.58f, 1.f};
-+    cc::PaintFlags finish;
-+    finish.setAntiAlias(true);
-+    finish.setShader(cc::PaintShader::MakeLinearGradient(
-+        axis, stops, offsets, 4, SkTileMode::kClamp));
-+    canvas->DrawPath(fill_path, finish);
-+  }
++    if (selection_state == TabStyle::TabSelectionState::kActive) {
++      // Soft outer glacial glow
++      cc::PaintFlags glow;
++      glow.setAntiAlias(true);
++      glow.setStyle(cc::PaintFlags::kStroke_Style);
++      glow.setStrokeWidth(3.6f * scale);
++      glow.setColor(SkColorSetARGB(38, 168, 223, 245));
++      canvas->DrawPath(fill_path, glow);
 +
-+  if (!fill_id && selection_state == TabStyle::TabSelectionState::kActive) {
-+    cc::PaintFlags rim;
-+    rim.setAntiAlias(true);
-+    rim.setStyle(cc::PaintFlags::kStroke_Style);
-+    rim.setStrokeWidth(2.0f * scale);
-+    rim.setColor(SkColorSetARGB(158, 158, 228, 255));
-+    canvas->DrawPath(fill_path, rim);
++      // Liquid glass top sheen -> frosted matte depth
++      const SkColor4f stops[] = {{0.78f, 0.94f, 1.f, 0.24f},
++                                 {0.66f, 0.87f, 0.96f, 0.08f},
++                                 {0.08f, 0.13f, 0.18f, 0.02f},
++                                 {0.02f, 0.04f, 0.08f, 0.28f}};
++      const SkScalar offsets[] = {0.f, 0.22f, 0.62f, 1.f};
++      cc::PaintFlags finish;
++      finish.setAntiAlias(true);
++      finish.setShader(cc::PaintShader::MakeLinearGradient(
++          axis, stops, offsets, 4, SkTileMode::kClamp));
++      canvas->DrawPath(fill_path, finish);
++
++      // Gradient specular rim (bright ice top -> subtle slate bottom)
++      const SkColor4f rim_stops[] = {{0.76f, 0.94f, 1.f, 0.78f},
++                                     {0.35f, 0.62f, 0.76f, 0.26f}};
++      const SkScalar rim_offsets[] = {0.f, 1.f};
++      cc::PaintFlags rim;
++      rim.setAntiAlias(true);
++      rim.setStyle(cc::PaintFlags::kStroke_Style);
++      rim.setStrokeWidth(1.5f * scale);
++      rim.setShader(cc::PaintShader::MakeLinearGradient(
++          axis, rim_stops, rim_offsets, 2, SkTileMode::kClamp));
++      canvas->DrawPath(fill_path, rim);
++    } else if (hovered) {
++      const SkColor4f hover_stops[] = {{0.66f, 0.87f, 0.96f, 0.12f},
++                                       {0.05f, 0.08f, 0.13f, 0.05f}};
++      const SkScalar hover_offsets[] = {0.f, 1.f};
++      cc::PaintFlags hfill;
++      hfill.setAntiAlias(true);
++      hfill.setShader(cc::PaintShader::MakeLinearGradient(
++          axis, hover_stops, hover_offsets, 2, SkTileMode::kClamp));
++      canvas->DrawPath(fill_path, hfill);
++
++      cc::PaintFlags hrim;
++      hrim.setAntiAlias(true);
++      hrim.setStyle(cc::PaintFlags::kStroke_Style);
++      hrim.setStrokeWidth(1.0f * scale);
++      hrim.setColor(SkColorSetARGB(56, 168, 223, 245));
++      canvas->DrawPath(fill_path, hrim);
++    }
 +  }
 +
    BrowserWindowInterface* const browser_window =
        fill_id.has_value() ? delegate_->GetBrowserWindowInterface() : nullptr;
    const BrowserView* const browser_view =
 diff --git a/chrome/browser/ui/views/tabs/common/vertical_tab_style_views.cc b/chrome/browser/ui/views/tabs/common/vertical_tab_style_views.cc
-index c758b78002..aea3e51c15 100644
+index c758b78002..7c173aa702 100644
 --- a/chrome/browser/ui/views/tabs/common/vertical_tab_style_views.cc
 +++ b/chrome/browser/ui/views/tabs/common/vertical_tab_style_views.cc
 @@ -7,6 +7,7 @@

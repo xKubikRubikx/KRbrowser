@@ -1,0 +1,232 @@
+
+/* ============================================================================
+   KRbrowser Singularity Design — Unified Design System (v2.0)
+   Palette:
+     BG:       #070B12 | BG2: #0D1520 | Surface: #14202D
+     Accent:   #A8DFF5 | Accent2: #5A9DC2
+     Text:     #E7F0F7 | Muted: #8296AA
+   ============================================================================ */
+:root{
+ --bg:#070B12;
+ --bg-2:#0D1520;
+ --surface:#14202D;
+ --surface-elev:#1A2A3B;
+ --ice:#A8DFF5;
+ --ice-2:#5A9DC2;
+ --text:#E7F0F7;
+ --muted:#8296AA;
+ --glass-border:rgba(168,223,245,0.20);
+ --glass-border-hi:rgba(168,223,245,0.52);
+ --ease:cubic-bezier(0.22,1,0.36,1);
+}
+
+html,body{
+ color:var(--text);
+ background:#070B12;
+}
+body{
+ background:transparent !important;
+ transition:transform .22s var(--ease),filter .22s ease;
+}
+html[data-kr-atmo="minimal"] body{
+ background:#070B12 !important;
+}
+body.kr-warp{
+ transform:scale(1.018);
+ filter:brightness(1.08);
+}
+
+/* Header: weightless dark glass top bar */
+header{
+ background:linear-gradient(180deg,rgba(7,11,18,0.72),rgba(7,11,18,0.0)) !important;
+ backdrop-filter:blur(12px);
+ border-bottom:1px solid rgba(168,223,245,0.08) !important;
+}
+nav button{
+ background:linear-gradient(180deg,rgba(24,38,54,0.62),rgba(13,21,32,0.72)) !important;
+ border:1px solid rgba(168,223,245,0.18) !important;
+ color:var(--text) !important;
+ box-shadow:inset 0 1px 0 rgba(215,244,255,0.18),0 4px 14px rgba(0,0,0,0.28);
+ backdrop-filter:blur(16px);
+ transition:transform .16s var(--ease),border-color .18s ease,box-shadow .18s ease,background .18s ease;
+}
+nav button:hover{
+ border-color:rgba(168,223,245,0.48) !important;
+ background:radial-gradient(120px circle at var(--mx,50%) var(--my,50%),rgba(168,223,245,0.20),rgba(20,32,45,0.82)) !important;
+ box-shadow:inset 0 1px 0 rgba(225,248,255,0.30),0 0 18px rgba(168,223,245,0.16),0 6px 18px rgba(0,0,0,0.36);
+ transform:translateY(-1px);
+}
+nav button:active{transform:translateY(0) scale(0.985)}
+
+/* Clock & Date: delicate airy typography balanced cleanly inside the Event Horizon */
+main{
+ padding-top:min(13.5vh,108px) !important;
+}
+time,#time,#clock{
+ font-size:clamp(42px,4.8vw,62px) !important;
+ font-weight:200 !important;
+ letter-spacing:0.05em !important;
+ color:var(--text) !important;
+ text-shadow:0 2px 24px rgba(7,11,18,0.92),0 0 32px rgba(168,223,245,0.28) !important;
+}
+#date{
+ color:var(--muted) !important;
+ font-size:13.5px !important;
+ font-weight:400;
+ letter-spacing:0.04em;
+ text-shadow:0 1px 12px rgba(7,11,18,0.95);
+ margin-bottom:min(13.5vh,118px) !important;
+}
+
+/* Search Bar: Liquid Frosted Glass Capsule with Focused Rim Light Propagation */
+form#search,form[role=search],.search{
+ background:linear-gradient(180deg,rgba(22,35,50,0.70),rgba(13,21,32,0.82)) !important;
+ border:1px solid rgba(168,223,245,0.24) !important;
+ border-radius:999px !important;
+ box-shadow:
+  inset 0 1px 0 rgba(225,248,255,0.26),
+  inset 0 -1px 0 rgba(7,11,18,0.45),
+  0 14px 40px rgba(0,0,0,0.52) !important;
+ backdrop-filter:blur(22px);
+ transition:border-color .2s var(--ease),box-shadow .22s var(--ease),transform .2s var(--ease),background .2s ease;
+}
+form#search:hover,form[role=search]:hover,.search:hover{
+ border-color:rgba(168,223,245,0.42) !important;
+ background:linear-gradient(180deg,rgba(26,42,59,0.74),rgba(13,21,32,0.86)) !important;
+}
+form#search:focus-within,form[role=search]:focus-within,.search:focus-within{
+ border-color:rgba(168,223,245,0.82) !important;
+ box-shadow:
+  inset 0 1px 0 rgba(235,252,255,0.40),
+  0 0 0 3px rgba(168,223,245,0.14),
+  0 0 32px rgba(168,223,245,0.24),
+  0 16px 44px rgba(0,0,0,0.58) !important;
+ transform:scale(1.008);
+}
+#q::placeholder{color:var(--muted) !important}
+#engine{
+ background:rgba(7,11,18,0.45) !important;
+ border:1px solid rgba(168,223,245,0.18) !important;
+ color:var(--text) !important;
+ border-radius:999px !important;
+}
+#search button[type=submit]{
+ background:linear-gradient(135deg,#C4EEFF,#7EC8E8) !important;
+ color:#070B12 !important;
+ box-shadow:0 0 16px rgba(168,223,245,0.28);
+ transition:transform .15s var(--ease),box-shadow .18s ease;
+}
+#search button[type=submit]:hover{
+ transform:scale(1.05);
+ box-shadow:0 0 22px rgba(168,223,245,0.46);
+}
+
+/* Site Board Tiles: Translucent Depth & Liquid Glass Hover */
+.tile{
+ background:linear-gradient(165deg,rgba(24,38,54,0.68),rgba(13,21,32,0.80)) !important;
+ border:1px solid rgba(168,223,245,0.16) !important;
+ border-radius:18px !important;
+ backdrop-filter:blur(18px);
+ box-shadow:
+  inset 0 1px 0 rgba(220,246,255,0.16),
+  0 10px 26px rgba(0,0,0,0.42) !important;
+ transition:transform .18s var(--ease),border-color .18s ease,box-shadow .2s ease,background .2s ease !important;
+}
+.tile:hover{
+ transform:translateY(-3px) !important;
+ border-color:rgba(168,223,245,0.50) !important;
+ background:radial-gradient(150px circle at var(--mx,50%) var(--my,50%),rgba(168,223,245,0.18),rgba(20,32,45,0.86)) !important;
+ box-shadow:
+  inset 0 1px 0 rgba(235,252,255,0.32),
+  0 0 22px rgba(168,223,245,0.16),
+  0 16px 36px rgba(0,0,0,0.52) !important;
+}
+.tile a span{color:var(--text) !important}
+
+/* Dialogs & Menus: Unified Singularity Frosted Glass */
+dialog{
+ background:linear-gradient(170deg,rgba(16,26,39,0.95),rgba(10,16,26,0.97)) !important;
+ color:var(--text) !important;
+ border:1px solid rgba(168,223,245,0.24) !important;
+ border-radius:22px !important;
+ box-shadow:
+  inset 0 1px 0 rgba(225,248,255,0.20),
+  0 28px 72px rgba(0,0,0,0.74),
+  0 0 36px rgba(90,157,194,0.12) !important;
+ backdrop-filter:blur(24px);
+}
+dialog::backdrop{
+ background:rgba(4,7,13,0.68) !important;
+ backdrop-filter:blur(10px);
+}
+dialog input,dialog select,dialog textarea{
+ background:rgba(7,11,18,0.66) !important;
+ border:1px solid rgba(168,223,245,0.18) !important;
+ color:var(--text) !important;
+ border-radius:12px !important;
+ transition:border-color .16s ease,box-shadow .16s ease;
+}
+dialog input:focus,dialog select:focus,dialog textarea:focus{
+ outline:none !important;
+ border-color:rgba(168,223,245,0.72) !important;
+ box-shadow:0 0 0 3px rgba(168,223,245,0.14) !important;
+}
+dialog button{
+ border-radius:999px !important;
+ transition:transform .14s var(--ease),background .16s ease,border-color .16s ease,box-shadow .16s ease;
+}
+dialog button.primary{
+ background:linear-gradient(135deg,#BFEAFF,#78C6E8) !important;
+ color:#070B12 !important;
+ border:1px solid rgba(225,248,255,0.5) !important;
+ font-weight:600;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,0.45),0 6px 20px rgba(90,157,194,0.32);
+}
+dialog button.primary:hover{
+ box-shadow:inset 0 1px 0 rgba(255,255,255,0.6),0 8px 26px rgba(168,223,245,0.42);
+}
+
+/* Atmosphere Switcher Dialog (#krAtmoDlg) */
+#krAtmoDlg{width:min(540px,94%);padding:22px}
+#krAtmoDlg h2{margin:0 0 6px;font-size:19px}
+.kr-atmo-sub{margin:0 0 14px;color:var(--muted);font-size:13.5px}
+.kr-atmo-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.kr-atmo-card{
+ display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;
+ padding:13px 14px;border-radius:16px !important;
+ background:linear-gradient(160deg,rgba(22,35,50,0.72),rgba(13,21,32,0.86));
+ border:1px solid rgba(168,223,245,0.16);
+ color:var(--text);cursor:pointer;
+}
+.kr-atmo-card strong{font-size:14.5px;color:var(--text)}
+.kr-atmo-card small{font-size:12px;color:var(--muted);line-height:1.35}
+.kr-atmo-card:hover{border-color:rgba(168,223,245,0.42)}
+.kr-atmo-card.active{
+ border-color:rgba(168,223,245,0.82);
+ background:linear-gradient(155deg,rgba(32,56,78,0.82),rgba(16,28,42,0.92));
+ box-shadow:inset 0 1px 0 rgba(230,250,255,0.32),0 0 22px rgba(168,223,245,0.18);
+}
+.kr-atmo-row{
+ display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+ padding:10px 12px;border-radius:14px;background:rgba(7,11,18,0.46);
+ border:1px solid rgba(168,223,245,0.12);margin-bottom:10px;font-size:13.5px;
+}
+.kr-seg{display:flex;gap:6px}
+.kr-seg button{
+ padding:6px 12px;min-height:30px;font-size:12.5px;
+ background:rgba(20,32,45,0.65);border:1px solid rgba(168,223,245,0.14);color:var(--muted);
+}
+.kr-seg button.active{
+ background:rgba(168,223,245,0.20);border-color:rgba(168,223,245,0.68);color:var(--text);
+}
+.kr-atmo-check{
+ display:flex !important;align-items:center;gap:8px;margin:6px 2px 14px;cursor:pointer;
+ font-size:13.5px;color:var(--text);
+}
+.kr-atmo-check input{width:auto !important;margin:0;accent-color:var(--ice)}
+
+/* Reduced-motion / Eco override */
+html.kr-no-anim *,html.kr-reduced *{
+ transition-duration:0.01ms !important;
+ animation-duration:0.01ms !important;
+}
