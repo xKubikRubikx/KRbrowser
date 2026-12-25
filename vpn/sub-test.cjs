@@ -71,7 +71,7 @@ async function startProxy(tag){
   })
   const page=context.pages()[0]||await context.newPage()
   page.setDefaultTimeout(45000)
-  await page.goto('chrome://new-tab-page-third-party/')
+  await page.goto('chrome://newtab/')
   await page.waitForSelector('#board')
 
   // 1) Check auto-import banner appears and can be dismissed permanently

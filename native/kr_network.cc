@@ -289,10 +289,13 @@ class KrNetworkHandler final : public content::WebUIMessageHandler {
   void OnCommand(const base::ListValue& args) {
     auto* profile = Profile::FromWebUI(web_ui());
     auto* contents = web_ui()->GetWebContents();
+    const GURL& tab_url = contents->GetLastCommittedURL();
+    const bool is_kr_ntp =
+        tab_url.EqualsIgnoringRef(GURL(chrome::kChromeUINewTabPageThirdPartyURL)) ||
+        tab_url.EqualsIgnoringRef(GURL(chrome::kChromeUINewTabURL));
     if (args.size() != 2 || !args[0].is_int() || !args[1].is_dict() ||
         !profile || profile->IsOffTheRecord() || profile->IsChild() ||
-        !contents->GetLastCommittedURL().EqualsIgnoringRef(
-            GURL(chrome::kChromeUINewTabPageThirdPartyURL))) {
+        !is_kr_ntp) {
       return;
     }
     AllowJavascript();

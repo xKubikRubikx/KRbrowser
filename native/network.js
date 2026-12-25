@@ -57,7 +57,7 @@
   return a
  }
  const link=field(form,tr('Ссылка подписки (https://...) или ключ сервера','Subscription URL (https://...) or server link'),'krLink','text')
- link.required=true;link.maxLength=65536
+ link.required=false;link.maxLength=65536
  const examples='https://...  или  vless://  hy2://  trojan://  ss://  vmess://'
  link.placeholder=examples
  const name=field(form,tr('Название (необязательно — определится само)','Name (optional — auto-detected)'),'krLabel')
@@ -69,7 +69,7 @@
  const cancel=el('button',formRow,tr('Отмена','Cancel'));cancel.type='button';cancel.hidden=true
  let editing=null
  function reset(){
-  editing=null;form.reset();link.required=true;link.placeholder=examples;cancel.hidden=true
+  editing=null;form.reset();link.required=false;link.placeholder=examples;cancel.hidden=true
   save.textContent=tr('Добавить подписку / сервер','Add subscription / server')
  }
  cancel.onclick=reset
@@ -288,22 +288,31 @@
 
  pingBtn.onclick=()=>run({op:'ping'},tr('Проверяю пинг серверов…','Pinging servers…'))
 
+ function unwrapHappLink(raw){
+  return raw.replace(/^happ:\/\/add\//i,'').trim()
+ }
+
  form.onsubmit=e=>{
   e.preventDefault()
-  const rawLink=link.value.trim()
-  const rawName=name.value.trim()
+  let rawLink=unwrapHappLink(link.value.trim())
+  let rawName=name.value.trim()
   if(editing){
    const cmd={op:'put',id:editing,label:rawName,link:rawLink}
    link.value=''
    run(cmd,tr('Сохраняю сервер…','Saving server…'))
    return
   }
-  if(!rawLink){error.textContent=tr('Вставь ссылку подписки или ключ сервера.','Paste a subscription URL or server link.');return}
+  // If user pasted a URL/key into the Name box by mistake, accept it seamlessly
+  if(!rawLink&&/^(https?:\/\/|happ:\/\/add\/|vless:\/\/|hy2:\/\/|hysteria2:\/\/|trojan:\/\/|ss:\/\/|vmess:\/\/|socks5?:\/\/)/i.test(rawName)){
+   rawLink=unwrapHappLink(rawName)
+   rawName=''
+  }
+  if(!rawLink){error.textContent=tr('Вставь ссылку подписки или ключ сервера в верхнее поле.','Paste a subscription URL or server link into the top field.');link.focus();return}
   // Multi-line paste of server links
-  const lines=rawLink.split(/[\r\n]+/).map(x=>x.trim()).filter(Boolean)
+  const lines=rawLink.split(/[\r\n]+/).map(x=>unwrapHappLink(x.trim())).filter(Boolean)
   if(lines.length>1){
    link.value=''
-   run({op:'put-many',text:rawLink},tr('Проверяю и добавляю серверы…','Checking & adding servers…'))
+   run({op:'put-many',text:lines.join('\n')},tr('Проверяю и добавляю серверы…','Checking & adding servers…'))
    return
   }
   if(looksLikeSubscriptionUrl(rawLink)){

@@ -71,3 +71,8 @@ work/msi070.log проверил 281 файл и 2 ярлыка. MSI SHA256 A7CA
 - `node vpn/sub-test.cjs`: закрытие и персистентность плашки импорта, загрузка base64-подписки (`profile-title`, `subscription-userinfo`, `VLESS Reality` с `spx=%2F` и `flow=xtls-rprx-vision-udp443`, `Hysteria2` с `mport`, HTTP-узел), TCP-пинг, подключение страны в 1 клик, живой проход трафика через выбранную страну, отключение, реальный импорт из Яндекс Браузера (`Табло: 16`, `Закладки: 5`, `История: 2996`) — все проверки и визуальный осмотр скриншотов OK.
 - `node vpn/native-test.cjs`, `node native/cryo-test.cjs`, `node native/media-dlp-test.cjs`: все пройдены (код 0).
 - `native/package.ps1` + `native/test-package.ps1` + `installer/build.ps1` (280 хешей, MSI audit) + `installer/build-setup.ps1`: `dist/KRbrowser-Setup-1.1.2-x64.exe` (305.6 MiB, SHA-256 `BB4F74FEFD1CF8F4A4C6E6DEB86E25C36429DAF08B9DDD79D39B577295EA632A`) OK.
+
+
+## 25 декабря 2026 (1.1.3-dev)
+- `node replay-test.cjs`, `native/compile.ps1`, `node vpn/sub-test.cjs` (на реальной `chrome://newtab/`), `node vpn/native-test.cjs` — все пройдены (код 0).
+- `native/package.ps1` + `native/test-package.ps1` + `installer/build.ps1` (280 хешей, MSI audit) + `installer/build-setup.ps1`: `dist/KRbrowser-Setup-1.1.3-x64.exe` (305.6 MiB, SHA-256 `D9860069E9C87F80E72BEF0E71A4F19D1153E10BF03855258D7B701C53148856`) OK.
