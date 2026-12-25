@@ -1,4 +1,4 @@
-param([string]$Version='1.0.0-dev',[switch]$CaptureOnly)
+param([string]$Version='1.0.1-dev',[switch]$CaptureOnly)
 $ErrorActionPreference='Stop'
 if($Version -notmatch '^[0-9]+\.[0-9]+(?:\.[0-9]+)?-dev[0-9]*$'){throw 'Invalid build name'}
 Set-Location "$PSScriptRoot\.."
