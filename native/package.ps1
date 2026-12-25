@@ -1,4 +1,4 @@
-param([string]$Version='1.0.2-dev')
+param([string]$Version='1.1.0-dev')
 $ErrorActionPreference='Stop'
 if($Version -notmatch '^[0-9]+\.[0-9]+(?:\.[0-9]+)?-dev[0-9]*$'){throw 'Not a development version'}
 $root=(Resolve-Path "$PSScriptRoot\..").Path
@@ -16,11 +16,14 @@ Copy-Item "$from\locales\*.pak" "$dir\locales"
 foreach($folder in @('resources','IwaKeyDistribution','hyphen-data','MEIPreload','angledata')){
  if(Test-Path "$from\$folder"){Copy-Item -LiteralPath "$from\$folder" -Destination $dir -Recurse}
 }
-foreach($folder in @('KRNet','licenses\KRShield')){
+foreach($folder in @('KRNet','Media','licenses\KRShield')){
  New-Item -ItemType Directory -Path "$dir\$folder" -Force|Out-Null
 }
 foreach($file in @('KRNet.exe','sing-box.exe','libcronet.dll','LICENSE')){
  Copy-Item -LiteralPath "$from\KRNet\$file" -Destination "$dir\KRNet"
+}
+foreach($file in @('yt-dlp.exe','ffmpeg.exe','LICENSE-ffmpeg.txt')){
+ Copy-Item -LiteralPath "$from\Media\$file" -Destination "$dir\Media"
 }
 Copy-Item -LiteralPath "$PSScriptRoot\filters\README.md","$from\licenses\KRShield\attribution.json" -Destination "$dir\licenses\KRShield"
 Copy-Item "$PSScriptRoot\src\LICENSE" "$to\LICENSE-Chromium.txt"

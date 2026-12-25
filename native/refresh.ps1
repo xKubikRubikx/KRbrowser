@@ -16,7 +16,7 @@ try {
  if($LASTEXITCODE){throw 'Native reconstruction failed'}
  $net="$root\native\src\out\KR\KRNet"
  New-Item -ItemType Directory -Force $net|Out-Null
- foreach($file in @('KRNet.exe','KRNet.dll','KRNet.deps.json','KRNet.runtimeconfig.json','System.Security.Cryptography.ProtectedData.dll','sing-box.exe','libcronet.dll','LICENSE')){
+ foreach($file in @('KRNet.exe','sing-box.exe','libcronet.dll','LICENSE')){
    $inputFile="$root\work\vpn\bin\$file"
    $outputFile=Join-Path $net $file
    if(!(Test-Path $outputFile) -or (Get-FileHash $inputFile).Hash -ne (Get-FileHash $outputFile).Hash){

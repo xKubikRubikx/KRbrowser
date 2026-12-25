@@ -17,8 +17,8 @@ index a6921243f5..36befc92eb 100644
  
 -  SkColor border_color = SK_ColorTRANSPARENT;
 +  SkColor border_color = is_caret_visible
-+                             ? SkColorSetARGB(180, 168, 207, 224)
-+                             : SkColorSetARGB(74, 112, 133, 152);
++                             ? SkColorSetARGB(225, 154, 228, 255)
++                             : SkColorSetARGB(108, 116, 182, 220);
    if (high_contrast) {
      // High contrast schemes get a border stroke even on a rounded omnibox.
      border_color =
@@ -71,10 +71,10 @@ index eb4c423198..b77683a13a 100644
 +      !fill_path.isEmpty()) {
 +    const auto bounds = fill_path.getBounds();
 +    const SkPoint axis[] = {{0.f, bounds.top()}, {0.f, bounds.bottom()}};
-+    const SkColor4f stops[] = {{0.86f, 0.94f, 1.f, 0.14f},
-+                               {0.68f, 0.84f, 0.94f, 0.04f},
-+                               {0.25f, 0.34f, 0.44f, 0.f},
-+                               {0.01f, 0.04f, 0.08f, 0.12f}};
++    const SkColor4f stops[] = {{0.76f, 0.94f, 1.f, 0.28f},
++                               {0.52f, 0.84f, 1.f, 0.10f},
++                               {0.18f, 0.36f, 0.56f, 0.02f},
++                               {0.02f, 0.05f, 0.12f, 0.20f}};
 +    const SkScalar offsets[] = {0.f, 0.18f, 0.58f, 1.f};
 +    cc::PaintFlags finish;
 +    finish.setAntiAlias(true);
@@ -88,7 +88,7 @@ index eb4c423198..b77683a13a 100644
 +    rim.setAntiAlias(true);
 +    rim.setStyle(cc::PaintFlags::kStroke_Style);
 +    rim.setStrokeWidth(2.0f * scale);
-+    rim.setColor(SkColorSetARGB(72, 168, 207, 224));
++    rim.setColor(SkColorSetARGB(158, 158, 228, 255));
 +    canvas->DrawPath(fill_path, rim);
 +  }
 +
@@ -116,10 +116,10 @@ index c758b78002..aea3e51c15 100644
 +      !fill_path.isEmpty()) {
 +    const auto bounds = fill_path.getBounds();
 +    const SkPoint axis[] = {{0.f, bounds.top()}, {0.f, bounds.bottom()}};
-+    const SkColor4f stops[] = {{0.86f, 0.94f, 1.f, 0.14f},
-+                               {0.68f, 0.84f, 0.94f, 0.04f},
-+                               {0.25f, 0.34f, 0.44f, 0.f},
-+                               {0.01f, 0.04f, 0.08f, 0.12f}};
++    const SkColor4f stops[] = {{0.76f, 0.94f, 1.f, 0.28f},
++                               {0.52f, 0.84f, 1.f, 0.10f},
++                               {0.18f, 0.36f, 0.56f, 0.02f},
++                               {0.02f, 0.05f, 0.12f, 0.20f}};
 +    const SkScalar offsets[] = {0.f, 0.18f, 0.58f, 1.f};
 +    cc::PaintFlags finish;
 +    finish.setAntiAlias(true);

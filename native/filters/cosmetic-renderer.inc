@@ -32,8 +32,26 @@ void ChromeRenderFrameObserver::SetKrCosmeticFiltering(
       css.append(
           "li.serp-item:has(.OrganicTitle a[href^='https://yabs.yandex.ru/count/']),"
           "li.serp-item:has(a.OrganicTitle-Link[href^='https://yabs.yandex.ru/count/']),"
-          "a[href^='https://yabs.yandex.ru/count/']"
-          "{display:none!important}");
+          "a[href^='https://yabs.yandex.ru/count/'],"
+          ".Distribution-SplashScreenModal,"
+          "[class*='DistributionSplashScreen'],"
+          "[class*='BrowserDistribution'],"
+          "[class*='DistSplashScreen'],"
+          "[class*='DistrSplash'],"
+          "[class*='BrowserPromo'],"
+          "[class*='CertWarning'],"
+          "[class*='CertModal'],"
+          ".Modal:has([class*='Distribution']),"
+          ".Modal:has(a[href*='browser.yandex']),"
+          ".Popup2:has([class*='Distribution']),"
+          ".Popup2:has(a[href*='browser.yandex']),"
+          ".SimplePopup:has([class*='Distribution']),"
+          "[role='dialog']:has(a[href*='browser.yandex']),"
+          "[data-name='bro']"
+          "{display:none!important}"
+          "html:has(.Distribution-SplashScreenModal),body:has(.Distribution-SplashScreenModal),"
+          "body:has(.Modal:has([class*='Distribution'])),body:has(.Modal:has(a[href*='browser.yandex']))"
+          "{overflow:auto!important}");
     }
     kr_style_ = document.InsertStyleSheet(blink::WebString::FromLatin1(css),
                                            nullptr, blink::WebCssOrigin::kUser);
