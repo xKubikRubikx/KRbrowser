@@ -114,6 +114,7 @@
     "third_party/blink/public/web/kr_document_tone.h",
     "third_party/blink/renderer/platform/graphics/kr_tone.h",
     "chrome/browser/download/kr_background.h",
-    "third_party/blink/renderer/core/frame/kr_privacy.h"
+    "third_party/blink/renderer/core/frame/kr_privacy.h",
+    "components/content_settings/browser/kr_document_protection.h"
   ]
 }
