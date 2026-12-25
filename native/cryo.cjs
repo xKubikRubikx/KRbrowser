@@ -69,9 +69,9 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
   } else {
     kr_vpn_button_->SetText(u"○ VPN");
     kr_vpn_button_->SetTooltipText(ru ? u"VPN отключён" : u"VPN off");
-    kr_vpn_button_->SetEnabledTextColors(SkColorSetRGB(154, 188, 214));
+    kr_vpn_button_->SetEnabledTextColors(SkColorSetRGB(184, 214, 236));
     kr_vpn_button_->SetBackground(
-        views::CreateRoundedRectBackground(SkColorSetRGB(18, 28, 44), 15));
+        views::CreateRoundedRectBackground(SkColorSetARGB(22, 168, 223, 245), 14));
   }
 }
 

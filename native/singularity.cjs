@@ -12,17 +12,6 @@ function edit(name,changes){
 
 // ============================================================================
 // 1. Global KRbrowser Singularity Design System Palette in ui::AddSysColorMixer
-// Automatically themes Settings, History, Downloads, Bookmarks, Extensions,
-// Password Manager, Context Menus, App Menu, Omnibox Popup, Bubbles & Dialogs.
-// Palette:
-//   Primary BG:      #070B12 (7, 11, 18)
-//   Secondary BG:    #0D1520 (13, 21, 32)
-//   Surface:         #14202D (20, 32, 45)
-//   Elevated:        #1A2A3B (26, 42, 59)
-//   Primary Accent:  #A8DFF5 (168, 223, 245)
-//   Secondary Acc:   #5A9DC2 (90, 157, 194)
-//   Primary Text:    #E7F0F7 (231, 240, 247)
-//   Secondary Text:  #8296AA (130, 150, 170)
 // ============================================================================
 edit('ui/color/sys_color_mixer.cc',[
  [`  // If grayscale is specified the design intention is to apply the grayscale
@@ -96,7 +85,7 @@ edit('ui/color/sys_color_mixer.cc',[
     mixer[kColorSysOnHeaderDivider] = {SK_ColorTRANSPARENT};
     mixer[kColorSysOnHeaderPrimary] = {kTxt};
 
-    mixer[kColorSysOmniboxContainer] = {SkColorSetRGB(10, 17, 27)};
+    mixer[kColorSysOmniboxContainer] = {SkColorSetRGB(16, 26, 39)};
     mixer[kColorSysTonalContainer] = {kSurf};
     mixer[kColorSysOnTonalContainer] = {kTxt};
     mixer[kColorSysBaseTonalContainer] = {kBg2};
@@ -125,7 +114,7 @@ edit('ui/color/sys_color_mixer.cc',[
 ])
 
 // ============================================================================
-// 2. Native Tab Strip, Frame, New Tab Button & Toolbar Palette (Singularity)
+// 2. Seamless Deep-Space Shell Canvas (#070B12) — eliminate Chrome solid bar!
 // ============================================================================
 edit('chrome/browser/ui/color/material_tab_strip_color_mixer.cc',[
  [`  if (dark_mode && !key.custom_theme && !key.user_color && !ShouldApplyHighContrastColors(key)) {
@@ -141,19 +130,24 @@ edit('chrome/browser/ui/color/material_tab_strip_color_mixer.cc',[
     mixer[kColorLocationBarBackgroundHovered] = {SkColorSetRGB(13, 21, 35)};
   }`,
   `  if (dark_mode && !key.custom_theme && !key.user_color && !ShouldApplyHighContrastColors(key)) {
-    mixer[ui::kColorFrameActive] = {SkColorSetRGB(7, 11, 18)};
+    // Unified deep-space canvas across Frame, TabStrip, Toolbar & Bookmarks Bar
+    constexpr SkColor kVoid = SkColorSetRGB(7, 11, 18);
+    mixer[ui::kColorFrameActive] = {kVoid};
     mixer[ui::kColorFrameInactive] = {SkColorSetRGB(5, 8, 14)};
-    mixer[kColorTabBackgroundActiveFrameActive] = {SkColorSetRGB(20, 32, 45)};
+    mixer[kColorToolbar] = {kVoid};
+    mixer[kColorBookmarkBarBackground] = {kVoid};
+    mixer[kColorToolbarContentAreaSeparator] = {SkColorSetARGB(22, 168, 223, 245)};
+    // Floating glass active tab island
+    mixer[kColorTabBackgroundActiveFrameActive] = {SkColorSetRGB(22, 36, 52)};
     mixer[kColorDetachedTabBackgroundActiveFrameActive] = {
         kColorTabBackgroundActiveFrameActive};
-    // Inactive tabs dissolve cleanly into the deep cosmic frame
-    mixer[kColorTabBackgroundInactiveFrameActive] = {SkColorSetRGB(7, 11, 18)};
+    // Inactive tabs dissolve cleanly into #070B12
+    mixer[kColorTabBackgroundInactiveFrameActive] = {kVoid};
     mixer[kColorTabBackgroundInactiveHoverFrameActive] = {
-        SkColorSetRGB(18, 29, 42)};
-    mixer[kColorToolbar] = {SkColorSetRGB(13, 21, 32)};
-    mixer[kColorToolbarContentAreaSeparator] = {SkColorSetARGB(30, 168, 223, 245)};
-    mixer[kColorLocationBarBackground] = {SkColorSetRGB(10, 17, 27)};
-    mixer[kColorLocationBarBackgroundHovered] = {SkColorSetRGB(16, 26, 39)};
+        SkColorSetRGB(18, 29, 43)};
+    // Independent floating glass Omnibox island
+    mixer[kColorLocationBarBackground] = {SkColorSetRGB(16, 26, 39)};
+    mixer[kColorLocationBarBackgroundHovered] = {SkColorSetRGB(22, 35, 51)};
   }`],
  [`  // TabDivider colors.
   mixer[kColorTabDividerFrameActive] = {ui::kColorSysOnHeaderDivider};
@@ -170,21 +164,249 @@ edit('chrome/browser/ui/color/material_tab_strip_color_mixer.cc',[
 ])
 
 // ============================================================================
-// 3. Floating Liquid-Glass Tabs & Omnibox live in native/matte.patch so
-//    refresh.ps1 reverse-check stays 100% consistent.
+// 3. New Spatial Geometry in layout_constants.cc (breathing room & islands)
 // ============================================================================
-
-// ============================================================================
-// 5. Refine KR toolbar button to match calm luxury Singularity glass aesthetic
-// ============================================================================
-edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
- ['  kr_button_->SetEnabledTextColors(SkColorSetRGB(7, 14, 24));\n  kr_button_->SetBackground(\n      views::CreateRoundedRectBackground(SkColorSetRGB(154, 228, 255), 15));',
-  '  kr_button_->SetEnabledTextColors(SkColorSetRGB(168, 223, 245));\n  kr_button_->SetBackground(\n      views::CreateRoundedRectBackground(SkColorSetRGB(20, 32, 45), 15));']
+edit('chrome/browser/ui/layout_constants.cc',[
+ [`    case LayoutConstant::kLocationBarHeight:
+      return touch_ui ? 36 : 34;`,
+  `    case LayoutConstant::kLocationBarHeight:
+      return touch_ui ? 38 : 36;`],
+ [`    case LayoutConstant::kTabHeight:
+      return 34 + GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap);`,
+  `    case LayoutConstant::kTabHeight:
+      return 36 + GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap);`],
+ [`    case LayoutConstant::kTabStripPadding:
+      return 6;`,
+  `    case LayoutConstant::kTabStripPadding:
+      return 8;`],
+ [`    case LayoutConstant::kTabHorizontalPadding:
+      return 8;`,
+  `    case LayoutConstant::kTabHorizontalPadding:
+      return 10;`],
+ [`    case LayoutConstant::kLocationBarMargin:
+      return touch_ui ? 12 : 9;`,
+  `    case LayoutConstant::kLocationBarMargin:
+      return touch_ui ? 18 : 18;`],
+ [`    case TOOLBAR_INTERIOR_MARGIN:
+      return touch_ui ? gfx::Insets::VH(4, 0) : gfx::Insets::VH(6, 6);`,
+  `    case TOOLBAR_INTERIOR_MARGIN:
+      return touch_ui ? gfx::Insets::VH(6, 8) : gfx::Insets::VH(8, 14);`]
 ])
 
 // ============================================================================
-// 6. Unify all Chromium internal WebUI pages (Settings, History, Downloads,
-//    Bookmarks, Extensions, Password Manager) via cr_shared_vars.css
+// 4. Floating Frosted-Glass Islands Composition in ToolbarView
+//    Keep CustomCornersBackground intact for BrowserViewTabbedLayoutImpl CHECK,
+//    and paint the floating liquid-glass Left (Nav) & Right (Control) islands
+//    directly in ToolbarView::OnPaintBackground over the #070B12 deep-space base.
+// ============================================================================
+edit('chrome/browser/ui/views/toolbar/toolbar_view.h',[
+ ['  void Layout(PassKey) override;',
+  '  void Layout(PassKey) override;\n  void OnPaintBackground(gfx::Canvas* canvas) override;']
+])
+
+edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
+ ['#include "chrome/browser/ui/views/toolbar/toolbar_view.h"',
+  '#include "chrome/browser/ui/views/toolbar/toolbar_view.h"\n#include "cc/paint/paint_flags.h"\n#include "cc/paint/paint_shader.h"\n#include "ui/gfx/canvas.h"'],
+ ['void ToolbarView::Layout(PassKey) {',
+  `void ToolbarView::OnPaintBackground(gfx::Canvas* canvas) {
+  views::AccessiblePaneView::OnPaintBackground(canvas);
+  if (display_mode_ != DisplayMode::kNormal) {
+    return;
+  }
+  const gfx::Rect full = GetLocalBounds();
+  // Seamless deep-space canvas (#070B12) matching TabStrip & Bookmarks Bar
+  canvas->FillRect(full, SkColorSetRGB(7, 11, 18));
+  if (!location_bar_view_ || !location_bar_view_->GetVisible() ||
+      location_bar_view_->width() <= 0) {
+    return;
+  }
+  gfx::Rect left_group;
+  gfx::Rect right_group;
+  const int loc_left = location_bar_view_->x();
+  const int loc_right = location_bar_view_->x() + location_bar_view_->width();
+  for (const views::View* child : children()) {
+    if (!child->GetVisible() || child == location_bar_view_ ||
+        child->width() <= 0 || child->height() <= 0) {
+      continue;
+    }
+    if (child->x() + child->width() <= loc_left + 2) {
+      left_group.Union(child->bounds());
+    } else if (child->x() >= loc_right - 2) {
+      right_group.Union(child->bounds());
+    }
+  }
+
+  auto draw_glass_island = [&](gfx::Rect bounds, int pad_x) {
+    if (bounds.IsEmpty()) return;
+    bounds.Inset(gfx::Insets::VH(-2, -pad_x));
+    bounds.Intersect(full);
+    if (bounds.width() < 12 || bounds.height() < 12) return;
+    const gfx::RectF rect(bounds);
+    const float r = rect.height() * 0.5f;
+
+    // Subtle ambient cosmic halo around floating island
+    cc::PaintFlags halo;
+    halo.setAntiAlias(true);
+    halo.setStyle(cc::PaintFlags::kStroke_Style);
+    halo.setStrokeWidth(2.6f);
+    halo.setColor(SkColorSetARGB(22, 168, 223, 245));
+    canvas->DrawRoundRect(rect, r, halo);
+
+    // Liquid frosted glass body gradient (#14202D -> #0D1520)
+    const SkPoint axis[] = {{0.f, rect.y()}, {0.f, rect.bottom()}};
+    const SkColor4f bg_stops[] = {
+        {0.098f, 0.150f, 0.212f, 0.96f},
+        {0.056f, 0.090f, 0.138f, 0.96f}};
+    const SkScalar bg_pos[] = {0.f, 1.f};
+    cc::PaintFlags fill;
+    fill.setAntiAlias(true);
+    fill.setShader(cc::PaintShader::MakeLinearGradient(
+        axis, bg_stops, bg_pos, 2, SkTileMode::kClamp));
+    canvas->DrawRoundRect(rect, r, fill);
+
+    // Soft specular liquid-glass sheen on upper half
+    const SkColor4f sheen_stops[] = {
+        {0.78f, 0.94f, 1.f, 0.15f},
+        {0.66f, 0.87f, 0.96f, 0.02f},
+        {0.02f, 0.04f, 0.08f, 0.13f}};
+    const SkScalar sheen_pos[] = {0.f, 0.42f, 1.f};
+    cc::PaintFlags sheen;
+    sheen.setAntiAlias(true);
+    sheen.setShader(cc::PaintShader::MakeLinearGradient(
+        axis, sheen_stops, sheen_pos, 3, SkTileMode::kClamp));
+    canvas->DrawRoundRect(rect, r, sheen);
+
+    // Gradient ice rim (brighter across top edge, soft slate bottom)
+    const SkColor4f rim_stops[] = {
+        {0.75f, 0.93f, 1.f, 0.40f},
+        {0.35f, 0.62f, 0.76f, 0.15f}};
+    const SkScalar rim_pos[] = {0.f, 1.f};
+    cc::PaintFlags rim;
+    rim.setAntiAlias(true);
+    rim.setStyle(cc::PaintFlags::kStroke_Style);
+    rim.setStrokeWidth(1.1f);
+    rim.setShader(cc::PaintShader::MakeLinearGradient(
+        axis, rim_stops, rim_pos, 2, SkTileMode::kClamp));
+    canvas->DrawRoundRect(rect, r, rim);
+  };
+
+  draw_glass_island(left_group, 7);
+  draw_glass_island(right_group, 7);
+}
+
+void ToolbarView::Layout(PassKey) {`],
+ ['  kr_button_->SetEnabledTextColors(SkColorSetRGB(7, 14, 24));\n  kr_button_->SetBackground(\n      views::CreateRoundedRectBackground(SkColorSetRGB(154, 228, 255), 15));',
+  '  kr_button_->SetEnabledTextColors(SkColorSetRGB(168, 223, 245));\n  kr_button_->SetBackground(\n      views::CreateRoundedRectBackground(SkColorSetARGB(40, 168, 223, 245), 14));']
+])
+
+// ============================================================================
+// 5. Custom Floating Glass System Window Controls (—, □, ×) on Windows
+// ============================================================================
+edit('chrome/browser/ui/views/frame/windows_caption_button.cc',[
+ ['#include "chrome/browser/ui/views/frame/windows_caption_button.h"',
+  '#include <algorithm>\n#include "chrome/browser/ui/views/frame/windows_caption_button.h"\n#include "cc/paint/paint_flags.h"\n#include "ui/gfx/canvas.h"\n#include "ui/gfx/geometry/insets_f.h"'],
+ [`  SkAlpha alpha;
+  if (GetState() == STATE_PRESSED) {
+    alpha = pressed_alpha;
+  } else {
+    alpha = gfx::Tween::IntValueBetween(hover_animation().GetCurrentValue(),
+                                        SK_AlphaTRANSPARENT, hovered_alpha);
+  }
+  canvas->FillRect(bounds, SkColorSetA(base_color, alpha));`,
+  `  // KRbrowser Singularity Design: floating frosted-glass capsule window controls
+  (void)base_color;
+  (void)hovered_alpha;
+  (void)pressed_alpha;
+  gfx::RectF pill(bounds);
+  pill.Inset(gfx::InsetsF::VH(5.0f, 4.0f));
+  if (pill.width() >= 10.0f && pill.height() >= 10.0f) {
+    const float r = std::min(10.0f, pill.height() * 0.5f);
+    const double t = GetState() == STATE_PRESSED
+                         ? 1.0
+                         : hover_animation().GetCurrentValue();
+    cc::PaintFlags fill;
+    fill.setAntiAlias(true);
+    if (button_type_ == VIEW_ID_CLOSE_BUTTON) {
+      fill.setColor(gfx::Tween::ColorValueBetween(
+          t, SkColorSetARGB(120, 20, 32, 45),
+          SkColorSetARGB(215, 212, 66, 84)));
+    } else {
+      fill.setColor(gfx::Tween::ColorValueBetween(
+          t, SkColorSetARGB(120, 20, 32, 45),
+          SkColorSetARGB(62, 168, 223, 245)));
+    }
+    canvas->DrawRoundRect(pill, r, fill);
+
+    cc::PaintFlags rim;
+    rim.setAntiAlias(true);
+    rim.setStyle(cc::PaintFlags::kStroke_Style);
+    rim.setStrokeWidth(1.0f);
+    if (button_type_ == VIEW_ID_CLOSE_BUTTON) {
+      rim.setColor(gfx::Tween::ColorValueBetween(
+          t, SkColorSetARGB(36, 168, 223, 245),
+          SkColorSetARGB(165, 255, 160, 172)));
+    } else {
+      rim.setColor(gfx::Tween::ColorValueBetween(
+          t, SkColorSetARGB(36, 168, 223, 245),
+          SkColorSetARGB(135, 168, 223, 245)));
+    }
+    canvas->DrawRoundRect(pill, r, rim);
+  }`]
+])
+
+// ============================================================================
+// 6. Floating Glass Capsule Bookmarks Bar on Deep Space Canvas (#070B12)
+// ============================================================================
+edit('chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc',[
+ ['#include "chrome/browser/ui/views/bookmarks/bookmark_bar_view.h"',
+  '#include "chrome/browser/ui/views/bookmarks/bookmark_bar_view.h"\n#include "cc/paint/paint_flags.h"\n#include "cc/paint/paint_shader.h"\n#include "ui/gfx/canvas.h"'],
+ [`  // May be null for tests.
+  if (browser_view) {
+    SetBackground(std::make_unique<ThemedBackground>(browser_view));
+  }`,
+  `  // May be null for tests.
+  if (browser_view) {
+    class KrSingularityBookmarkBackground final : public views::Background {
+     public:
+      void Paint(gfx::Canvas* canvas, views::View* view) const override {
+        const gfx::Rect full = view->GetLocalBounds();
+        canvas->FillRect(full, SkColorSetRGB(7, 11, 18));
+        gfx::Rect strip;
+        for (const views::View* child : view->children()) {
+          if (child->GetVisible() && child->width() > 0 && child->height() > 0) {
+            strip.Union(child->bounds());
+          }
+        }
+        if (strip.IsEmpty()) return;
+        strip.Inset(gfx::Insets::VH(-1, -8));
+        strip.Intersect(full);
+        if (strip.width() < 16 || strip.height() < 14) return;
+        const gfx::RectF rect(strip);
+        const float r = rect.height() * 0.5f;
+        const SkPoint axis[] = {{0.f, rect.y()}, {0.f, rect.bottom()}};
+        const SkColor4f stops[] = {{0.075f, 0.118f, 0.172f, 0.92f},
+                                   {0.048f, 0.078f, 0.120f, 0.92f}};
+        const SkScalar pos[] = {0.f, 1.f};
+        cc::PaintFlags fill;
+        fill.setAntiAlias(true);
+        fill.setShader(cc::PaintShader::MakeLinearGradient(
+            axis, stops, pos, 2, SkTileMode::kClamp));
+        canvas->DrawRoundRect(rect, r, fill);
+
+        cc::PaintFlags rim;
+        rim.setAntiAlias(true);
+        rim.setStyle(cc::PaintFlags::kStroke_Style);
+        rim.setStrokeWidth(1.0f);
+        rim.setColor(SkColorSetARGB(46, 168, 223, 245));
+        canvas->DrawRoundRect(rect, r, rim);
+      }
+    };
+    SetBackground(std::make_unique<KrSingularityBookmarkBackground>());
+  }`]
+])
+
+// ============================================================================
+// 7. Unify all Chromium internal WebUI pages via cr_shared_vars.css
 // ============================================================================
 edit('ui/webui/resources/cr_elements/cr_shared_vars.css',[
  [`    --cr-fallback-color-outline: rgb(142, 145, 143);
@@ -293,8 +515,7 @@ edit('ui/webui/resources/cr_elements/cr_shared_vars.css',[
 ])
 
 // ============================================================================
-// 7. Upgrade KR New Tab Page to WebGL2 Gargantua Singularity + 4 Atmosphere
-//    Modes + Liquid Frosted Glass Design System
+// 8. Inject Singularity Start Page WebGL Engine & CSS
 // ============================================================================
 fs.appendFileSync(path.join(root,'chrome/browser/resources/kr/home.js'),'\n'+fs.readFileSync(path.join(__dirname,'singularity_bg.js'),'utf8'))
 fs.appendFileSync(path.join(root,'chrome/browser/resources/kr/ui.css'),'\n'+fs.readFileSync(path.join(__dirname,'singularity.css'),'utf8'))

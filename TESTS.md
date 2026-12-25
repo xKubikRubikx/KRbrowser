@@ -85,3 +85,10 @@ work/msi070.log проверил 281 файл и 2 ярлыка. MSI SHA256 A7CA
 - `node native/singularity-test.cjs`: WebGL Чёрная дыра, все 4 атмосферных режима (`Singularity`, `Frozen Space`, `Deep Space`, `Minimal`), `chrome://settings`, `chrome://history`, 0 JS ошибок OK.
 - Регрессионный пакет: `node vpn/sub-test.cjs`, `node vpn/native-test.cjs`, `node native/media-dlp-test.cjs`, `node native/filters/browser-test.cjs` — все пройдены (код 0).
 - `native/package.ps1` + `native/test-package.ps1` + `installer/build.ps1` (280 хешей, MSI audit) + `installer/build-setup.ps1`: `dist/KRbrowser-Setup-2.0.0-x64.exe` (305.6 MiB, SHA-256 `F2A594C354EC343C2F1CD9F36CFB6EE562C6AA2244A28DCD69B08C326384B3BF`) OK.
+
+
+## 25 декабря 2026 (2.1.0-dev — Singularity Floating Islands)
+- `node replay-test.cjs` (119 файлов), `native/compile.ps1`, `native/smoke.cjs` OK.
+- Живой захват нативного окна Windows (`work/shell-website-210.png` на обычном веб-сайте с 3 вкладками и панелью закладок + `work/native-window-2.1.0-dev.png` на стартовой странице): проверены глазами единый бесшовный `#070B12`, 3 парящих островка жидкого стекла, капсульные вкладки, парящая капсула закладок и скруглённые стеклянные кнопки окна `— □ ×`.
+- Регрессии: `node native/singularity-test.cjs`, `node vpn/sub-test.cjs`, `node native/media-dlp-test.cjs`, `node native/filters/browser-test.cjs` — все пройдены (код 0).
+- `native/package.ps1` + `native/test-package.ps1` + `installer/build.ps1` (280 хешей, MSI audit) + `installer/build-setup.ps1`: `dist/KRbrowser-Setup-2.1.0-x64.exe` (305.6 MiB, SHA-256 `41A048B368913A777B65DBF8E1917AB0E99B00F0B55EA77C2AC178349BD7BC25`) OK.

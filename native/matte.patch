@@ -124,7 +124,7 @@ index a6921243f5..014ebfa57f 100644
      // High contrast schemes get a border stroke even on a rounded omnibox.
      border_color =
 diff --git a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
-index eb4c423198..25e627deb8 100644
+index eb4c423198..1aecb98098 100644
 --- a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
 +++ b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
 @@ -12,6 +12,7 @@
@@ -145,15 +145,20 @@ index eb4c423198..25e627deb8 100644
        path_type == TabStyle::PathType::kHitTest) {
      float top_left_corner_radius = content_corner_radius;
      float top_right_corner_radius = content_corner_radius;
-@@ -163,6 +165,20 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
+@@ -163,6 +165,25 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
        }
      }
  
-+    // KRbrowser Singularity Design: detached floating glass capsule tabs.
++    // KRbrowser Singularity Design: detached floating glass capsule tabs with breathing gap.
 +    if (path_type != TabStyle::PathType::kHitTest) {
-+      const float v_inset = 1.5f * scale;
++      const float v_inset = 2.0f * scale;
++      const float h_inset = 3.0f * scale;
 +      top += v_inset;
-+      tab_height = std::max(tab_height - v_inset * 2.0f, 16.0f * scale);
++      tab_height = std::max(tab_height - v_inset * 2.0f, 18.0f * scale);
++      if (right - left > 24.0f * scale) {
++        left += h_inset;
++        right -= h_inset;
++      }
 +      const float r = tab_height * 0.5f;
 +      if (top_left_corner_radius > 0) {
 +        top_left_corner_radius = bottom_left_corner_radius = r;
@@ -166,7 +171,7 @@ index eb4c423198..25e627deb8 100644
      // Radii are clockwise from top left.
      const SkVector radii[4] = {
          SkVector(top_left_corner_radius, top_left_corner_radius),
-@@ -787,6 +803,61 @@ void HorizontalTabStyleViews::PaintTabBackgroundFill(
+@@ -787,6 +808,69 @@ void HorizontalTabStyleViews::PaintTabBackgroundFill(
                       flags);
    }
  
@@ -220,8 +225,16 @@ index eb4c423198..25e627deb8 100644
 +      hrim.setAntiAlias(true);
 +      hrim.setStyle(cc::PaintFlags::kStroke_Style);
 +      hrim.setStrokeWidth(1.0f * scale);
-+      hrim.setColor(SkColorSetARGB(56, 168, 223, 245));
++      hrim.setColor(SkColorSetARGB(72, 168, 223, 245));
 +      canvas->DrawPath(fill_path, hrim);
++    } else {
++      // Ultra-subtle frosted glass hint for inactive floating capsules
++      cc::PaintFlags irim;
++      irim.setAntiAlias(true);
++      irim.setStyle(cc::PaintFlags::kStroke_Style);
++      irim.setStrokeWidth(1.0f * scale);
++      irim.setColor(SkColorSetARGB(20, 168, 223, 245));
++      canvas->DrawPath(fill_path, irim);
 +    }
 +  }
 +
