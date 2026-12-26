@@ -38,6 +38,7 @@
     "chrome/browser/ui/views/toolbar/BUILD.gn",
     "chrome/browser/ui/views/toolbar/toolbar_view.cc",
     "chrome/browser/ui/views/toolbar/toolbar_view.h",
+    "chrome/browser/ui/web_applications/pwa_install_page_action.cc",
     "chrome/browser/ui/webui/new_tab_page/BUILD.gn",
     "chrome/browser/ui/webui/new_tab_page/new_tab_page_ui.cc",
     "chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn",

@@ -40,12 +40,66 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.h',[
   `  raw_ptr<views::LabelButton> kr_vpn_button_ = nullptr;
   PrefChangeRegistrar kr_vpn_prefs_;
   void RefreshKrVpnButton();
+  void ToggleKrVpnPopup();
+  void CloseKrPanel();
   raw_ptr<views::LabelButton> kr_button_ = nullptr;`]
 ])
 
 edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
+ ['#include "ui/views/controls/scroll_view.h"',
+  `#include "ui/views/controls/scroll_view.h"
+#include "ui/views/controls/webview/webview.h"`],
  ['void ToolbarView::RefreshKrMedia() {',
-  `void ToolbarView::RefreshKrVpnButton() {
+  `namespace {
+class KrVpnWebView final : public views::WebView {
+ public:
+  KrVpnWebView(content::BrowserContext* ctx, base::RepeatingClosure on_close)
+      : views::WebView(ctx), on_close_(std::move(on_close)) {}
+  void CloseContents(content::WebContents*) override {
+    if (on_close_) {
+      on_close_.Run();
+    }
+  }
+ private:
+  base::RepeatingClosure on_close_;
+};
+}  // namespace
+
+void ToolbarView::CloseKrPanel() {
+  if (kr_widget_) {
+    kr_widget_->Close();
+  }
+}
+
+void ToolbarView::ToggleKrVpnPopup() {
+  if (kr_widget_) {
+    kr_widget_->Close();
+    return;
+  }
+  if (!kr_vpn_button_ || browser_->GetProfile()->IsOffTheRecord() ||
+      browser_->GetProfile()->IsChild()) {
+    return;
+  }
+  kr_delegate_ = std::make_unique<views::BubbleDialogDelegate>(
+      kr_vpn_button_.get(), views::BubbleBorder::TOP_RIGHT);
+  kr_delegate_->SetButtons(0);
+  kr_delegate_->SetShowTitle(false);
+  kr_delegate_->set_close_on_deactivate(false);
+  kr_delegate_->set_margins(gfx::Insets());
+  kr_delegate_->set_corner_radius(20);
+  kr_delegate_->SetBackgroundColor(SkColorSetRGB(13, 21, 32));
+  auto web_view = std::make_unique<KrVpnWebView>(
+      browser_->GetProfile(),
+      base::BindRepeating(&ToolbarView::CloseKrPanel, kr_weak_.GetWeakPtr()));
+  web_view->SetPreferredSize(gfx::Size(460, 560));
+  web_view->LoadInitialURL(
+      GURL("chrome://new-tab-page-third-party/#kr-vpn-popup"));
+  kr_delegate_->SetInitiallyFocusedView(web_view.get());
+  kr_delegate_->SetContentsView(std::move(web_view));
+  ShowKrPanel();
+}
+
+void ToolbarView::RefreshKrVpnButton() {
   if (!kr_vpn_button_) return;
   auto* prefs = browser_->GetProfile()->GetPrefs();
   const auto& proxy = prefs->GetDict("proxy");
@@ -79,30 +133,8 @@ void ToolbarView::RefreshKrMedia() {`],
  ['  kr_button_ = AddChildView(std::make_unique<views::LabelButton>(\n      base::BindRepeating(&ToolbarView::ToggleKrControls,\n                          kr_weak_.GetWeakPtr(), false),\n      u"KR"));',
   `  if (!browser_->GetProfile()->IsOffTheRecord() && !browser_->GetProfile()->IsChild()) {
     kr_vpn_button_ = AddChildView(std::make_unique<views::LabelButton>(
-        base::BindRepeating([](base::WeakPtr<ToolbarView> owner) {
-          if (!owner) return;
-          auto window = owner->browser_->GetWeakPtr();
-          if (!window) return;
-          auto* cur = window->GetTabStripModel()->GetActiveWebContents();
-          if (cur) {
-            const GURL& u = cur->GetLastCommittedURL();
-            if (u.EqualsIgnoringRef(GURL(chrome::kChromeUINewTabURL)) ||
-                u.EqualsIgnoringRef(GURL(chrome::kChromeUINewTabPageThirdPartyURL))) {
-              if (auto* ui = cur->GetWebUI(); ui && ui->CanCallJavascript()) {
-                ui->CallJavascriptFunctionUnsafe("krOpenPanel", base::Value(1));
-                return;
-              }
-            }
-          }
-          if (chrome::IsCommandEnabled(window.get(), IDC_NEW_TAB)) {
-            auto orig = cur ? cur->GetPrimaryMainFrame()->GetWeakDocumentPtr()
-                            : content::WeakDocumentPtr();
-            if (auto* t = chrome::AddAndReturnTabAt(
-                    window.get(), GURL(chrome::kChromeUINewTabPageThirdPartyURL), -1, true)) {
-              KrBoardRequest::CreateForWebContents(t, 1, orig);
-            }
-          }
-        }, kr_weak_.GetWeakPtr()), u"○ VPN"));
+        base::BindRepeating(&ToolbarView::ToggleKrVpnPopup,
+                            kr_weak_.GetWeakPtr()), u"○ VPN"));
     kr_vpn_button_->SetMinSize(gfx::Size(58, 30));
     kr_vpn_button_->SetHorizontalAlignment(gfx::ALIGN_CENTER);
     kr_vpn_prefs_.Init(browser_->GetProfile()->GetPrefs());

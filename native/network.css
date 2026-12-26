@@ -43,5 +43,38 @@
 #krNetwork .kr-route-box{margin-top:12px;padding-top:8px;border-top:1px solid rgba(168,232,255,0.12)}
 #krNetwork button{min-height:36px}
 #krNetwork button:disabled{opacity:.45;cursor:default}
+#krNetwork button.kr-danger-arm{background:rgba(255,95,95,0.24) !important;border:1px solid rgba(255,120,120,0.65) !important;color:#ffd0d0 !important}
 #krVpn{display:inline-block}
 @media(max-height:620px){#krNetwork .kr-head,#krNetwork footer{padding:7px 0}}
+
+/* Compact native dropdown popover mode (anchored directly under ○ VPN toolbar button) */
+html.kr-vpn-popup,html.kr-vpn-popup body{
+ background:#0D1520 !important;
+ margin:0 !important;padding:0 !important;
+ overflow:hidden !important;
+ width:100% !important;height:100% !important;
+}
+html.kr-vpn-popup header,html.kr-vpn-popup main,html.kr-vpn-popup #krCryoCanvas,html.kr-vpn-popup #krAutoImportBanner{
+ display:none !important;
+}
+html.kr-vpn-popup #krNetwork{
+ position:fixed !important;inset:0 !important;
+ width:100% !important;max-width:100% !important;
+ height:100vh !important;max-height:100vh !important;
+ margin:0 !important;border:none !important;border-radius:0 !important;
+ box-shadow:none !important;
+ padding:0 16px 0 !important;
+ background:linear-gradient(175deg,#101B2B,#0A111C) !important;
+}
+html.kr-vpn-popup #krNetwork .kr-head{
+ background:rgba(16,27,43,0.96) !important;
+ padding:12px 0 10px !important;
+}
+html.kr-vpn-popup #krNetwork .kr-head h2{font-size:16px !important}
+html.kr-vpn-popup #krNetwork footer{
+ background:rgba(10,17,28,0.97) !important;
+ padding:10px 0 12px !important;
+ box-shadow:0 -10px 18px rgba(10,17,28,0.95) !important;
+}
+html.kr-vpn-popup #krNetwork form{padding:6px 12px 12px !important;margin:6px 0 10px !important}
+html.kr-vpn-popup #krNetwork .kr-vpn-card{padding:10px 12px !important;margin:10px 0 6px !important}

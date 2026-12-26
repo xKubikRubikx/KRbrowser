@@ -151,6 +151,11 @@ internal static class Links {
                 var huHost=V("host");
                 if(!string.IsNullOrWhiteSpace(huHost))hu["host"]=Host(huHost);
                 vm["transport"]=hu;
+            } else if(netType is "h2" or "http"){
+                var h2=new JsonObject{["type"]="http",["path"]=string.IsNullOrEmpty(V("path"))?"/":V("path")};
+                var h2Host=V("host");
+                if(!string.IsNullOrWhiteSpace(h2Host))h2["host"]=new JsonArray(h2Host.Split(',',StringSplitOptions.RemoveEmptyEntries).Select(x=>(JsonNode?)JsonValue.Create(Host(x))).ToArray());
+                vm["transport"]=h2;
             } else if(netType!="tcp" || V("type","none")!="none") {
                 throw new FormatException();
             }
@@ -179,10 +184,16 @@ internal static class Links {
         var q=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
         foreach(var pair in u.Query.TrimStart('?').Split('&',StringSplitOptions.RemoveEmptyEntries)){
             var parts=pair.Split('=',2);
-            if(parts.Length!=2)throw new FormatException();
             var k=DecodeRaw(parts[0]);
-            var v=DecodeRaw(parts[1]);
-            if(!q.TryAdd(k,v))throw new FormatException();
+            var v=parts.Length==2?DecodeRaw(parts[1]):"";
+            if(k.Equals("insecure",StringComparison.OrdinalIgnoreCase)||
+               k.Equals("allowInsecure",StringComparison.OrdinalIgnoreCase)||
+               k.Equals("skip-cert-verify",StringComparison.OrdinalIgnoreCase)||
+               k.Equals("security",StringComparison.OrdinalIgnoreCase)){
+                if(!q.TryAdd(k,v))throw new FormatException();
+            } else {
+                q[k]=v;
+            }
         }
         string Take(string key,string fallback="")=>q.Remove(key,out var v)?v:fallback;
         var o=new JsonObject{["tag"]=tag,["server"]=server,["server_port"]=port};
@@ -214,7 +225,7 @@ internal static class Links {
             var ss=auth.Length==2?auth:Encoding.UTF8.GetString(Unpack(user)).Split(':',2);
             if(ss.Length!=2||ss[0] is "none" or "plain")throw new FormatException();
             o["type"]="shadowsocks";o["method"]=Required(ss[0]);o["password"]=Required(ss[1]);
-            Take("plugin");Take("group");
+            foreach(var benign in new[]{"plugin","group","outline","udp","tfo","prefix"}) Take(benign);
             break;
         case "hy2": case "hysteria2":{
             o["type"]="hysteria2";o["password"]=Required(DecodeRaw(u.UserInfo));o["tls"]=Tls();
@@ -250,7 +261,8 @@ internal static class Links {
             if(fingerprint!="")tls["utls"]=new JsonObject{["enabled"]=true,["fingerprint"]=fingerprint};
             if(security=="reality"){
                 string key=Required(Take("pbk")),id=Take("sid");
-                if(Unpack(key).Length!=32||id.Length>16||id.Length%2!=0||!id.All(Uri.IsHexDigit))throw new FormatException();
+                if(Unpack(key).Length!=32||id.Length>16||!id.All(Uri.IsHexDigit))throw new FormatException();
+                if(id.Length%2!=0)id+="0";
                 tls["reality"]=new JsonObject{["enabled"]=true,["public_key"]=key,["short_id"]=id};
             }
             o["tls"]=tls;
@@ -272,6 +284,11 @@ internal static class Links {
                 var hu=new JsonObject{["type"]="httpupgrade",["path"]=Take("path","/")};
                 if(q.ContainsKey("host")){var h=Take("host");if(!string.IsNullOrWhiteSpace(h))hu["host"]=Host(h);}
                 o["transport"]=hu;
+                break;
+            case "http":case "h2":
+                var h2=new JsonObject{["type"]="http",["path"]=Take("path","/")};
+                if(q.ContainsKey("host")){var h=Take("host");if(!string.IsNullOrWhiteSpace(h))h2["host"]=new JsonArray(h.Split(',',StringSplitOptions.RemoveEmptyEntries).Select(x=>(JsonNode?)JsonValue.Create(Host(x))).ToArray());}
+                o["transport"]=h2;
                 break;
             default:throw new FormatException();
             }

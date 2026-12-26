@@ -61,22 +61,281 @@ static class Program {
     static string[] active=[];
 
     static readonly string[] SupportedSchemes=["vless://","hy2://","hysteria2://","trojan://","ss://","vmess://","socks5://","socks://","http://","https://"];
+    static string UnwrapLine(string line){
+        line=line.Trim().TrimStart('\uFEFF');
+        if(line.StartsWith("happ://add/",StringComparison.OrdinalIgnoreCase))
+            line=line[11..].Trim();
+        return line;
+    }
     static bool LooksLikeProxyLink(string line)=>SupportedSchemes.Any(s=>line.StartsWith(s,StringComparison.OrdinalIgnoreCase));
 
-    static List<string> ExtractSubscriptionLinks(string body){
-        var rawLines=body.Split(['\r','\n'],StringSplitOptions.RemoveEmptyEntries)
-            .Select(l=>l.Trim()).Where(l=>l.Length>0 && !l.StartsWith('#')).ToList();
-        var direct=rawLines.Where(LooksLikeProxyLink).ToList();
-        if(direct.Count>0)return direct;
-        // Try base64 decode of whole body
-        try{
-            var decoded=Encoding.UTF8.GetString(Links.Unpack(body));
-            var decLines=decoded.Split(['\r','\n'],StringSplitOptions.RemoveEmptyEntries)
-                .Select(l=>l.Trim()).Where(LooksLikeProxyLink).ToList();
-            if(decLines.Count>0)return decLines;
-        }catch{}
-        return [];
+    static string? SingBoxOutboundToUri(JsonObject o){
+        var type=(o["type"]?.ToString()??"").Trim().ToLowerInvariant();
+        var server=(o["server"]?.ToString()??"").Trim();
+        var portStr=o["server_port"]?.ToString()??"";
+        if(string.IsNullOrEmpty(server))return null;
+        string hostPart=server.Contains(':')&&!server.StartsWith('[')?$"[{server}]":server;
+        string tag=Uri.EscapeDataString(o["tag"]?.ToString()??server);
+        var tls=o["tls"] as JsonObject;
+        var reality=tls?["reality"] as JsonObject;
+        var utls=tls?["utls"] as JsonObject;
+        var tr=o["transport"] as JsonObject;
+        string sni=tls?["server_name"]?.ToString()??"";
+        string fp=utls?["fingerprint"]?.ToString()??"";
+        string alpn="";
+        if(tls?["alpn"] is JsonArray alpnArr)
+            alpn=string.Join(",",alpnArr.Select(x=>x?.ToString()??"").Where(x=>x!=""));
+        var qs=new List<string>();
+        void AddQ(string k,string? v){if(!string.IsNullOrWhiteSpace(v))qs.Add(k+"="+Uri.EscapeDataString(v));}
+        string BuildQ()=>qs.Count>0?"?"+string.Join("&",qs):"";
+
+        switch(type){
+        case "vless":{
+            var uuid=o["uuid"]?.ToString()??"";
+            if(string.IsNullOrEmpty(uuid)||string.IsNullOrEmpty(portStr))return null;
+            AddQ("encryption","none");
+            AddQ("flow",o["flow"]?.ToString());
+            if(reality?["enabled"]?.GetValue<bool>()==true){
+                AddQ("security","reality");
+                AddQ("pbk",reality["public_key"]?.ToString());
+                AddQ("sid",reality["short_id"]?.ToString()??"");
+            }else if(tls?["enabled"]?.GetValue<bool>()==true){
+                AddQ("security","tls");
+            }
+            AddQ("sni",sni);AddQ("fp",fp);AddQ("alpn",alpn);
+            var tt=(tr?["type"]?.ToString()??"tcp").ToLowerInvariant();
+            AddQ("type",tt);
+            if(tt=="ws"||tt=="httpupgrade"||tt=="http"){
+                AddQ("path",tr?["path"]?.ToString()??"/");
+                var h=tr?["host"] is JsonArray ha?ha.FirstOrDefault()?.ToString():(tr?["host"]?.ToString()??(tr?["headers"] as JsonObject)?["Host"]?.ToString());
+                AddQ("host",h);
+            }else if(tt=="grpc"){
+                AddQ("serviceName",tr?["service_name"]?.ToString());
+            }
+            return $"vless://{Uri.EscapeDataString(uuid)}@{hostPart}:{portStr}{BuildQ()}#{tag}";
+        }
+        case "trojan":{
+            var pw=o["password"]?.ToString()??"";
+            if(string.IsNullOrEmpty(pw)||string.IsNullOrEmpty(portStr))return null;
+            AddQ("security","tls");AddQ("sni",sni);AddQ("fp",fp);AddQ("alpn",alpn);
+            var tt=(tr?["type"]?.ToString()??"tcp").ToLowerInvariant();
+            AddQ("type",tt);
+            if(tt=="ws"||tt=="httpupgrade"||tt=="http"){
+                AddQ("path",tr?["path"]?.ToString()??"/");
+                var h=tr?["host"] is JsonArray ha?ha.FirstOrDefault()?.ToString():(tr?["host"]?.ToString()??(tr?["headers"] as JsonObject)?["Host"]?.ToString());
+                AddQ("host",h);
+            }else if(tt=="grpc"){
+                AddQ("serviceName",tr?["service_name"]?.ToString());
+            }
+            return $"trojan://{Uri.EscapeDataString(pw)}@{hostPart}:{portStr}{BuildQ()}#{tag}";
+        }
+        case "hysteria2":{
+            var pw=o["password"]?.ToString()??"";
+            if(string.IsNullOrEmpty(pw))return null;
+            string p=string.IsNullOrEmpty(portStr)?"443":portStr;
+            if(o["server_ports"] is JsonArray sp && sp.Count>0){
+                var mports=string.Join(",",sp.Select(x=>(x?.ToString()??"").Replace(':','-')).Where(x=>x!=""));
+                if(!string.IsNullOrEmpty(mports))AddQ("mport",mports);
+            }
+            AddQ("sni",sni);AddQ("alpn",alpn);
+            if(o["obfs"] is JsonObject obfs){
+                AddQ("obfs",obfs["type"]?.ToString());
+                AddQ("obfs-password",obfs["password"]?.ToString());
+            }
+            return $"hysteria2://{Uri.EscapeDataString(pw)}@{hostPart}:{p}{BuildQ()}#{tag}";
+        }
+        case "shadowsocks":{
+            var m=o["method"]?.ToString()??"";
+            var pw=o["password"]?.ToString()??"";
+            if(string.IsNullOrEmpty(m)||string.IsNullOrEmpty(pw)||string.IsNullOrEmpty(portStr))return null;
+            var cred=Convert.ToBase64String(Encoding.UTF8.GetBytes($"{m}:{pw}")).TrimEnd('=').Replace('+','-').Replace('/','_');
+            return $"ss://{cred}@{hostPart}:{portStr}#{tag}";
+        }
+        case "vmess":{
+            var uuid=o["uuid"]?.ToString()??"";
+            if(string.IsNullOrEmpty(uuid)||string.IsNullOrEmpty(portStr))return null;
+            var vm=new JsonObject{
+                ["v"]="2",["ps"]=o["tag"]?.ToString()??server,["add"]=server,["port"]=portStr,
+                ["id"]=uuid,["aid"]=o["alter_id"]?.ToString()??"0",["scy"]=o["security"]?.ToString()??"auto",
+                ["net"]=(tr?["type"]?.ToString()??"tcp").ToLowerInvariant(),
+                ["tls"]=tls?["enabled"]?.GetValue<bool>()==true?"tls":"",["sni"]=sni,["fp"]=fp,
+                ["path"]=tr?["path"]?.ToString()??tr?["service_name"]?.ToString()??"",
+                ["host"]=tr?["host"]?.ToString()??(tr?["headers"] as JsonObject)?["Host"]?.ToString()??""
+            };
+            return "vmess://"+Convert.ToBase64String(Encoding.UTF8.GetBytes(vm.ToJsonString()));
+        }
+        default: return null;
+        }
     }
+
+    static List<string> ExtractFromSingBoxJson(string body){
+        var list=new List<string>();
+        try{
+            var root=JsonNode.Parse(body);
+            JsonArray? outbounds=root as JsonArray ?? (root as JsonObject)?["outbounds"] as JsonArray;
+            if(outbounds==null)return list;
+            foreach(var item in outbounds){
+                if(item is not JsonObject obj)continue;
+                var uri=SingBoxOutboundToUri(obj);
+                if(uri!=null)list.Add(uri);
+            }
+        }catch{}
+        return list;
+    }
+
+    static List<string> ExtractFromClashYaml(string body){
+        var list=new List<string>();
+        if(!body.Contains("proxies:",StringComparison.OrdinalIgnoreCase))return list;
+        var entries=new List<Dictionary<string,string>>();
+        Dictionary<string,string>? cur=null;
+        bool inProxies=false;
+        string subSection="";
+        foreach(var raw in body.Split(['\r','\n'])){
+            var trimmed=raw.Trim();
+            if(trimmed.Length==0||trimmed.StartsWith('#'))continue;
+            if(!char.IsWhiteSpace(raw[0])){
+                inProxies=trimmed.StartsWith("proxies:",StringComparison.OrdinalIgnoreCase);
+                cur=null;subSection="";
+                continue;
+            }
+            if(!inProxies)continue;
+            if(trimmed.StartsWith("- {")&&trimmed.EndsWith('}')){
+                var map=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+                var inner=trimmed[3..^1];
+                foreach(var part in inner.Split(',')){
+                    var kv=part.Split(':',2);
+                    if(kv.Length==2)map[kv[0].Trim().Trim('"','\'')]=kv[1].Trim().Trim('"','\'');
+                }
+                if(map.Count>0)entries.Add(map);
+                cur=null;subSection="";
+                continue;
+            }
+            if(trimmed.StartsWith("- ")){
+                cur=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+                entries.Add(cur);subSection="";
+                trimmed=trimmed[2..].Trim();
+            }
+            if(cur==null)continue;
+            var idx=trimmed.IndexOf(':');
+            if(idx<=0)continue;
+            var k=trimmed[..idx].Trim().Trim('"','\'');
+            var v=trimmed[(idx+1)..].Trim().Trim('"','\'');
+            if(v.Length==0){subSection=k.ToLowerInvariant();continue;}
+            if(raw.TakeWhile(char.IsWhiteSpace).Count()>=6 && subSection!="")
+                cur[subSection+"."+k]=v;
+            else{subSection="";cur[k]=v;}
+        }
+        foreach(var m in entries){
+            string G(params string[] keys){foreach(var k in keys)if(m.TryGetValue(k,out var v)&&!string.IsNullOrWhiteSpace(v))return v;return "";}
+            var type=G("type").ToLowerInvariant();
+            var server=G("server");
+            var port=G("port");
+            if(server==""||port=="")continue;
+            string hostPart=server.Contains(':')&&!server.StartsWith('[')?$"[{server}]":server;
+            string tag=Uri.EscapeDataString(G("name")!=""?G("name"):server);
+            var qs=new List<string>();
+            void Q(string k,string v){if(!string.IsNullOrWhiteSpace(v))qs.Add(k+"="+Uri.EscapeDataString(v));}
+            string Bq()=>qs.Count>0?"?"+string.Join("&",qs):"";
+            if(type=="vless"){
+                var uuid=G("uuid");if(uuid=="")continue;
+                Q("encryption","none");Q("flow",G("flow"));
+                var pbk=G("reality-opts.public-key","public-key");
+                if(pbk!=""){Q("security","reality");Q("pbk",pbk);Q("sid",G("reality-opts.short-id","short-id"));}
+                else if(G("tls").Equals("true",StringComparison.OrdinalIgnoreCase))Q("security","tls");
+                Q("sni",G("servername","sni"));Q("fp",G("client-fingerprint","fp"));
+                var net=G("network")!=""?G("network").ToLowerInvariant():"tcp";
+                Q("type",net);
+                if(net=="ws"){Q("path",G("ws-opts.path","path"));Q("host",G("ws-opts.headers.Host","ws-opts.host","host"));}
+                else if(net=="grpc"){Q("serviceName",G("grpc-opts.grpc-service-name","serviceName"));}
+                list.Add($"vless://{Uri.EscapeDataString(uuid)}@{hostPart}:{port}{Bq()}#{tag}");
+            }else if(type=="trojan"){
+                var pw=G("password");if(pw=="")continue;
+                Q("security","tls");Q("sni",G("sni","servername"));Q("fp",G("client-fingerprint","fp"));
+                var net=G("network")!=""?G("network").ToLowerInvariant():"tcp";
+                Q("type",net);
+                if(net=="ws"){Q("path",G("ws-opts.path","path"));Q("host",G("ws-opts.headers.Host","host"));}
+                else if(net=="grpc"){Q("serviceName",G("grpc-opts.grpc-service-name","serviceName"));}
+                list.Add($"trojan://{Uri.EscapeDataString(pw)}@{hostPart}:{port}{Bq()}#{tag}");
+            }else if(type is "hysteria2" or "hy2"){
+                var pw=G("password","auth");if(pw=="")continue;
+                Q("sni",G("sni","servername"));Q("obfs",G("obfs"));Q("obfs-password",G("obfs-password"));Q("mport",G("ports"));
+                list.Add($"hysteria2://{Uri.EscapeDataString(pw)}@{hostPart}:{port}{Bq()}#{tag}");
+            }else if(type=="ss"){
+                var ciph=G("cipher");var pw=G("password");if(ciph==""||pw=="")continue;
+                var cred=Convert.ToBase64String(Encoding.UTF8.GetBytes($"{ciph}:{pw}")).TrimEnd('=').Replace('+','-').Replace('/','_');
+                list.Add($"ss://{cred}@{hostPart}:{port}#{tag}");
+            }else if(type=="vmess"){
+                var uuid=G("uuid");if(uuid=="")continue;
+                var vm=new JsonObject{
+                    ["v"]="2",["ps"]=G("name")!=""?G("name"):server,["add"]=server,["port"]=port,
+                    ["id"]=uuid,["aid"]=G("alterId")!=""?G("alterId"):"0",["scy"]=G("cipher")!=""?G("cipher"):"auto",
+                    ["net"]=G("network")!=""?G("network").ToLowerInvariant():"tcp",
+                    ["tls"]=G("tls").Equals("true",StringComparison.OrdinalIgnoreCase)?"tls":"",
+                    ["sni"]=G("servername","sni"),["fp"]=G("client-fingerprint","fp"),
+                    ["path"]=G("ws-opts.path","grpc-opts.grpc-service-name","path"),
+                    ["host"]=G("ws-opts.headers.Host","host")
+                };
+                list.Add("vmess://"+Convert.ToBase64String(Encoding.UTF8.GetBytes(vm.ToJsonString())));
+            }
+        }
+        return list;
+    }
+
+    static (List<string> Links,bool HappEncrypted,string? BodyTitle,string? BodyInfo) ExtractSubscriptionLinksRich(string body){
+        body=body.TrimStart('\uFEFF');
+        string? bodyTitle=null,bodyInfo=null;
+        var nonCommentLines=new List<string>();
+        bool happCrypt=false;
+        foreach(var raw in body.Split(['\r','\n'],StringSplitOptions.RemoveEmptyEntries)){
+            var line=UnwrapLine(raw);
+            if(line.Length==0)continue;
+            if(line.StartsWith("happ://crypt",StringComparison.OrdinalIgnoreCase)){happCrypt=true;continue;}
+            if(line.StartsWith('#')){
+                if(line.StartsWith("#profile-title:",StringComparison.OrdinalIgnoreCase))
+                    bodyTitle=DecodeHeaderTitle(line[15..]);
+                else if(line.StartsWith("#subscription-userinfo:",StringComparison.OrdinalIgnoreCase))
+                    bodyInfo=FormatSubInfo(line[23..]);
+                continue;
+            }
+            nonCommentLines.Add(line);
+        }
+        var direct=nonCommentLines.Where(LooksLikeProxyLink).ToList();
+        if(direct.Count>0)return (direct,false,bodyTitle,bodyInfo);
+
+        // Try sing-box JSON
+        var trimmed=body.Trim();
+        if(trimmed.StartsWith('{')||trimmed.StartsWith('[')){
+            var fromJson=ExtractFromSingBoxJson(trimmed);
+            if(fromJson.Count>0)return (fromJson,false,bodyTitle,bodyInfo);
+        }
+
+        // Try Clash / Mihomo YAML
+        var fromYaml=ExtractFromClashYaml(body);
+        if(fromYaml.Count>0)return (fromYaml,false,bodyTitle,bodyInfo);
+
+        // Try base64 decode of non-comment payload or whole body
+        foreach(var candidate in new[]{string.Join("",nonCommentLines),trimmed}){
+            if(string.IsNullOrWhiteSpace(candidate))continue;
+            try{
+                var decoded=Encoding.UTF8.GetString(Links.Unpack(candidate)).TrimStart('\uFEFF');
+                if(decoded.Contains("happ://crypt",StringComparison.OrdinalIgnoreCase))happCrypt=true;
+                var decLines=decoded.Split(['\r','\n'],StringSplitOptions.RemoveEmptyEntries)
+                    .Select(UnwrapLine).Where(l=>l.Length>0&&!l.StartsWith('#')).ToList();
+                var found=decLines.Where(LooksLikeProxyLink).ToList();
+                if(found.Count>0)return (found,false,bodyTitle,bodyInfo);
+                var decTrim=decoded.Trim();
+                if(decTrim.StartsWith('{')||decTrim.StartsWith('[')){
+                    var j=ExtractFromSingBoxJson(decTrim);
+                    if(j.Count>0)return (j,false,bodyTitle,bodyInfo);
+                }
+                var y=ExtractFromClashYaml(decoded);
+                if(y.Count>0)return (y,false,bodyTitle,bodyInfo);
+            }catch{}
+        }
+        return ([],happCrypt,bodyTitle,bodyInfo);
+    }
+
+    static List<string> ExtractSubscriptionLinks(string body)=>ExtractSubscriptionLinksRich(body).Links;
 
     static string DecodeHeaderTitle(string raw){
         raw=raw.Trim();
@@ -116,7 +375,7 @@ static class Program {
         return string.Join(" · ",bits);
     }
 
-    static async Task<(string Body,string? Title,string? Info)> FetchSubscription(string url,Core core){
+    static async Task<(string Body,string? Title,string? Info)> FetchSubscription(string url,Core core,string userAgent="v2rayN/6.40"){
         if(!Uri.TryCreate(url,UriKind.Absolute,out var uri))throw new FormatException();
         bool allowed=uri.Scheme=="https"||(uri.Scheme=="http"&&uri.IsLoopback);
         if(!allowed||url.Length>4096||url.Any(char.IsControl))throw new FormatException();
@@ -131,7 +390,7 @@ static class Program {
             };
             using var client=new HttpClient(handler){Timeout=TimeSpan.FromSeconds(15)};
             using var req=new HttpRequestMessage(HttpMethod.Get,uri);
-            req.Headers.TryAddWithoutValidation("User-Agent","Happ/2.0 KRbrowser/1.1");
+            req.Headers.TryAddWithoutValidation("User-Agent",userAgent);
             req.Headers.TryAddWithoutValidation("Accept","*/*");
             return await client.SendAsync(req,HttpCompletionOption.ResponseHeadersRead);
         }
@@ -245,14 +504,32 @@ static class Program {
                 if(customName.Length==0)customName=existingSub.Name;
             }
             if(url.Length==0)throw new FormatException();
-            string body;string? fetchedTitle;string? fetchedInfo;
-            try{
-                (body,fetchedTitle,fetchedInfo)=await FetchSubscription(url,core);
-            }catch(FormatException){ throw; }
-            catch{ return new {ok=false,error="sub-fetch-failed"}; }
-
-            var rawLinks=ExtractSubscriptionLinks(body);
-            if(rawLinks.Count==0)return new {ok=false,error="sub-empty"};
+            List<string> rawLinks=[];
+            string? fetchedTitle=null;
+            string? fetchedInfo=null;
+            bool anyFetched=false;
+            bool sawHappCrypt=false;
+            foreach(var ua in new[]{"v2rayN/6.40","sing-box/1.14.9","ClashMeta/1.18","Happ/2.0"}){
+                try{
+                    var (body,hTitle,hInfo)=await FetchSubscription(url,core,ua);
+                    anyFetched=true;
+                    if(!string.IsNullOrWhiteSpace(hTitle))fetchedTitle??=hTitle;
+                    if(!string.IsNullOrWhiteSpace(hInfo))fetchedInfo??=hInfo;
+                    var rich=ExtractSubscriptionLinksRich(body);
+                    if(!string.IsNullOrWhiteSpace(rich.BodyTitle))fetchedTitle??=rich.BodyTitle;
+                    if(!string.IsNullOrWhiteSpace(rich.BodyInfo))fetchedInfo??=rich.BodyInfo;
+                    if(rich.HappEncrypted)sawHappCrypt=true;
+                    if(rich.Links.Count>0){
+                        rawLinks=rich.Links;
+                        break;
+                    }
+                }catch(FormatException){ throw; }
+                catch{
+                    if(!anyFetched && ua=="Happ/2.0")return new {ok=false,error="sub-fetch-failed"};
+                }
+            }
+            if(!anyFetched)return new {ok=false,error="sub-fetch-failed"};
+            if(rawLinks.Count==0)return new {ok=false,error=sawHappCrypt?"sub-happ-encrypted":"sub-empty"};
             var valid=await ValidateLinks(core,rawLinks);
             if(valid.Count==0)return new {ok=false,error="sub-empty"};
 

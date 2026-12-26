@@ -404,9 +404,20 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
 ])
 
 // ============================================================================
-// 4. Google Service Independence (remove "Chrome AI" / Glic & Google sign-in promos)
+// 4. Google Service Independence & Clean Omnibox (hide Chrome AI, sign-in
+//    promos, and intrusive PWA "Install App" icon in address bar).
 //    Retains Safe Browsing, TLS/cert checks, Chrome Web Store & Google websites.
 // ============================================================================
+edit('chrome/browser/ui/web_applications/pwa_install_page_action.cc',[
+ [`  if (manager_->IsProbablyPromotableWebApp()) {
+    Show(web_contents, manager_->MaybeConsumeInstallAnimation());
+  } else {
+    Hide();
+  }`,
+  `  // KRbrowser: keep the address bar clean — hide the PWA "Install app" icon.
+  Hide();`]
+])
+
 edit('chrome/browser/ui/webui/settings/settings_ui.cc',[
  [`  html_source->AddBoolean("showAiPage", !ai_settings_section.empty() ||
                                             show_ai_features_section ||

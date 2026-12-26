@@ -9,7 +9,7 @@ using System.Text;
 [assembly: AssemblyTitle("KRbrowser")]
 [assembly: AssemblyProduct("KRbrowser")]
 [assembly: AssemblyCompany("Kubik Rubik")]
-[assembly: AssemblyVersion("3.0.3.0")]
+[assembly: AssemblyVersion("3.0.4.0")]
 
 internal static class Launcher {
     [STAThread]
@@ -44,7 +44,7 @@ internal static class Launcher {
                 using(var file=new FileStream(preferences,FileMode.CreateNew,FileAccess.Write,FileShare.None))
                 using(var writer=new StreamWriter(file,new UTF8Encoding(false)))writer.Write(initial);
             }
-            string flags="--user-data-dir=\""+data+"\" --no-first-run --no-default-browser-check --lang=ru --force-dark-mode";
+            string flags="--user-data-dir=\""+data+"\" --no-first-run --no-default-browser-check --lang=ru --force-dark-mode --disable-quic";
             if(args.Length>0){
                 Uri url;
                 if(args.Length!=1 || !Uri.TryCreate(args[0],UriKind.Absolute,out url) ||

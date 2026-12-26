@@ -4,6 +4,10 @@
 // Intensity: 'eco' | 'balanced' | 'high'
 // Automatically pauses when hidden (0% background CPU/GPU).
 ;(()=>{
+ if(location.hash==='#kr-vpn-popup'){
+  document.documentElement.classList.add('kr-vpn-popup')
+  return
+ }
  if(document.getElementById('krCryoCanvas'))return
  const isEn=document.documentElement.lang==='en'
  const t=(ru,en)=>isEn?en:ru
@@ -434,10 +438,11 @@
  resize()
  window.addEventListener('resize',()=>{resize();drawOnce()})
 
- let raf=0,startTs=performance.now(),lastTime=0
+ let raf=0,startTs=performance.now(),lastTime=0,lastDrawTs=0
  const modeMap={singularity:0,earth:1,mars:2,sun:3,frozen:4,deep:5}
  const seasonMap={off:0,winter:1,spring:2,summer:3,autumn:4}
  function intVal(){return cfg.intensity==='eco'?0.72:(cfg.intensity==='high'?1.25:1.0)}
+ function minFrameMs(){return cfg.intensity==='eco'?50:(cfg.intensity==='high'?16:28)}
  function drawFrame(tSec){
   if(cfg.mode==='minimal'||document.documentElement.classList.contains('kr-cc-open')){
    canvas.style.display='none'
@@ -465,6 +470,11 @@
   raf=0
   if(document.hidden||cfg.mode==='minimal'||document.documentElement.classList.contains('kr-cc-open'))return
   const reduced=cfg.noAnim||document.documentElement.classList.contains('kr-reduced')
+  if(!reduced && now-lastDrawTs<minFrameMs()){
+   raf=requestAnimationFrame(loop)
+   return
+  }
+  lastDrawTs=now
   mx+=(targetMx-mx)*0.06
   my+=(targetMy-my)*0.06
   boost+=(targetBoost-boost)*0.08

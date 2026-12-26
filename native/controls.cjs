@@ -100,17 +100,20 @@ insert(c,'void ToolbarView::Init() {',`void ToolbarView::ToggleKrControls(bool m
 }
 
 void ToolbarView::ShowKrPanel() {
+  views::BubbleDialogDelegate* active_delegate = kr_delegate_.get();
   kr_widget_ = views::BubbleDialogDelegate::CreateBubble(
       kr_delegate_.get(), base::BindOnce(
-          [](base::WeakPtr<ToolbarView> toolbar, views::Widget::ClosedReason) {
-            if (!toolbar) {
+          [](base::WeakPtr<ToolbarView> toolbar,
+             views::BubbleDialogDelegate* expected_delegate,
+             views::Widget::ClosedReason) {
+            if (!toolbar || toolbar->kr_delegate_.get() != expected_delegate) {
               return;
             }
             auto runner = base::SingleThreadTaskRunner::GetCurrentDefault();
             runner->DeleteSoon(FROM_HERE, std::move(toolbar->kr_widget_));
             runner->DeleteSoon(FROM_HERE, std::move(toolbar->kr_delegate_));
           },
-          kr_weak_.GetWeakPtr()));
+          kr_weak_.GetWeakPtr(), active_delegate));
   kr_widget_->Show();
 }
 `)

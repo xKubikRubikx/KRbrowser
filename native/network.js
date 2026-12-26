@@ -155,7 +155,11 @@
    if(isActive)run({op:'stop'})
    else connectSingle(server.id)
   }
-  remove.onclick=()=>{if(confirm(tr('Удалить сервер?','Remove this server?')))run({op:'remove',id:server.id})}
+  remove.onclick=()=>{
+   if(remove.dataset.armed==='1'){delete remove.dataset.armed;run({op:'remove',id:server.id});return}
+   remove.dataset.armed='1';remove.textContent=tr('Точно?','Sure?');remove.classList.add('kr-danger-arm')
+   setTimeout(()=>{if(remove.dataset.armed==='1'){delete remove.dataset.armed;remove.textContent='×';remove.classList.remove('kr-danger-arm')}},4000)
+  }
  }
 
  function paint(status){
@@ -213,7 +217,11 @@
    const del=el('button',sact,tr('Удалить','Delete'))
    del.type='button'
    del.disabled=(bySub.get(sub.id)||[]).some(s=>active.includes(s.id))
-   del.onclick=()=>{if(confirm(tr('Удалить подписку и все её серверы?','Remove this subscription and all its servers?')))run({op:'remove-sub',subId:sub.id})}
+   del.onclick=()=>{
+    if(del.dataset.armed==='1'){delete del.dataset.armed;run({op:'remove-sub',subId:sub.id});return}
+    del.dataset.armed='1';del.textContent=tr('Точно?','Sure?');del.classList.add('kr-danger-arm')
+    setTimeout(()=>{if(del.dataset.armed==='1'){delete del.dataset.armed;del.textContent=tr('Удалить','Delete');del.classList.remove('kr-danger-arm')}},4000)
+   }
    for(const s of (bySub.get(sub.id)||[]))renderServerRow(group,s,active)
   }
   for(const s of standalone)renderServerRow(serverList,s,active)
@@ -223,6 +231,7 @@
   'invalid-config':tr('Неверный формат ссылки. Для подписки вставь https://..., для одиночного сервера — vless://, hy2://, trojan://, ss://, vmess:// или socks5://.','Invalid link format. Use https://... for subscriptions or vless://, hy2://, trojan://, ss://, vmess://, socks5://.'),
   'sub-fetch-failed':tr('Не удалось скачать подписку. Проверь адрес подписки и доступность сети.','Failed to fetch subscription. Check the URL and network access.'),
   'sub-empty':tr('Подписка открылась, но в ней не найдено поддерживаемых серверов (VLESS, Hysteria2, Trojan, SS, VMess).','Subscription loaded, but no supported servers (VLESS, Hysteria2, Trojan, SS, VMess) were found.'),
+  'sub-happ-encrypted':tr('Эта ссылка зашифрована только для приложения Happ (happ://crypt). Скопируй обычную подписку (V2Ray / Sing-box / Clash) или ключи серверов.','This link is encrypted exclusively for Happ (happ://crypt). Copy a standard V2Ray / Sing-box / Clash subscription or server keys.'),
   'sub-active':tr('Сначала отключи VPN, чтобы удалить активную подписку.','Disconnect VPN before removing the active subscription.'),
   'no-servers':tr('Не найдено поддерживаемых ссылок серверов.','No supported server links found.'),
   'preference-conflict':tr('Прокси или WebRTC уже настроены. Настройки сохранены.','Proxy or WebRTC is already configured. Settings were preserved.'),
@@ -334,15 +343,25 @@
  }
  stop.onclick=()=>run({op:'stop'},tr('Отключаю VPN…','Disconnecting VPN…'))
  sheet.onclose=()=>{reset();probe.value='';notice.textContent='';error.textContent=''}
- open.onclick=()=>{sheet.showModal();run()}
+ const isPopup=location.hash==='#kr-vpn-popup'
+ if(isPopup){
+  document.documentElement.classList.add('kr-vpn-popup')
+  close.onclick=()=>window.close()
+  window.addEventListener('keydown',e=>{if(e.key==='Escape')window.close()})
+  sheet.show()
+  run()
+ }
+ open.onclick=()=>{if(isPopup){run();return}sheet.showModal();run()}
  controls()
- // Sync live VPN badge on New Tab header immediately on page open
- call({op:'status'}).then(st=>{
-  if(!st||!st.ok)return
-  open.textContent=st.routed?(st.running?'VPN •':'VPN !'):'VPN'
-  open.classList.toggle('kr-vpn-on',!!(st.routed&&st.running))
-  open.classList.toggle('kr-vpn-warn',!!(st.routed&&!st.running))
- }).catch(()=>{})
+ if(!isPopup){
+  // Sync live VPN badge on New Tab header immediately on page open
+  call({op:'status'}).then(st=>{
+   if(!st||!st.ok)return
+   open.textContent=st.routed?(st.running?'VPN •':'VPN !'):'VPN'
+   open.classList.toggle('kr-vpn-on',!!(st.routed&&st.running))
+   open.classList.toggle('kr-vpn-warn',!!(st.routed&&!st.running))
+  }).catch(()=>{})
+ }
 })()
 
 // Called only by the toolbar after the trusted new-tab document has loaded.
