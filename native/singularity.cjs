@@ -229,9 +229,9 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
         child->width() <= 0 || child->height() <= 0) {
       continue;
     }
-    if (child->x() + child->width() <= loc_left + 2) {
+    if (child->x() + child->width() <= loc_left + 12) {
       left_group.Union(child->bounds());
-    } else if (child->x() >= loc_right - 2) {
+    } else if (child->x() >= loc_right - 20) {
       right_group.Union(child->bounds());
     }
   }

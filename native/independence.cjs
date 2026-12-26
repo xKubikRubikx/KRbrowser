@@ -171,9 +171,14 @@ void ChromeContentBrowserClient::BrowserURLHandlerCreated(`],
 
 // ============================================================================
 // 1b. Route main browser Settings ("Настройки" / IDC_OPTIONS) & About directly
-//     to the native Singularity KRbrowser Control Center (kr://settings)!
+//     to the native Singularity KRbrowser Control Center (kr://settings / #kr-about)!
 // ============================================================================
 edit('chrome/browser/ui/chrome_pages.cc',[
+ ['#include "chrome/browser/ui/chrome_pages.h"',
+  `#include "chrome/browser/ui/chrome_pages.h"
+#include "base/values.h"
+#include "content/public/browser/web_ui.h"
+#include "url/origin.h"`],
  [`void ShowSettings(BrowserWindowInterface* browser) {
   ShowSettingsSubPage(browser, std::string());
 }`,
@@ -181,10 +186,54 @@ edit('chrome/browser/ui/chrome_pages.cc',[
   if (browser && browser->GetProfile() &&
       !browser->GetProfile()->IsOffTheRecord() &&
       !browser->GetProfile()->IsChild()) {
-    ShowSingletonTabOverwritingNTP(browser, GURL("kr://settings"));
+    if (auto* tsm = browser->GetTabStripModel()) {
+      if (auto* cur = tsm->GetActiveWebContents()) {
+        if (cur->GetPrimaryMainFrame()->GetLastCommittedOrigin().IsSameOriginWith(
+                url::Origin::Create(GURL(chrome::kChromeUINewTabPageThirdPartyURL)))) {
+          if (auto* ui = cur->GetWebUI(); ui && ui->CanCallJavascript()) {
+            ui->CallJavascriptFunctionUnsafe("krOpenPanel", base::Value(6));
+            return;
+          }
+        }
+      }
+    }
+    NavigateParams params(browser,
+                          GURL("chrome://new-tab-page-third-party/#kr-settings"),
+                          ui::PAGE_TRANSITION_AUTO_BOOKMARK);
+    params.disposition = WindowOpenDisposition::kNewForegroundTab;
+    Navigate(&params);
     return;
   }
   ShowSettingsSubPage(browser, std::string());
+}`],
+ [`void ShowAboutChrome(BrowserWindowInterface* browser) {
+  base::RecordAction(UserMetricsAction("AboutChrome"));
+  ShowSingletonTabIgnorePathOverwriteNTP(browser, GURL(kChromeUIHelpURL));
+}`,
+  `void ShowAboutChrome(BrowserWindowInterface* browser) {
+  base::RecordAction(UserMetricsAction("AboutChrome"));
+  if (browser && browser->GetProfile() &&
+      !browser->GetProfile()->IsOffTheRecord() &&
+      !browser->GetProfile()->IsChild()) {
+    if (auto* tsm = browser->GetTabStripModel()) {
+      if (auto* cur = tsm->GetActiveWebContents()) {
+        if (cur->GetPrimaryMainFrame()->GetLastCommittedOrigin().IsSameOriginWith(
+                url::Origin::Create(GURL(chrome::kChromeUINewTabPageThirdPartyURL)))) {
+          if (auto* ui = cur->GetWebUI(); ui && ui->CanCallJavascript()) {
+            ui->CallJavascriptFunctionUnsafe("krOpenPanel", base::Value(9));
+            return;
+          }
+        }
+      }
+    }
+    NavigateParams params(browser,
+                          GURL("chrome://new-tab-page-third-party/#kr-about"),
+                          ui::PAGE_TRANSITION_AUTO_BOOKMARK);
+    params.disposition = WindowOpenDisposition::kNewForegroundTab;
+    Navigate(&params);
+    return;
+  }
+  ShowSingletonTabIgnorePathOverwriteNTP(browser, GURL(kChromeUIHelpURL));
 }`]
 ])
 
@@ -212,6 +261,22 @@ edit('chrome/browser/ui/webui/new_tab_page_third_party/kr_network.cc',[
 // 3. Upgrade Toolbar "✦ KR" Button & Singularity Control Center Popup Menu
 // ============================================================================
 edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
+ ['  kr_media_->SetMinSize(gfx::Size(32, 30));',
+  `  kr_media_->SetMinSize(gfx::Size(52, 30));
+  kr_media_->SetEnabledTextColors(SkColorSetRGB(168, 223, 245));
+  kr_media_->SetBackground(
+      views::CreateRoundedRectBackground(SkColorSetARGB(34, 168, 223, 245), 14));`],
+ ['  app_menu_button_ = AddChildView(std::move(app_menu_button));',
+  `  app_menu_button_ = AddChildView(std::move(app_menu_button));
+    // Hide duplicate Chrome 3-dots menu: unified KRbrowser menu lives in "✦ KR".
+    app_menu_button_->SetVisible(false);
+    app_menu_button_->SetPreferredSize(gfx::Size(0, 0));`],
+ ['  if (display_mode_ == DisplayMode::kNormal) {\n    LayoutCommon();\n  }',
+  `  if (display_mode_ == DisplayMode::kNormal) {
+    LayoutCommon();
+    // Always repaint floating glass islands when dynamic buttons (↓ HD / 文A) toggle.
+    SchedulePaint();
+  }`],
  ['  kr_button_ = AddChildView(std::make_unique<views::LabelButton>(\n      base::BindRepeating(&ToolbarView::ToggleKrControls,\n                          kr_weak_.GetWeakPtr(), false),\n      u"KR"));',
   `  kr_button_ = AddChildView(std::make_unique<views::LabelButton>(
       base::BindRepeating(&ToolbarView::ToggleKrControls,
@@ -227,6 +292,38 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
   `  if (!browser_->GetProfile()->IsOffTheRecord() &&
       !browser_->GetProfile()->IsChild() &&
       chrome::IsCommandEnabled(browser_, IDC_NEW_TAB)) {
+    auto* win_row = list->AddChildView(std::make_unique<views::View>());
+    auto* win_layout = win_row->SetLayoutManager(std::make_unique<views::BoxLayout>(
+        views::BoxLayout::Orientation::kHorizontal, gfx::Insets(), 6));
+    win_layout->SetDefaultFlex(1);
+    struct QuickCmd { int id; const char16_t* ru; const char16_t* en; };
+    constexpr QuickCmd quick_cmds[] = {
+        {IDC_NEW_TAB, u"+ Вкладка", u"+ Tab"},
+        {IDC_NEW_WINDOW, u"❐ Окно", u"❐ Window"},
+        {IDC_NEW_INCOGNITO_WINDOW, u"◐ Инкогнито", u"◐ Incognito"},
+    };
+    for (const auto& qc : quick_cmds) {
+      if (!chrome::SupportsCommand(browser_, qc.id) ||
+          !chrome::IsCommandEnabled(browser_, qc.id)) continue;
+      auto* qb = win_row->AddChildView(std::make_unique<views::LabelButton>(
+          base::BindRepeating(
+              [](base::WeakPtr<ToolbarView> owner, int cmd_id) {
+                if (!owner || !owner->kr_widget_) return;
+                auto window = owner->browser_->GetWeakPtr();
+                owner->kr_widget_->Close();
+                if (window && chrome::IsCommandEnabled(window.get(), cmd_id)) {
+                  chrome::ExecuteCommand(window.get(), cmd_id);
+                }
+              },
+              kr_weak_.GetWeakPtr(), qc.id),
+          ru ? qc.ru : qc.en));
+      qb->SetMinSize(gfx::Size(78, 32));
+      qb->SetHorizontalAlignment(gfx::ALIGN_CENTER);
+      qb->SetEnabledTextColors(SkColorSetRGB(218, 236, 248));
+      qb->SetBackground(
+          views::CreateRoundedRectBackground(SkColorSetRGB(22, 34, 48), 14));
+    }
+
     auto* cc = list->AddChildView(std::make_unique<views::LabelButton>(
         base::BindRepeating(
             [](base::WeakPtr<ToolbarView> owner) {
@@ -243,7 +340,8 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
                   }
                 }
               }
-              chrome::AddAndReturnTabAt(window.get(), GURL("kr://settings"), -1, true);
+              chrome::AddAndReturnTabAt(
+                  window.get(), GURL("chrome://new-tab-page-third-party/#kr-settings"), -1, true);
             },
             kr_weak_.GetWeakPtr()),
         ru ? u"⚙ Центр управления KRbrowser" : u"⚙ KRbrowser Control Center"));
@@ -297,7 +395,12 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
 
     auto* row = list->AddChildView(std::make_unique<views::View>());`],
  ['      {IDC_OPTIONS, u"Настройки", u"Settings"},',
-  '      {IDC_OPTIONS, u"Параметры движка", u"Engine settings"},']
+  `      {IDC_MANAGE_EXTENSIONS, u"Расширения", u"Extensions"},
+      {IDC_FIND, u"Найти на странице", u"Find in page"},
+      {IDC_PRINT, u"Печать", u"Print"},
+      {IDC_CLEAR_BROWSING_DATA, u"Очистить данные", u"Clear browsing data"},
+      {IDC_ABOUT, u"О KRbrowser", u"About KRbrowser"},
+      {IDC_EXIT, u"Выход", u"Exit"},`]
 ])
 
 // ============================================================================
@@ -385,7 +488,7 @@ rebrandRuXtb('chrome/app/resources/generated_resources_ru.xtb')
   }
   if(/open source|The Chromium Authors|ChromiumOS|Chromium OS|Chrome Web Store|Chrome for Testing/i.test(line))return line
   if(line.trim().startsWith('<message ')||line.trim().startsWith('<!--'))return line
-  return line.replace(/\bChromium\b/g,'KRbrowser')
+  return line.replace(/\bChromium\b/g,'KRbrowser').replaceAll('Your KRbrowser','Профиль KRbrowser')
  })
  fs.writeFileSync(file,out.join('\n'))
 }
@@ -395,7 +498,7 @@ rebrandRuXtb('chrome/app/resources/generated_resources_ru.xtb')
 // ============================================================================
 edit('chrome/browser/resources/kr/home.js',[
  ["const id=new Map([[1,'krVpn'],[2,'krShieldOpen'],[3,'krColorsOpen'],[4,'krPerfOpen'],[5,'krVotOpen']]).get(panel)",
-  "if(panel===6&&window.krOpenControlCenter){window.krOpenControlCenter('profile');return}\n if(panel===7&&window.krOpenAtmosphere){window.krOpenAtmosphere();return}\n const id=new Map([[1,'krVpn'],[2,'krShieldOpen'],[3,'krColorsOpen'],[4,'krPerfOpen'],[5,'krVotOpen'],[8,'krAutoImpOpen']]).get(panel)"]
+  "if(panel===6&&window.krOpenControlCenter){window.krOpenControlCenter('profile');return}\n if(panel===7&&window.krOpenAtmosphere){window.krOpenAtmosphere();return}\n if(panel===9&&window.krOpenControlCenter){window.krOpenControlCenter('about');return}\n const id=new Map([[1,'krVpn'],[2,'krShieldOpen'],[3,'krColorsOpen'],[4,'krPerfOpen'],[5,'krVotOpen'],[8,'krAutoImpOpen']]).get(panel)"]
 ])
 fs.appendFileSync(path.join(root,'chrome/browser/resources/kr/home.js'),'\n'+fs.readFileSync(path.join(__dirname,'control_center.js'),'utf8'))
 fs.appendFileSync(path.join(root,'chrome/browser/resources/kr/ui.css'),'\n'+fs.readFileSync(path.join(__dirname,'control_center.css'),'utf8'))
