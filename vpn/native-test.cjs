@@ -50,7 +50,7 @@ async function launch(port){
  board.on('pageerror',err=>console.error('WebUI',err.message.slice(0,120)))
  await board.goto('chrome://new-tab-page-third-party/')
  await board.waitForSelector('#board')
- if(!reference){await board.click('#krVpn');await ready()}
+ if(!reference){await board.click('#krMenuToggle');await board.click('#krVpn');await ready()}
 }
 async function ready(){
  await board.waitForFunction(()=>!document.querySelector('#krNetwork footer button').disabled)

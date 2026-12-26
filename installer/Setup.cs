@@ -12,8 +12,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("KRbrowser Setup")]
 [assembly: AssemblyProduct("KRbrowser")]
 [assembly: AssemblyCompany("Kubik Rubik")]
-[assembly: AssemblyVersion("2.1.0.0")]
-[assembly: AssemblyFileVersion("2.1.0.0")]
+[assembly: AssemblyVersion("3.0.0.0")]
+[assembly: AssemblyFileVersion("3.0.0.0")]
 
 internal static class Program {
     [DllImport("user32.dll")]
@@ -101,12 +101,12 @@ internal sealed class DarkProgressBar : Control {
 }
 
 internal sealed class SetupForm : Form {
-    private static readonly Color BgMain = Color.FromArgb(16, 18, 22);
-    private static readonly Color BgCard = Color.FromArgb(25, 31, 39);
-    private static readonly Color BorderCol = Color.FromArgb(52, 64, 78);
-    private static readonly Color TextMain = Color.FromArgb(236, 243, 248);
-    private static readonly Color TextMuted = Color.FromArgb(152, 168, 184);
-    private static readonly Color Ice = Color.FromArgb(168, 207, 224);
+    private static readonly Color BgMain = Color.FromArgb(7, 11, 18);
+    private static readonly Color BgCard = Color.FromArgb(20, 32, 45);
+    private static readonly Color BorderCol = Color.FromArgb(44, 68, 88);
+    private static readonly Color TextMain = Color.FromArgb(231, 240, 247);
+    private static readonly Color TextMuted = Color.FromArgb(130, 150, 170);
+    private static readonly Color Ice = Color.FromArgb(168, 223, 245);
 
     private readonly TextBox pathBox;
     private readonly RoundButton browseBtn;
@@ -181,14 +181,14 @@ internal sealed class SetupForm : Form {
         Controls.Add(logoBox);
 
         Controls.Add(new Label {
-            Text = "KRbrowser 2.1.0 · Cryo Singularity",
+            Text = "KRbrowser 3.0.0 · Singularity",
             Font = new Font("Segoe UI", 18f, FontStyle.Bold),
             ForeColor = TextMain,
             Bounds = new Rectangle(102, 58, 420, 34),
             BackColor = Color.Transparent
         });
         Controls.Add(new Label {
-            Text = "Твой интернет. Твои правила. · Dark Liquid Matte",
+            Text = "Твой интернет. Твои правила. · Singularity Design",
             Font = new Font("Segoe UI", 9.5f),
             ForeColor = Ice,
             Bounds = new Rectangle(104, 94, 420, 22),
@@ -342,7 +342,7 @@ internal sealed class SetupForm : Form {
         busy = true;
         pathBox.Enabled = browseBtn.Enabled = chkDesktop.Enabled = chkLaunch.Enabled = chkDefaultSettings.Enabled = installBtn.Enabled = cancelBtn.Enabled = false;
         string tempDir = Path.Combine(Path.GetTempPath(), "KRbrowser-Setup-" + Guid.NewGuid().ToString("N"));
-        string msiPath = Path.Combine(tempDir, "KRbrowser-2.1.0-x64.msi");
+        string msiPath = Path.Combine(tempDir, "KRbrowser-3.0.0-x64.msi");
         string logPath = Path.Combine(tempDir, "install.log");
 
         try {

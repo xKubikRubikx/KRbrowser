@@ -9,7 +9,7 @@ using System.Text;
 [assembly: AssemblyTitle("KRbrowser")]
 [assembly: AssemblyProduct("KRbrowser")]
 [assembly: AssemblyCompany("Kubik Rubik")]
-[assembly: AssemblyVersion("2.1.0.0")]
+[assembly: AssemblyVersion("3.0.0.0")]
 
 internal static class Launcher {
     [STAThread]
@@ -40,7 +40,7 @@ internal static class Launcher {
             string preferences=Path.Combine(data,"Default","Preferences");
             if(!Directory.Exists(data)){
                 Directory.CreateDirectory(Path.GetDirectoryName(preferences));
-                const string initial=@"{""browser"":{""check_default_browser"":false},""translate"":{""enabled"":false},""background_mode"":{""enabled"":false},""autofill"":{""payment_cvc_storage"":false}}";
+                const string initial=@"{""browser"":{""check_default_browser"":false,""has_seen_welcome_page"":true},""translate"":{""enabled"":false},""background_mode"":{""enabled"":false},""autofill"":{""payment_cvc_storage"":false},""signin"":{""allowed"":false},""alternate_error_pages"":{""enabled"":false},""url_keyed_anonymized_data_collection"":{""enabled"":false}}";
                 using(var file=new FileStream(preferences,FileMode.CreateNew,FileAccess.Write,FileShare.None))
                 using(var writer=new StreamWriter(file,new UTF8Encoding(false)))writer.Write(initial);
             }

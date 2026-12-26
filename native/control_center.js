@@ -1,0 +1,723 @@
+// KRbrowser Control Center (kr://settings) — 14 categories, Singularity Design
+;(()=>{
+ if(location.protocol!=='chrome:'||location.hostname!=='new-tab-page-third-party')return
+ const isEn=()=>document.documentElement.lang==='en'
+ const L=(ru,en)=>isEn()?en:ru
+
+ let reqId=90000
+ const pending=new Map()
+ const prevReply=window.krNetworkReply
+ window.krNetworkReply=(token,reply)=>{
+  if(pending.has(token)){
+   const fn=pending.get(token);pending.delete(token);fn(reply);return
+  }
+  if(typeof prevReply==='function')prevReply(token,reply)
+ }
+ function netCall(cmd){
+  if(typeof window.chrome?.send!=='function')return Promise.resolve({ok:false})
+  return new Promise(resolve=>{
+   const id=++reqId
+   const timer=setTimeout(()=>{pending.delete(id);resolve({ok:false,error:'timeout'})},15000)
+   pending.set(id,r=>{clearTimeout(timer);resolve(r)})
+   window.chrome.send('krNetwork',[id,cmd])
+  })
+ }
+
+ const CATEGORIES=[
+  {id:'profile',ico:'◉',ru:'Профиль и данные',en:'Profile & Data',kw:'профиль аккаунт google локальный данные профиль очистить'},
+  {id:'appearance',ico:'✦',ru:'Персонализация',en:'Personalization',kw:'тема планеты земля марс солнце сингулярность снег весна лето осень зима закладки панель цвета'},
+  {id:'tabs',ico:'▤',ru:'Вкладки и пространство',en:'Tabs & Workspace',kw:'вкладки запуск восстановить стартовая табло плитки анимации'},
+  {id:'privacy',ico:'◈',ru:'Конфиденциальность и защита',en:'Privacy & Security',kw:'безопасность защита приватность щит cookie safe browsing фишинг телеметрия фингерпринт'},
+  {id:'vpn',ico:'◎',ru:'VPN и сеть',en:'VPN & Network',kw:'vpn прокси подписка серверы страны dns doh нуц минцифры сеть'},
+  {id:'performance',ico:'◈',ru:'Производительность и память',en:'Performance & Memory',kw:'память выгрузка вкладок ускорение оптимизация производительность анимации'},
+  {id:'passwords',ico:'⚿',ru:'Пароли и автозаполнение',en:'Passwords & Autofill',kw:'пароли логины csv автозаполнение карты cvc менеджер паролей'},
+  {id:'search',ico:'⌕',ru:'Поиск и перевод',en:'Search & Translate',kw:'поиск яндекс google duckduckgo перевод видео переводчик vot'},
+  {id:'languages',ico:'文',ru:'Языки',en:'Languages',kw:'язык русский english локаль перевод'},
+  {id:'downloads',ico:'↓',ru:'Загрузки',en:'Downloads',kw:'загрузки скачать папка сохранять exe msi'},
+  {id:'extensions',ico:'❖',ru:'Расширения',en:'Extensions',kw:'расширения плагины chrome web store магазин'},
+  {id:'system',ico:'⚙',ru:'Системные настройки',en:'System',kw:'система gpu аппаратное ускорение фоновые процессы флаги движок'},
+  {id:'import',ico:'⇄',ru:'Импорт и экспорт данных',en:'Import & Export',kw:'импорт перенос яндекс chrome edge табло закладки история резервная копия'},
+  {id:'about',ico:'✦',ru:'О KRbrowser',en:'About KRbrowser',kw:'о браузере версия обновление лицензия chromium открытый код аудит google'}
+ ]
+
+ let root=null,navEl=null,bodyEl=null,statusEl=null,searchEl=null
+ let activeCat='profile',query='',state={},vpnInfo={status:null,count:0,subs:0},perfState=null,updState=null
+
+ function setStatus(msg){
+  if(!statusEl)return
+  statusEl.textContent=msg
+  clearTimeout(setStatus._t)
+  setStatus._t=setTimeout(()=>{if(statusEl)statusEl.textContent=''},2600)
+ }
+
+ async function loadAll(){
+  const [st,vs,vl,pf,up]=await Promise.all([
+   netCall({op:'kr-settings-read'}),
+   netCall({op:'status'}),
+   netCall({op:'list'}),
+   netCall({op:'perf-read'}),
+   netCall({op:'update-read'})
+  ])
+  if(st&&st.ok)state=st
+  vpnInfo={
+   status:vs&&vs.ok?vs:null,
+   count:vl&&vl.ok&&Array.isArray(vl.servers)?vl.servers.length:0,
+   subs:vl&&vl.ok&&Array.isArray(vl.subscriptions)?vl.subscriptions.length:0
+  }
+  if(pf&&pf.ok)perfState=pf
+  if(up&&up.ok)updState=up
+ }
+
+ async function savePref(patch){
+  const res=await netCall(Object.assign({op:'kr-settings-set'},patch))
+  if(res&&res.ok){
+   state=res
+   if(typeof patch.reducedMotion==='boolean'){
+    document.documentElement.classList.toggle('kr-reduced',patch.reducedMotion)
+   }
+   setStatus(L('✓ Сохранено','✓ Saved'))
+  }else{
+   setStatus(L('Не удалось сохранить параметр','Could not save setting'))
+  }
+ }
+
+ function makeEl(tag,parent,cls,text){
+  const n=document.createElement(tag)
+  if(cls)n.className=cls
+  if(text!==undefined)n.textContent=text
+  if(parent)parent.appendChild(n)
+  return n
+ }
+
+ function card(parent,title){
+  const c=makeEl('section',parent,'kr-cc-card')
+  if(title)makeEl('h3',c,'',title)
+  return c
+ }
+
+ function toggleRow(parent,title,desc,checked,onChange){
+  const r=makeEl('div',parent,'kr-cc-row')
+  const info=makeEl('div',r,'kr-cc-row-info')
+  makeEl('div',info,'kr-cc-row-title',title)
+  if(desc)makeEl('div',info,'kr-cc-row-desc',desc)
+  const sw=makeEl('label',r,'kr-cc-switch')
+  const inp=makeEl('input',sw)
+  inp.type='checkbox';inp.checked=!!checked
+  inp.onchange=()=>onChange(inp.checked,inp)
+  makeEl('span',sw,'kr-cc-slider')
+  return r
+ }
+
+ function selectRow(parent,title,desc,options,value,onChange){
+  const r=makeEl('div',parent,'kr-cc-row')
+  const info=makeEl('div',r,'kr-cc-row-info')
+  makeEl('div',info,'kr-cc-row-title',title)
+  if(desc)makeEl('div',info,'kr-cc-row-desc',desc)
+  const sel=makeEl('select',r,'kr-cc-select')
+  for(const [val,label] of options){
+   const o=makeEl('option',sel,'',label);o.value=String(val)
+   if(String(val)===String(value))o.selected=true
+  }
+  sel.onchange=()=>onChange(sel.value)
+  return r
+ }
+
+ function buttonRow(parent,title,desc,btnText,onClick,primary=false){
+  const r=makeEl('div',parent,'kr-cc-row')
+  const info=makeEl('div',r,'kr-cc-row-info')
+  makeEl('div',info,'kr-cc-row-title',title)
+  if(desc)makeEl('div',info,'kr-cc-row-desc',desc)
+  const b=makeEl('button',r,'kr-cc-btn'+(primary?' primary':''),btnText)
+  b.type='button';b.onclick=onClick
+  return r
+ }
+
+ function openUrl(url){
+  window.location.href=url
+ }
+
+ function triggerNativeDialog(id){
+  closeCenter()
+  setTimeout(()=>{document.getElementById(id)?.click()},40)
+ }
+
+ function renderCategory(catId){
+  const wrap=makeEl('div',null,'kr-cc-inner')
+  const meta=CATEGORIES.find(c=>c.id===catId)||CATEGORIES[0]
+  const head=makeEl('div',wrap,'kr-cc-head')
+  const hLeft=makeEl('div',head)
+  makeEl('h2',hLeft,'',L(meta.ru,meta.en))
+  statusEl=makeEl('div',head,'kr-cc-status')
+
+  if(catId==='profile'){
+   const c1=card(wrap,L('Локальный профиль KRbrowser','Local KRbrowser Profile'))
+   const r1=makeEl('div',c1,'kr-cc-row')
+   const i1=makeEl('div',r1,'kr-cc-row-info')
+   makeEl('div',i1,'kr-cc-row-title',L('Независимый локальный профиль','Independent local profile'))
+   makeEl('div',i1,'kr-cc-row-desc',L('Ваши закладки, история, табло и настройки хранятся только на этом компьютере — без привязки к аккаунту Google и облачной синхронизации.','Bookmarks, history, tiles and settings stay locally on this PC without Google account binding.'))
+   makeEl('span',r1,'kr-cc-pill ok',L('● Автономный режим','● Local only'))
+   if(state.profilePath){
+    const rP=makeEl('div',c1,'kr-cc-row')
+    const iP=makeEl('div',rP,'kr-cc-row-info')
+    makeEl('div',iP,'kr-cc-row-title',L('Каталог профиля','Profile directory'))
+    makeEl('div',iP,'kr-cc-row-desc',state.profilePath)
+   }
+   toggleRow(c1,
+    L('Разрешить встроенный вход в аккаунт браузера','Allow built-in browser account sign-in'),
+    L('Отключено по умолчанию для независимости от сервисов Google. Обычный вход на YouTube, Gmail и другие сайты работает всегда.','Off by default for Google service independence. Signing into YouTube, Gmail and websites always works.'),
+    state.signinAllowed,
+    v=>savePref({signinAllowed:v})
+   )
+   toggleRow(c1,
+    L('Подсказки Google при ошибках адресов','Google navigation error suggestions'),
+    L('Отключено по умолчанию — KRbrowser не отправляет опечатки URL на серверы Google.','Off by default — KRbrowser does not send mistyped URLs to Google.'),
+    state.alternateErrorPages,
+    v=>savePref({alternateErrorPages:v})
+   )
+   buttonRow(c1,
+    L('Очистка истории и данных сайтов','Clear browsing data'),
+    L('Удалить cookies, кэш и историю посещений за выбранный период.','Remove cookies, cache and browsing history.'),
+    L('Очистить данные…','Clear data…'),
+    ()=>openUrl('chrome://settings/clearBrowserData')
+   )
+  }
+
+  if(catId==='appearance'){
+   const atmo=window.krAtmosphere
+   const cfg=atmo?atmo.get():{mode:'singularity',season:'auto',intensity:80,paused:false}
+   const c1=card(wrap,L('Космические миры стартовой страницы','Start Page Cosmic Worlds'))
+   const grid=makeEl('div',c1,'kr-cc-worlds')
+   const worlds=[
+    ['singularity',L('Сингулярность','Singularity'),L('Чёрная дыра','Black hole')],
+    ['earth',L('Земля','Earth'),L('Орбита и океаны','Orbit & oceans')],
+    ['mars',L('Марс','Mars'),L('Красная планета','Red planet')],
+    ['sun',L('Солнце','Sun'),L('Солнечная корона','Solar corona')],
+    ['frozen',L('Ледяной космос','Frozen Space'),L('Мороз и иней','Frost & ice')],
+    ['deep',L('Глубокий космос','Deep Space'),L('Звёздная даль','Starfield')],
+    ['minimal',L('Минимал','Minimal'),L('Статичный фон','Static dark')]
+   ]
+   for(const [id,t,d] of worlds){
+    const b=makeEl('button',grid,'kr-cc-world'+(cfg.mode===id?' active':''))
+    b.type='button'
+    makeEl('strong',b,'',t);makeEl('span',b,'',d)
+    b.onclick=()=>{
+     atmo&&atmo.setMode(id)
+     grid.querySelectorAll('.kr-cc-world').forEach(x=>x.classList.remove('active'))
+     b.classList.add('active')
+     setStatus(L('✓ Выбран мир: ','✓ World: ')+t)
+    }
+   }
+
+   const c2=card(wrap,L('Сезонные эффекты по календарю','Calendar Seasonal Effects'))
+   const curSeason=atmo?atmo.getSeason():'winter'
+   const seasonNames={winter:L('Зима (снег)','Winter (snow)'),spring:L('Весна (лепестки)','Spring (petals)'),summer:L('Лето (светлячки)','Summer (fireflies)'),autumn:L('Осень (листья)','Autumn (leaves)')}
+   selectRow(c2,
+    L('Сезонная атмосфера','Seasonal atmosphere'),
+    L('Сейчас по календарю: ','Current calendar season: ')+(seasonNames[curSeason]||curSeason),
+    [
+     ['auto',L('Авто по дате (','Auto by date (')+(seasonNames[curSeason]||curSeason)+')'],
+     ['winter',L('Зима · снег','Winter · snow')],
+     ['spring',L('Весна · лепестки','Spring · petals')],
+     ['summer',L('Лето · светлячки','Summer · fireflies')],
+     ['autumn',L('Осень · листья','Autumn · leaves')],
+     ['off',L('Отключить частицы','Particles off')]
+    ],
+    cfg.season||'auto',
+    v=>{atmo&&atmo.setSeason(v);setStatus(L('✓ Сезон обновлён','✓ Season updated'))}
+   )
+   toggleRow(c2,
+    L('Отключить фоновую анимацию стартовой страницы','Pause start page animations'),
+    L('Переводит стартовую страницу в полностью статичный режим для экономии заряда и GPU.','Keeps start page completely static for battery & GPU savings.'),
+    cfg.paused,
+    v=>{atmo&&atmo.setPaused(v);setStatus(L('✓ Обновлено','✓ Updated'))}
+   )
+
+   const c3=card(wrap,L('Панели и цвета сайтов','Toolbars & Site Colors'))
+   toggleRow(c3,
+    L('Всегда показывать панель закладок','Always show bookmarks bar'),
+    L('Плавающая стеклянная капсула закладок под адресной строкой.','Floating frosted glass bookmarks capsule below the address bar.'),
+    state.bookmarkBar,
+    v=>savePref({bookmarkBar:v})
+   )
+   buttonRow(c3,
+    L('Цвета сайтов и акцент окна','Site colors & window accent'),
+    L('Настройка тёмной темы для любых сайтов и цветового акцента интерфейса.','Customize dark mode per site and window accent color.'),
+    L('Открыть Цвета сайтов','Open Site Colors'),
+    ()=>triggerNativeDialog('krColorsOpen')
+   )
+  }
+
+  if(catId==='tabs'){
+   const c1=card(wrap,L('Запуск и рабочее пространство','Startup & Workspace'))
+   selectRow(c1,
+    L('При запуске KRbrowser','On KRbrowser startup'),
+    L('Определяет, какие вкладки откроются при старте браузера.','Choose what opens when KRbrowser starts.'),
+    [
+     ['5',L('Открывать стартовую страницу Singularity','Open Singularity start page')],
+     ['1',L('Восстанавливать ранее открытые вкладки','Continue where you left off')]
+    ],
+    String(state.restoreOnStartup===1?1:5),
+    v=>savePref({restoreOnStartup:Number(v)})
+   )
+   toggleRow(c1,
+    L('Облегчённый режим интерфейса (без переходов и blur)','Lightweight UI mode (reduced motion)'),
+    L('Отключает плавные CSS-переходы и размытие стекла для максимальной отзывчивости.','Disables UI transitions and glass blur for maximum speed.'),
+    state.reducedMotion,
+    v=>savePref({reducedMotion:v})
+   )
+   buttonRow(c1,
+    L('Настройки табло и плиток','Speed dial & tiles'),
+    L('Управление размером плиток, фоном и раскладкой стартовой страницы.','Customize tile layout and board preferences.'),
+    L('Открыть оформление табло','Open Board Settings'),
+    ()=>triggerNativeDialog('settings')
+   )
+  }
+
+  if(catId==='privacy'){
+   const curLv=state.privacyLevel??1
+   const c1=card(wrap,L('KR Privacy Shield · Защита от цифровых отпечатков','KR Privacy Shield · Anti-Fingerprinting'))
+   const modeGrid=makeEl('div',c1,'kr-cc-worlds')
+   const modes=[
+    [0,L('Стандартный','Standard'),L('Без модификации Canvas/Audio/WebGL, максимальная совместимость','No Canvas/Audio/WebGL farbling, full compatibility')],
+    [1,L('Усиленная приватность','Enhanced Privacy'),L('Brave Farbling Canvas/Audio/WebGL, стандартизация CPU/RAM/WebGPU/шрифтов, скрытие Battery/NetInfo/Speech, GPC','Deterministic farbling, standardized hardware/fonts, GPC')],
+    [2,L('Максимальная приватность','Maximum Privacy'),L('Усиленный farbling, строгий набор шрифтов, часовой пояс UTC, округление экрана, отключение WebGPU','Strict farbling, core fonts, UTC timezone, WebGPU off')]
+   ]
+   for(const [lv,title,desc] of modes){
+    const b=makeEl('button',modeGrid,'kr-cc-world'+(curLv===lv?' active':''))
+    b.type='button'
+    makeEl('strong',b,'',title)
+    makeEl('span',b,'',desc)
+    b.onclick=async()=>{
+     await savePref({privacyLevel:lv})
+     render()
+    }
+   }
+
+   const c2=card(wrap,L('Тонкие параметры приватности и GPC','Fine Privacy Controls & GPC'))
+   toggleRow(c2,
+    L('Global Privacy Control (Sec-GPC: 1 и navigator.globalPrivacyControl)','Global Privacy Control (Sec-GPC: 1 & JS API)'),
+    L('Сообщает сайтам о запрете продажи и передачи ваших данных третьим лицам.','Signals websites not to sell or share your personal data.'),
+    state.privacyGpc!==false,
+    v=>savePref({privacyGpc:v})
+   )
+   toggleRow(c2,
+    L('Часовой пояс UTC в приватном режиме','Use UTC timezone in private mode'),
+    L('Скрывает ваш локальный часовой пояс на сайтах (в «Максимальной приватности» включено всегда; часы стартовой страницы не меняются).','Masks local timezone as UTC on websites (always on in Maximum Privacy).'),
+    curLv>=2?true:!!state.privacyUtc,
+    v=>savePref({privacyUtc:v})
+   )
+   toggleRow(c2,
+    L('Защита от вредоносных и фишинговых сайтов (Safe Browsing)','Malware & phishing protection (Safe Browsing)'),
+    L('Сохраняется включённой для проверки опасных загрузок и фишинга.','Kept enabled to protect against phishing and dangerous downloads.'),
+    state.safeBrowsing,
+    v=>savePref({safeBrowsing:v})
+   )
+   toggleRow(c2,
+    L('Анонимная отправка посещённых URL в Google','Send visited URLs anonymously to Google'),
+    L('Отключено по умолчанию ради вашей приватности.','Off by default for your privacy.'),
+    state.urlMetrics,
+    v=>savePref({urlMetrics:v})
+   )
+
+   const c3=card(wrap,L('Исключения для отдельных сайтов','Per-Site Exceptions'))
+   const exRow=makeEl('div',c3,'kr-cc-ex-form')
+   const exInp=makeEl('input',exRow)
+   exInp.type='text';exInp.placeholder=L('Например: figma.com или meet.google.com','e.g. figma.com or meet.google.com')
+   const exAdd=makeEl('button',exRow,'kr-cc-btn primary',L('+ Добавить исключение','+ Add Exception'))
+   exAdd.type='button'
+   exAdd.onclick=async()=>{
+    const v=exInp.value.trim()
+    if(!v)return
+    exInp.value=''
+    await savePref({privacyAddSite:v})
+    render()
+   }
+   const sites=Array.isArray(state.privacySites)?state.privacySites:[]
+   if(!sites.length){
+    makeEl('div',c3,'kr-cc-row-desc',L('Пока нет исключений — KR Privacy Shield защищает все сайты согласно выбранному режиму.','No site exceptions yet — KR Privacy Shield protects all websites.'))
+   }else{
+    for(const item of sites){
+     const lvName=item.level===0?L('Стандартный','Standard'):(item.level===1?L('Усиленная','Enhanced'):L('Максимальная','Maximum'))
+     buttonRow(c3,item.host,L('Индивидуальный режим: ','Custom mode: ')+lvName,L('Удалить','Remove'),async()=>{
+      await savePref({privacyRemoveSite:item.host})
+      render()
+     })
+    }
+   }
+
+   const acts=makeEl('div',c2,'kr-cc-actions')
+   const b1=makeEl('button',acts,'kr-cc-btn primary',L('◈ Открыть Щит, DoH и НУЦ','◈ Open Shield, DoH & NUC'))
+   b1.type='button';b1.onclick=()=>triggerNativeDialog('krShieldOpen')
+   const b2=makeEl('button',acts,'kr-cc-btn',L('Разрешения сайтов','Site permissions'))
+   b2.type='button';b2.onclick=()=>openUrl('chrome://settings/content')
+   const b3=makeEl('button',acts,'kr-cc-btn',L('Файлы cookie','Cookies'))
+   b3.type='button';b3.onclick=()=>openUrl('chrome://settings/cookies')
+  }
+
+  if(catId==='vpn'){
+   const c1=card(wrap,L('Встроенный VPN · KRNet','Built-in VPN · KRNet'))
+   const st=vpnInfo.status
+   const running=!!(st&&st.routed&&st.running)
+   const locked=!!(st&&st.routed&&!st.running)
+   const r1=makeEl('div',c1,'kr-cc-row')
+   const i1=makeEl('div',r1,'kr-cc-row-info')
+   makeEl('div',i1,'kr-cc-row-title',L('Статус подключения','Connection status'))
+   makeEl('div',i1,'kr-cc-row-desc',L('Подписок: ','Subscriptions: ')+vpnInfo.subs+L(' · Серверов: ',' · Servers: ')+vpnInfo.count+L(' · Работает только внутри KRbrowser',' · Scoped to KRbrowser only'))
+   makeEl('span',r1,'kr-cc-pill '+(running?'ok':locked?'warn':''),
+    running?L('● Подключён','● Connected'):locked?L('! Блокировка (переподключись)','! Locked (reconnect)'):L('○ Отключён','○ Off'))
+   buttonRow(c1,
+    L('Подписки, страны и маршрутизация','Subscriptions, countries & routing'),
+    L('Добавление подписок Happ/VLESS/Hysteria2/Trojan, проверка пинга и переключение стран в 1 клик.','Add Happ/VLESS/Hysteria2/Trojan subscriptions, ping servers and switch countries in 1 click.'),
+    L('◎ Открыть панель VPN','◎ Open VPN Panel'),
+    ()=>triggerNativeDialog('krVpn'),
+    true
+   )
+   buttonRow(c1,
+    L('Защищённый DNS (DoH) и сертификаты НУЦ Минцифры','Secure DNS (DoH) & Russian CA certs'),
+    L('Шифрование DNS-запросов и доступ к российским гос./банковским ресурсам.','Encrypted DNS and Russian CA trust list.'),
+    L('Открыть сетевую защиту','Open Network Shield'),
+    ()=>triggerNativeDialog('krShieldOpen')
+   )
+  }
+
+  if(catId==='performance'){
+   const c1=card(wrap,L('Экономия памяти и ускорение','Memory Saver & Performance'))
+   const enabled=perfState?!!perfState.enabled:true
+   toggleRow(c1,
+    L('Выгружать неактивные вкладки для экономии ОЗУ','Discard inactive tabs to save RAM'),
+    L('Автоматически освобождает память фоновых вкладок без потери открытых страниц.','Automatically frees RAM from idle tabs without losing pages.'),
+    enabled,
+    async v=>{
+     if(!perfState)return
+     const res=await netCall({op:'perf-set',enabled:v,aggressiveness:perfState.aggressiveness??1,minutes:perfState.minutes??60,reduced:!!state.reducedMotion,exceptions:perfState.exceptions||[]})
+     if(res&&res.ok){perfState=res;setStatus(L('✓ Сохранено','✓ Saved'))}
+    }
+   )
+   toggleRow(c1,
+    L('Облегчённый визуальный режим','Lightweight visual mode'),
+    L('Отключает blur и анимации оболочки — идеально для слабых ПК или работы от батареи.','Disables blur and UI animations for maximum responsiveness.'),
+    state.reducedMotion,
+    v=>savePref({reducedMotion:v})
+   )
+   buttonRow(c1,
+    L('Таймер выгрузки и список исключений','Discard timer & site exceptions'),
+    L('Настрой точное время сна вкладок и сайты, которые никогда не должны выгружаться.','Configure discard timeout and always-active sites.'),
+    L('⚡ Настроить память','⚡ Configure Memory'),
+    ()=>triggerNativeDialog('krPerfOpen')
+   )
+  }
+
+  if(catId==='passwords'){
+   const c1=card(wrap,L('Менеджер паролей KRbrowser','KRbrowser Password Manager'))
+   const r1=makeEl('div',c1,'kr-cc-row')
+   const i1=makeEl('div',r1,'kr-cc-row-info')
+   makeEl('div',i1,'kr-cc-row-title',L('Локальное хранилище с защитой Windows','Local vault with Windows encryption'))
+   makeEl('div',i1,'kr-cc-row-desc',L('Пароли шифруются средствами Windows на этом ПК и не выгружаются в облако Google. Сохранение CVC-кодов банковских карт отключено политикой безопасности KRbrowser.','Passwords are encrypted locally via Windows and never uploaded to Google. Card CVC storage is disabled by KRbrowser security policy.'))
+   makeEl('span',r1,'kr-cc-pill ok',L('🔒 Локально','🔒 Local'))
+   const acts=makeEl('div',c1,'kr-cc-actions')
+   const b1=makeEl('button',acts,'kr-cc-btn primary',L('⚿ Открыть пароли (kr://passwords)','⚿ Open Passwords'))
+   b1.type='button';b1.onclick=()=>openUrl('kr://passwords')
+   const b2=makeEl('button',acts,'kr-cc-btn',L('Импорт паролей из CSV','Import Passwords (CSV)'))
+   b2.type='button';b2.onclick=()=>openUrl('chrome://password-manager/settings')
+   const b3=makeEl('button',acts,'kr-cc-btn',L('Адреса и автозаполнение','Addresses & Autofill'))
+   b3.type='button';b3.onclick=()=>openUrl('chrome://settings/addresses')
+  }
+
+  if(catId==='search'){
+   const c1=card(wrap,L('Поиск и перевод','Search & Translation'))
+   const engSel=document.getElementById('engine')
+   const curEng=engSel?engSel.value:(localStorage.getItem('kr-engine')||'yandex')
+   selectRow(c1,
+    L('Поисковая система на стартовой странице','Start page search engine'),
+    L('Используется в поиске на стартовой странице Singularity.','Used in the Singularity start page search bar.'),
+    [['yandex',L('Яндекс','Yandex')],['google','Google'],['ddg','DuckDuckGo']],
+    curEng,
+    v=>{
+     if(engSel){engSel.value=v;engSel.dispatchEvent(new Event('change'))}
+     try{localStorage.setItem('kr-engine',v)}catch{}
+     setStatus(L('✓ Поисковик обновлён','✓ Search engine updated'))
+    }
+   )
+   toggleRow(c1,
+    L('Встроенный перевод страниц','Offer page translation'),
+    L('Автоматически предлагать перевод иностранных сайтов.','Offer translating pages written in other languages.'),
+    state.translate,
+    v=>savePref({translate:v})
+   )
+   buttonRow(c1,
+    L('Закадровый перевод видео (VOT / Яндекс)','Video Voice-Over Translate (VOT)'),
+    L('Перевод YouTube, Twitch и других видео на русский язык голосом.','Real-time voice-over translation for videos.'),
+    L('文 Настроить перевод видео','文 Configure Video Translate'),
+    ()=>triggerNativeDialog('krVotOpen')
+   )
+   buttonRow(c1,
+    L('Поисковые системы адресной строки','Omnibox search engines'),
+    L('Управление поисковиками и быстрыми ключевыми словами в адресной строке.','Manage address bar search engines and shortcuts.'),
+    L('Управление поисковиками','Manage Search Engines'),
+    ()=>openUrl('chrome://settings/searchEngines')
+   )
+  }
+
+  if(catId==='languages'){
+   const c1=card(wrap,L('Язык интерфейса и сайтов','Interface & Content Languages'))
+   selectRow(c1,
+    L('Язык стартовой страницы и Центра управления','KRbrowser UI language'),
+    L('Мгновенно переключает интерфейс KRbrowser между русским и английским.','Switches KRbrowser interface language instantly.'),
+    [['ru','Русский'],['en','English']],
+    isEn()?'en':'ru',
+    v=>{
+     if((v==='en')!==isEn()){document.getElementById('language')?.click()}
+     setTimeout(()=>render(),30)
+    }
+   )
+   selectRow(c1,
+    L('Предпочитаемый язык сайтов (Accept-Language)','Preferred website language'),
+    L('Сообщает сайтам, на каком языке открывать страницы по умолчанию.','Tells websites your preferred content language.'),
+    [
+     ['ru-RU,ru,en-US,en',L('Русский, затем English','Russian, then English')],
+     ['en-US,en,ru-RU,ru',L('English, затем Русский','English, then Russian')],
+     ['ru-RU,ru',L('Только Русский','Russian only')]
+    ],
+    state.acceptLanguages||'ru-RU,ru,en-US,en',
+    v=>savePref({acceptLanguages:v})
+   )
+   buttonRow(c1,
+    L('Проверка орфографии и системные языки','Spellcheck & system languages'),
+    L('Дополнительные языки и словари проверки правописания.','Additional languages and spellcheck dictionaries.'),
+    L('Расширенные языки','Advanced Languages'),
+    ()=>openUrl('chrome://settings/languages')
+   )
+  }
+
+  if(catId==='downloads'){
+   const c1=card(wrap,L('Загрузки и защита файлов','Downloads & File Safety'))
+   toggleRow(c1,
+    L('Всегда спрашивать, куда сохранить файл','Ask where to save each file before downloading'),
+    L('Для установщиков (.exe, .msi, .msix) KRbrowser всегда запрашивает подтверждение ради безопасности.','For installers (.exe, .msi, .msix) KRbrowser always prompts for safety.'),
+    state.promptDownload,
+    v=>savePref({promptDownload:v})
+   )
+   if(state.downloadDir){
+    const rD=makeEl('div',c1,'kr-cc-row')
+    const iD=makeEl('div',rD,'kr-cc-row-info')
+    makeEl('div',iD,'kr-cc-row-title',L('Текущая папка загрузок','Current download folder'))
+    makeEl('div',iD,'kr-cc-row-desc',state.downloadDir)
+   }
+   const acts=makeEl('div',c1,'kr-cc-actions')
+   const b1=makeEl('button',acts,'kr-cc-btn primary',L('↓ Открыть загрузки (kr://downloads)','↓ Open Downloads'))
+   b1.type='button';b1.onclick=()=>openUrl('kr://downloads')
+   const b2=makeEl('button',acts,'kr-cc-btn',L('Изменить папку загрузок','Change Download Folder'))
+   b2.type='button';b2.onclick=()=>openUrl('chrome://settings/downloads')
+  }
+
+  if(catId==='extensions'){
+   const c1=card(wrap,L('Расширения KRbrowser','KRbrowser Extensions'))
+   const r1=makeEl('div',c1,'kr-cc-row')
+   const i1=makeEl('div',r1,'kr-cc-row-info')
+   makeEl('div',i1,'kr-cc-row-title',L('Полная совместимость с Chrome Web Store','Full Chrome Web Store compatibility'))
+   makeEl('div',i1,'kr-cc-row-desc',L('Устанавливайте любые расширения Manifest V3 из Chrome Web Store или загружайте распакованные расширения в режиме разработчика.','Install Manifest V3 extensions from Chrome Web Store or load unpacked extensions.'))
+   makeEl('span',r1,'kr-cc-pill ok',L('✓ Совместимо','✓ Compatible'))
+   const acts=makeEl('div',c1,'kr-cc-actions')
+   const b1=makeEl('button',acts,'kr-cc-btn primary',L('❖ Управление расширениями (kr://extensions)','❖ Manage Extensions'))
+   b1.type='button';b1.onclick=()=>openUrl('kr://extensions')
+   const b2=makeEl('button',acts,'kr-cc-btn',L('Открыть Chrome Web Store','Open Chrome Web Store'))
+   b2.type='button';b2.onclick=()=>window.open('https://chromewebstore.google.com/','_blank','noopener')
+  }
+
+  if(catId==='system'){
+   const c1=card(wrap,L('Система и ускорение','System & Hardware'))
+   toggleRow(c1,
+    L('Аппаратное ускорение GPU','Hardware GPU acceleration'),
+    L('Использует видеокарту для плавных страниц, видео 4K и 3D-миров (требует перезапуска).','Uses GPU for smooth rendering, 4K video and WebGL worlds (requires restart).'),
+    state.hwAccel,
+    v=>savePref({hwAccel:v})
+   )
+   toggleRow(c1,
+    L('Разрешать фоновые процессы после закрытия KRbrowser','Continue running background apps when closed'),
+    L('Отключено по умолчанию — KRbrowser полностью освобождает ОЗУ при закрытии.','Off by default — KRbrowser frees all RAM on exit.'),
+    state.backgroundMode,
+    v=>savePref({backgroundMode:v})
+   )
+   const acts=makeEl('div',c1,'kr-cc-actions')
+   const b1=makeEl('button',acts,'kr-cc-btn',L('Экспериментальные флаги (kr://flags)','Experimental Flags (kr://flags)'))
+   b1.type='button';b1.onclick=()=>openUrl('kr://flags')
+   const b2=makeEl('button',acts,'kr-cc-btn',L('Расширенные параметры движка (chrome://settings)','Advanced Engine Settings'))
+   b2.type='button';b2.onclick=()=>openUrl('chrome://settings')
+  }
+
+  if(catId==='import'){
+   const c1=card(wrap,L('Импорт и резервное копирование','Import & Backup'))
+   buttonRow(c1,
+    L('Автоперенос из Яндекс, Chrome, Edge, Opera, Brave','Auto-import from Yandex, Chrome, Edge, Opera, Brave'),
+    L('Переносит плитки Табло, закладки и историю в 1 клик без изменения исходного браузера.','Imports speed dial tiles, bookmarks and history in 1 click without touching source browsers.'),
+    L('⇄ Запустить авто-импорт','⇄ Start Auto-Import'),
+    ()=>triggerNativeDialog('krAutoImpOpen'),
+    true
+   )
+   buttonRow(c1,
+    L('Импорт паролей из CSV','Import passwords from CSV'),
+    L('Быстрый перенос сохранённых логинов и паролей из экспортированного CSV-файла.','Import saved logins from an exported CSV file.'),
+    L('Импорт паролей (CSV)','Import Passwords (CSV)'),
+    ()=>openUrl('chrome://password-manager/settings')
+   )
+   buttonRow(c1,
+    L('Резервная копия Табло и закладок (KRBOARD2)','Board & Bookmarks Backup (KRBOARD2)'),
+    L('Сохранить или восстановить резервную копию настроек KRbrowser из файла.','Save or restore KRbrowser settings from a backup file.'),
+    L('Открыть перенос файла','Open File Backup'),
+    ()=>triggerNativeDialog('settings')
+   )
+  }
+
+  if(catId==='about'){
+   const c1=card(wrap,L('KRbrowser · Singularity Design','KRbrowser · Singularity Design'))
+   const r1=makeEl('div',c1,'kr-cc-row')
+   const i1=makeEl('div',r1,'kr-cc-row-info')
+   makeEl('div',i1,'kr-cc-row-title','KRbrowser 3.0.0 · Windows x64')
+   makeEl('div',i1,'kr-cc-row-desc',L('Самостоятельный браузер от Kubik Rubik на технологической основе открытого движка Chromium 159.','Independent browser by Kubik Rubik powered by the open-source Chromium 159 engine.'))
+   makeEl('span',r1,'kr-cc-pill ok',L('✓ Актуальная сборка','✓ Up to date'))
+
+   if(updState){
+    const rU=makeEl('div',c1,'kr-cc-row')
+    const iU=makeEl('div',rU,'kr-cc-row-info')
+    makeEl('div',iU,'kr-cc-row-title',L('Обновления KRbrowser','KRbrowser Updates'))
+    makeEl('div',iU,'kr-cc-row-desc',L('Проверка подписанных сборок SHA-256 без фоновых сервисов Google Update.','Signed SHA-256 update checks without Google Update services.'))
+    const bu=makeEl('button',rU,'kr-cc-btn',L('Проверить обновления','Check updates'))
+    bu.type='button'
+    bu.onclick=async()=>{
+     setStatus(L('Проверяю обновления…','Checking updates…'))
+     const r=await netCall({op:'update-check'})
+     setStatus(r&&r.ok?(r.available?L('Доступна версия ','Update available: ')+r.latest:L('✓ Установлена последняя версия','✓ Already latest version')):L('Обновление недоступно офлайн','Update check unavailable'))
+    }
+   }
+
+   const c2=card(wrap,L('Независимость от сервисов Google и лицензии','Google Independence & Open-Source Licenses'))
+   const audit=makeEl('div',c2,'kr-cc-audit')
+   const items=[
+    [L('Удалено / скрыто из интерфейса:','Removed / hidden from UI:'),L('«Я и Google», «ИИ в Chrome» (Glic), промо синхронизации Google, кнопка AI Mode в адресной строке, страница первого запуска Chrome.','You & Google, Chrome AI (Glic), Google sync promos, Omnibox AI button, Chrome first-run welcome.')],
+    [L('Отключено по умолчанию:','Disabled by default:'),L('телеметрия и отчёты об ошибках в Google, встроенный вход в аккаунт Chrome (signin.allowed=false), Link Doctor при ошибках URL, отправка URL-статистики MSBB, сохранение CVC карт, фоновый режим после закрытия.','Google telemetry/crash reporting, browser sign-in, Link Doctor error pings, MSBB URL stats, card CVC storage, background mode.')],
+    [L('Сохранено ради безопасности и совместимости:','Retained for safety & compatibility:'),L('Safe Browsing, проверка TLS-сертификатов (включая НУЦ Минцифры), песочница Chromium, совместимость с Chrome Web Store, свободный доступ к YouTube, Google, Gmail и Gemini.','Safe Browsing, TLS/CA checks, Chromium sandbox, Chrome Web Store compatibility, full access to YouTube, Google, Gmail and Gemini.')]
+   ]
+   for(const [k,v] of items){
+    const d=makeEl('div',audit)
+    makeEl('strong',d,'',k+' ')
+    d.appendChild(document.createTextNode(v))
+   }
+   const acts=makeEl('div',c2,'kr-cc-actions')
+   const bl=makeEl('button',acts,'kr-cc-btn',L('Лицензии открытого ПО (Chromium Credits)','Open-Source Licenses (Chromium Credits)'))
+   bl.type='button';bl.onclick=()=>openUrl('chrome://credits')
+   const bv=makeEl('button',acts,'kr-cc-btn',L('Сведения о движке (chrome://version)','Engine Info (chrome://version)'))
+   bv.type='button';bv.onclick=()=>openUrl('chrome://version')
+  }
+
+  return wrap
+ }
+
+ function render(){
+  if(!root)return
+  const q=query.trim().toLowerCase()
+  const filtered=q?CATEGORIES.filter(c=>(c.ru+' '+c.en+' '+c.kw).toLowerCase().includes(q)):CATEGORIES
+  navEl.replaceChildren()
+  for(const c of filtered){
+   const b=makeEl('button',navEl,'kr-cc-tab'+(c.id===activeCat?' active':''))
+   b.type='button';b.dataset.cat=c.id
+   makeEl('span',b,'kr-cc-tab-ico',c.ico)
+   makeEl('span',b,'',L(c.ru,c.en))
+   b.onclick=()=>{
+    activeCat=c.id
+    render()
+   }
+  }
+  if(filtered.length&&!filtered.some(c=>c.id===activeCat)){
+   activeCat=filtered[0].id
+   navEl.querySelector('.kr-cc-tab')?.classList.add('active')
+  }
+  bodyEl.replaceChildren()
+  if(!filtered.length){
+   const empty=card(bodyEl,L('Ничего не найдено','Nothing found'))
+   makeEl('p',empty,'kr-cc-row-desc',L('Попробуй другой запрос, например: «VPN», «планеты», «пароли», «память» или «загрузки».','Try another query, e.g. VPN, planets, passwords, memory or downloads.'))
+   return
+  }
+  bodyEl.appendChild(renderCategory(activeCat))
+ }
+
+ function ensureUi(){
+  if(root)return
+  root=makeEl('div',document.body)
+  root.id='krControlCenter';root.hidden=true
+  const side=makeEl('aside',root,'kr-cc-side')
+  const brand=makeEl('div',side,'kr-cc-brand')
+  const bid=makeEl('div',brand,'kr-cc-brand-id')
+  makeEl('div',bid,'kr-cc-logo','✦')
+  const btxt=makeEl('div',bid)
+  makeEl('h1',btxt,'','KRbrowser')
+  makeEl('small',btxt,'',L('Центр управления','Control Center'))
+  const closeBtn=makeEl('button',brand,'kr-cc-close','×')
+  closeBtn.type='button';closeBtn.title=L('Закрыть (Esc)','Close (Esc)')
+  closeBtn.onclick=closeCenter
+
+  const sWrap=makeEl('div',side,'kr-cc-search')
+  makeEl('span',sWrap,'kr-cc-search-ico','⌕')
+  searchEl=makeEl('input',sWrap)
+  searchEl.type='search';searchEl.id='krCcSearch'
+  searchEl.placeholder=L('Поиск по настройкам…','Search settings…')
+  searchEl.oninput=()=>{query=searchEl.value;render()}
+
+  navEl=makeEl('div',side,'kr-cc-nav')
+  bodyEl=makeEl('main',root,'kr-cc-main')
+
+  document.addEventListener('keydown',e=>{
+   if(e.key==='Escape'&&root&&!root.hidden)closeCenter()
+  })
+ }
+
+ async function openCenter(cat){
+  ensureUi()
+  if(cat&&CATEGORIES.some(c=>c.id===cat))activeCat=cat
+  document.documentElement.classList.add('kr-cc-open')
+  window.krAtmosphere&&window.krAtmosphere.sync&&window.krAtmosphere.sync()
+  root.hidden=false
+  requestAnimationFrame(()=>root.classList.add('open'))
+  render()
+  await loadAll()
+  render()
+ }
+
+ function closeCenter(){
+  if(!root||root.hidden)return
+  root.classList.remove('open')
+  document.documentElement.classList.remove('kr-cc-open')
+  window.krAtmosphere&&window.krAtmosphere.sync&&window.krAtmosphere.sync()
+  setTimeout(()=>{if(root&&!root.classList.contains('open'))root.hidden=true},180)
+  if(location.hash.startsWith('#kr-')){
+   try{history.replaceState(null,'',location.pathname)}catch{}
+  }
+ }
+
+ window.krOpenControlCenter=openCenter
+ window.krCloseControlCenter=closeCenter
+
+ // Handle direct kr://settings, kr://vpn, kr://about, kr://worlds hash routing
+ function handleHash(){
+  const h=(location.hash||'').toLowerCase()
+  if(h==='#kr-settings'||h.startsWith('#kr-settings/')){
+   const sub=h.slice('#kr-settings'.length).replace(/^\//,'')
+   openCenter(sub||'profile')
+  }else if(h==='#kr-about'){
+   openCenter('about')
+  }else if(h==='#kr-vpn'){
+   // Open VPN dialog directly (or fallback to VPN category in Control Center)
+   setTimeout(()=>{
+    const btn=document.getElementById('krVpn')
+    if(btn)btn.click()
+    else openCenter('vpn')
+   },60)
+  }else if(h==='#kr-worlds'){
+   setTimeout(()=>{
+    if(window.krOpenAtmosphere)window.krOpenAtmosphere()
+    else openCenter('appearance')
+   },60)
+  }
+ }
+ window.addEventListener('hashchange',handleHash)
+ if(location.hash.startsWith('#kr-'))setTimeout(handleHash,20)
+})()

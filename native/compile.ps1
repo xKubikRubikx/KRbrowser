@@ -37,6 +37,8 @@ try{
   'obj/net/net/cert_verify_proc_builtin.obj',
   'obj/chrome/browser/download/impl/download_target_determiner.obj',
   'obj/chrome/browser/ui/webui/settings/impl/settings_localized_strings_provider.obj',
+  'obj/chrome/browser/ui/webui/settings/impl/settings_ui.obj',
+  'obj/components/url_formatter/url_formatter/url_fixer.obj',
   'obj/components/autofill/core/browser/browser/payments_autofill_table.obj',
   'obj/chrome/browser/sessions/impl/exit_type_service.obj',
   'obj/chrome/browser/prefs/util_impl/session_startup_pref.obj',
@@ -58,11 +60,17 @@ try{
    'obj/third_party/blink/common/common/navigation_params.obj',
    'obj/third_party/blink/renderer/modules/peerconnection/peerconnection/rtc_peer_connection.obj',
    'obj/third_party/blink/renderer/modules/webaudio/webaudio/offline_audio_context.obj',
+   'obj/third_party/blink/renderer/modules/webaudio/webaudio/analyser_node.obj',
    'obj/third_party/blink/renderer/modules/webgl/webgl/webgl_debug_renderer_info.obj',
    'obj/third_party/blink/renderer/modules/webgl/webgl/webgl_rendering_context_base.obj',
-   'obj/third_party/blink/renderer/modules/webgpu/webgpu/gpu.obj'
+   'obj/third_party/blink/renderer/modules/webgpu/webgpu/gpu.obj',
+   'obj/third_party/blink/renderer/modules/webgpu/webgpu/gpu_adapter.obj',
+   'obj/third_party/blink/renderer/modules/battery/battery/battery_manager.obj',
+   'obj/third_party/blink/renderer/modules/canvas/canvas/base_rendering_context_2d.obj',
+   'obj/third_party/blink/renderer/modules/netinfo/netinfo/network_information.obj',
+   'obj/third_party/blink/renderer/modules/speech/speech/speech_synthesis.obj'
  )
- $objects+=@('screen','media_values','dedicated_worker','frame_fetch_context','html_canvas_element','navigator_base','navigator_ua_data','offscreen_canvas','worker_global_scope')|ForEach-Object {"obj/third_party/blink/renderer/core/core/$_.obj"}
+ $objects+=@('screen','media_values','css_font_selector','local_dom_window','navigator','canvas_async_blob_creator','dedicated_worker','frame_fetch_context','html_canvas_element','navigator_base','navigator_ua_data','offscreen_canvas','worker_global_scope')|ForEach-Object {"obj/third_party/blink/renderer/core/core/$_.obj"}
  InvokeStage 'kr-objects' "autoninja -C out\KR -j 8 $($objects -join ' ')"
  InvokeStage 'kr-chrome' 'autoninja -C out\KR -j 8 chrome'
  if(!(Test-Path out/KR/chrome.exe)){throw 'No chrome.exe'}

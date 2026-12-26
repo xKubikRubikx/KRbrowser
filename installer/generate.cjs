@@ -1,5 +1,5 @@
 const fs=require('fs'),path=require('path'),crypto=require('crypto'),assert=require('assert/strict')
-const version=process.argv[2]||'2.1.0'
+const version=process.argv[2]||'3.0.0'
 assert(/^\d+\.\d+\.\d+$/.test(version))
 const base=path.resolve('release/KRbrowser-'+version+'-dev')
 const out=path.resolve('work/wix-local')
@@ -85,7 +85,7 @@ put(reg(client+'\\DefaultIcon','','[#KrLauncher],0'))
 put(reg(client+'\\shell\\open\\command','',command))
 put(reg(capabilities,'ApplicationName','KRbrowser'))
 put(reg(capabilities,'ApplicationIcon','[#KrLauncher],0'))
-put(reg(capabilities,'ApplicationDescription','Персональный браузер KRbrowser · Dark Liquid Matte'))
+put(reg(capabilities,'ApplicationDescription','Самостоятельный браузер KRbrowser · Singularity Design'))
 put(reg(capabilities+'\\StartMenu','StartMenuInternet','KRbrowser'))
 for(const protocol of ['http','https'])put(reg(capabilities+'\\URLAssociations',protocol,'KRbrowser.Url'))
 put(reg('RegisteredApplications','KRbrowser','Software\\'+capabilities))

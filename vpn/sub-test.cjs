@@ -86,6 +86,7 @@ async function startProxy(tag){
   console.log('Auto-import banner dismiss + persistence OK')
 
   // 2) Test VPN subscription URL import + country list + ping + 1-click country connect
+  await page.click('#krMenuToggle')
   await page.click('#krVpn')
   await page.waitForSelector('#krNetwork[open]')
   await page.waitForFunction(()=>!document.querySelector('#krNetwork footer button').disabled)

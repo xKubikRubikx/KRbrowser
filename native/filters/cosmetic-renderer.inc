@@ -17,44 +17,45 @@ void ChromeRenderFrameObserver::SetKrCosmeticFiltering(
     document.RemoveInsertedStyleSheet(kr_style_, blink::WebCssOrigin::kUser);
     kr_style_.Reset();
   } else if (enabled) {
-    static constexpr std::string_view kRules[] = {
+    // Cache assembled base cosmetic rules once per renderer process (zero per-navigation string rebuild)
+    static const std::string& kBaseCss = []() -> const std::string& {
+      static constexpr std::string_view kRules[] = {
 #include "chrome/renderer/kr_cosmetic.inc"
-    };
-    std::string css;
-    for (auto block : kRules) {
-      css.append(block);
-    }
-    // Yandex search places paid download promotions beside ordinary results.
-    // Match only paid title links. Never hide an organic result for including
-    // an unrelated tracking link further down the snippet.
+      };
+      static std::string* cached = new std::string();
+      size_t total = 0;
+      for (auto block : kRules) total += block.size();
+      cached->reserve(total);
+      for (auto block : kRules) cached->append(block);
+      return *cached;
+    }();
+
     const GURL page(document.Url());
     if (page.DomainIs("yandex.ru") || page.DomainIs("ya.ru")) {
-      css.append(
-          "li.serp-item:has(.OrganicTitle a[href^='https://yabs.yandex.ru/count/']),"
-          "li.serp-item:has(a.OrganicTitle-Link[href^='https://yabs.yandex.ru/count/']),"
-          "a[href^='https://yabs.yandex.ru/count/'],"
-          ".Distribution-SplashScreenModal,"
-          "[class*='DistributionSplashScreen'],"
-          "[class*='BrowserDistribution'],"
-          "[class*='DistSplashScreen'],"
-          "[class*='DistrSplash'],"
-          "[class*='BrowserPromo'],"
-          "[class*='CertWarning'],"
-          "[class*='CertModal'],"
-          ".Modal:has([class*='Distribution']),"
-          ".Modal:has(a[href*='browser.yandex']),"
-          ".Popup2:has([class*='Distribution']),"
-          ".Popup2:has(a[href*='browser.yandex']),"
-          ".SimplePopup:has([class*='Distribution']),"
-          "[role='dialog']:has(a[href*='browser.yandex']),"
-          "[data-name='bro']"
-          "{display:none!important}"
-          "html:has(.Distribution-SplashScreenModal),body:has(.Distribution-SplashScreenModal),"
-          "body:has(.Modal:has([class*='Distribution'])),body:has(.Modal:has(a[href*='browser.yandex']))"
-          "{overflow:auto!important}");
+      static const std::string& kYandexCss = []() -> const std::string& {
+        static std::string* yc = new std::string(kBaseCss);
+        // Fast direct selectors (no expensive top-level html:has/body:has full-DOM scans)
+        yc->append(
+            "li.serp-item:has(.OrganicTitle a[href^='https://yabs.yandex.ru/count/']),"
+            "li.serp-item:has(a.OrganicTitle-Link[href^='https://yabs.yandex.ru/count/']),"
+            "a[href^='https://yabs.yandex.ru/count/'],"
+            ".Distribution-SplashScreenModal,"
+            "[class*='DistributionSplashScreen'],"
+            "[class*='BrowserDistribution'],"
+            "[class*='DistSplashScreen'],"
+            "[class*='DistrSplash'],"
+            "[class*='BrowserPromo'],"
+            "[class*='CertWarning'],"
+            "[class*='CertModal'],"
+            "[data-name='bro']"
+            "{display:none!important}");
+        return *yc;
+      }();
+      kr_style_ = document.InsertStyleSheet(blink::WebString::FromLatin1(kYandexCss),
+                                            nullptr, blink::WebCssOrigin::kUser);
+    } else {
+      kr_style_ = document.InsertStyleSheet(blink::WebString::FromLatin1(kBaseCss),
+                                            nullptr, blink::WebCssOrigin::kUser);
     }
-    kr_style_ = document.InsertStyleSheet(blink::WebString::FromLatin1(css),
-                                           nullptr, blink::WebCssOrigin::kUser);
   }
 }
-

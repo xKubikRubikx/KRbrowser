@@ -51,8 +51,14 @@ sealed class Core:IDisposable {
         }
         var rules=new JsonArray();
         outbounds.Add(new JsonObject{["type"]="direct",["tag"]="local"});
-        rules.Add(new JsonObject{["ip_is_private"]=true,["action"]="route",["outbound"]="local"});
+        // Match only literal loopback/LAN hostnames or RFC1918 IP literals WITHOUT
+        // triggering local DNS resolution on remote domains (prevents VPN DNS leaks!).
         rules.Add(new JsonObject{["domain_suffix"]=new JsonArray("localhost","local"),["action"]="route",["outbound"]="local"});
+        rules.Add(new JsonObject{
+            ["ip_cidr"]=new JsonArray("127.0.0.0/8","::1/128","10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","169.254.0.0/16","fc00::/7","fe80::/10"),
+            ["domain_regex"]=new JsonArray("^$"),
+            ["action"]="route",["outbound"]="local"
+        });
         if(mode!="all"){
             var suffixes=new JsonArray();
             foreach(var s in domains.Select(x=>Links.Host(x.TrimStart('.'))).Distinct())suffixes.Add(s);
@@ -61,8 +67,21 @@ sealed class Core:IDisposable {
         }
         return new JsonObject{
             ["log"]=new JsonObject{["disabled"]=true},
+            ["dns"]=new JsonObject{
+                ["servers"]=new JsonArray(
+                    new JsonObject{["tag"]="vpn_dns",["type"]="https",["server"]="1.1.1.1",["detour"]=via},
+                    new JsonObject{["tag"]="bootstrap_dns",["type"]="udp",["server"]="1.1.1.1"}
+                ),
+                ["final"]="vpn_dns",
+                ["strategy"]="prefer_ipv4"
+            },
             ["inbounds"]=new JsonArray(new JsonObject{["type"]="mixed",["listen"]="127.0.0.1",["listen_port"]=port}),
-            ["outbounds"]=outbounds,["route"]=new JsonObject{["rules"]=rules,["final"]=mode=="only"?"local":via}
+            ["outbounds"]=outbounds,
+            ["route"]=new JsonObject{
+                ["rules"]=rules,
+                ["final"]=mode=="only"?"local":via,
+                ["default_domain_resolver"]="bootstrap_dns"
+            }
         };
     }
     Process Spawn(string verb){
