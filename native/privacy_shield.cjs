@@ -443,10 +443,15 @@ edit(render+'core/frame/screen.cc',[
     return gfx::Rect(KrScreenDimension(screen_info.rect.width(), 100),
                      KrScreenDimension(screen_info.rect.height(), 100));
   }
-  // Level 1: hide taskbar height & multi-monitor offsets by unifying availRect with rect.
-  gfx::Rect rect = (kr_lv >= 1 || !available)
-                       ? gfx::Rect(0, 0, screen_info.rect.width(), screen_info.rect.height())
-                       : screen_info.available_rect;`],
+  // Level 1: hide custom taskbar height & multi-monitor offsets using standard
+  // Windows taskbar inset (40px) so availHeight stays realistic (not headless).
+  gfx::Rect rect =
+      (kr_lv >= 1)
+          ? gfx::Rect(0, 0, screen_info.rect.width(),
+                      (available && screen_info.rect.height() > 480)
+                          ? screen_info.rect.height() - 40
+                          : screen_info.rect.height())
+          : (available ? screen_info.available_rect : screen_info.rect);`],
  [`  return GetScreenInfo().depth == 0
              ? unknown_color_depth
              : base::saturated_cast<unsigned>(GetScreenInfo().depth);`,
@@ -572,21 +577,12 @@ edit(render+'core/frame/navigator.cc',[
 }`]
 ],true)
 
-// Attach Sec-GPC: 1 header on subresources/fetch/XHR (respects per-site exceptions!)
-edit(render+'core/loader/frame_fetch_context.cc',[
- [`  const ClientHintsPreferences minimal_hints;
-  const ClientHintsPreferences& hints_preferences =
-      KrPrivacyLevel(document_->GetExecutionContext()) ? minimal_hints : GetClientHintsPreferences();`,
-  `  if (KrPrivacyGpc(document_->GetExecutionContext()) &&
-      (request.Url().ProtocolIs("http") || request.Url().ProtocolIs("https"))) {
-    request.SetHttpHeaderField(AtomicString("Sec-GPC"), AtomicString("1"));
-  }
-  const ClientHintsPreferences minimal_hints;
-  const ClientHintsPreferences& hints_preferences =
-      KrPrivacyLevel(document_->GetExecutionContext()) ? minimal_hints : GetClientHintsPreferences();`]
-])
+// NOTE: Do NOT attach Sec-GPC inside Blink FrameFetchContext (before CORS checks),
+// because Sec-GPC is not in Chromium's CORS-safelisted request-headers and would
+// break cross-origin fetch/XHR (including Cloudflare Turnstile & OAuth widgets).
+// Sec-GPC: 1 is attached cleanly post-CORS in NetworkServiceNetworkDelegate!
 
-// Also attach Sec-GPC: 1 on main-frame & network-level HTTP(S) requests
+// Attach Sec-GPC: 1 on HTTP(S) requests post-CORS in NetworkServiceNetworkDelegate
 edit('services/network/network_service_network_delegate.cc',[
  [`  MaybeTruncateReferrer(request, *effective_url);`,
   `  if (effective_url->SchemeIsHTTPOrHTTPS() &&

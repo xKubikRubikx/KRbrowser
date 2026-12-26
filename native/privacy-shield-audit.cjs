@@ -193,7 +193,7 @@ const sha=s=>crypto.createHash('sha256').update(String(s)).digest('hex').slice(0
   assert.equal(a1.hw.cores,8,'CPU standardized to 8 in Level 1')
   assert.equal(a1.hw.mem,8,'RAM standardized to 8 in Level 1')
   assert.equal(a1.scr.cd,24,'colorDepth standardized to 24')
-  assert.equal(a1.scr.ah,a1.scr.h,'availHeight hides taskbar')
+  assert.equal(a1.scr.ah,a1.scr.h-40,'availHeight uses standard 40px taskbar inset (no headless anomaly)')
   assert.equal(a1.battery.charging,true,'Battery charging standardized')
   assert.equal(a1.battery.level,1,'Battery level standardized to 1.0')
   assert.equal(a1.conn.eff,'4g','NetInfo effectiveType standardized')

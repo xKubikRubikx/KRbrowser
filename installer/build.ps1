@@ -1,4 +1,4 @@
-param([ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version='3.0.1')
+param([ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version='3.0.2')
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot\..").Path
 $local="$root\work\wix-local"
