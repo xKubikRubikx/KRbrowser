@@ -125,7 +125,10 @@ inline void KrFarbleCanvasPixels(ExecutionContext* context,
   if (level <= 0 || seed == 0) return;
   const int w = pixmap.width();
   const int h = pixmap.height();
-  if (w <= 0 || h <= 0 || !pixmap.writable_addr()) return;
+  // Never farble tiny technical/feature-detection canvases (e.g. 1x1..15x15
+  // colorSpace/alpha integrity checks used by Turnstile, Figma & web apps).
+  // Real fingerprinting canvases (BrowserLeaks 220x30, EFF, FPJS) are much larger.
+  if (w < 16 || h < 16 || (w * h) < 256 || !pixmap.writable_addr()) return;
   if (pixmap.info().bytesPerPixel() != 4) return;
   if (w > 4096 || h > 4096) return;
 
@@ -189,6 +192,7 @@ inline void KrFarbleBytePixels(ExecutionContext* context,
   const int level = KrPrivacyLevel(context);
   const uint64_t seed = KrPrivacySeed(context);
   if (level <= 0 || seed == 0 || bytes.size() < 4) return;
+  if (width < 16 || height < 16 || (width * height) < 256) return;
   const size_t pixels = bytes.size() / 4;
   const size_t target = level >= 2 ? 96 : 48;
   const size_t step = std::max<size_t>(1, pixels / target);

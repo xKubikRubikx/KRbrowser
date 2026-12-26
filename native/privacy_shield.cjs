@@ -594,8 +594,14 @@ edit('services/network/network_service_network_delegate.cc',[
 
 // ============================================================================
 // 11. UA & Client Hints Consistency: keep low-entropy Sec-CH-UA aligned with UA,
-//     strip ONLY high-entropy hints in private modes.
+//     strip high-entropy HTTP hints in Level 1-2, and keep JS getHighEntropyValues
+//     consistent with UA (Win64; x64) in Level 1 (block only in Level 2).
 // ============================================================================
+edit(render+'core/frame/navigator_ua_data.cc',[
+ ['  if (KrPrivacyLevel(execution_context) >= 1) return false;',
+  '  if (KrPrivacyLevel(execution_context) >= 2) return false;']
+])
+
 edit('components/client_hints/browser/client_hints.cc',[
  [`    if (level>0) return;`,
   `    if (level > 0) {
