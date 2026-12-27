@@ -26,11 +26,11 @@ const put=x=>xml.push(x)
 put(`<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
 <Package Name="KRbrowser" Manufacturer="Kubik Rubik" Version="${version}" Language="1049" Codepage="1251" Scope="perUser" UpgradeCode="EBA0D30C-5FB5-49CF-A8E9-44C4747E679F" InstallerVersion="500">
 <SummaryInformation Description="KRbrowser · Твой интернет. Твои правила." Manufacturer="Kubik Rubik" Codepage="1251" />
-<MajorUpgrade DowngradeErrorMessage="Уже установлена более новая версия KRbrowser." Schedule="afterInstallInitialize" />
+<MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="Уже установлена более новая версия KRbrowser." Schedule="afterInstallInitialize" />
 <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 <Icon Id="KR.ico" SourceFile="${esc(path.resolve('logo.ico'))}" />
 <Property Id="ARPPRODUCTICON" Value="KR.ico" />
-<Property Id="ARPHELPLINK" Value="https://github.com/" />
+<Property Id="ARPHELPLINK" Value="https://github.com/xKubikRubikx/KRbrowser" />
 <Property Id="CMDLINE_INSTALLFOLDER" Secure="yes" />
 <Property Id="SAVED_INSTALLFOLDER" Secure="yes">
   <RegistrySearch Id="FindSavedInstallFolder" Root="HKCU" Key="Software\\Kubik Rubik\\KRbrowser" Name="InstallFolder" Type="raw" />
