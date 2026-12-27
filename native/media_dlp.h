@@ -19,9 +19,11 @@
 #include "chrome/browser/platform_util.h"
 #include "chrome/common/chrome_isolated_world_ids.h"
 #include "content/public/common/referrer.h"
+#include "net/cookies/site_for_cookies.h"
 // KR_DLP_CLASS
 class KrDlp final : public content::WebContentsObserver,
                     public content::WebContentsUserData<KrDlp> {
+  struct SharedState;
  public:
   inline static constexpr int kUserDataKey = 0;
   explicit KrDlp(content::WebContents* tab)
@@ -126,12 +128,20 @@ class KrDlp final : public content::WebContentsObserver,
       return;
     }
     const bool direct = rest.substr(c1 + 1, c2 - c1 - 1) == "1";
-    const std::string decoded = base::UnescapeURLComponent(
-        rest.substr(c2 + 1),
-        base::UnescapeRule::SPACES | base::UnescapeRule::PATH_SEPARATORS |
-            base::UnescapeRule::URL_SPECIAL_CHARS_EXCEPT_PATH_SEPARATORS |
-            base::UnescapeRule::NORMAL);
-    const GURL target(decoded);
+    const size_t c3 = rest.find(':', c2 + 1);
+    const std::string raw_url = c3 == std::string::npos
+                                    ? rest.substr(c2 + 1)
+                                    : rest.substr(c2 + 1, c3 - c2 - 1);
+    const std::string raw_title =
+        c3 == std::string::npos ? std::string() : rest.substr(c3 + 1);
+    const auto unesc = [](const std::string& s) {
+      return base::UnescapeURLComponent(
+          s, base::UnescapeRule::SPACES | base::UnescapeRule::PATH_SEPARATORS |
+                 base::UnescapeRule::URL_SPECIAL_CHARS_EXCEPT_PATH_SEPARATORS |
+                 base::UnescapeRule::NORMAL);
+    };
+    const GURL target(unesc(raw_url));
+    const std::string title = unesc(raw_title);
     if (!target.is_valid() || !target.SchemeIsHTTPOrHTTPS() ||
         target.has_username() || target.has_password() || target.spec().size() > 2048) {
       return;
@@ -144,12 +154,17 @@ class KrDlp final : public content::WebContentsObserver,
       NotifyOverlay("done", ru ? "Сохраняется в Загрузки" : "Saving to Downloads");
       return;
     }
+    if (direct && mode == 5) {
+      StartDirectMp3(target, title);
+      return;
+    }
     StartUrl(target, mode);
   }
 
   void WebContentsDestroyed() override { Cancel(); }
 
   void Cancel() {
+    direct_loader_.reset();
     if (active_state_) {
       active_state_->KillAll();
       active_state_.reset();
@@ -173,10 +188,245 @@ class KrDlp final : public content::WebContentsObserver,
                             platform_util::OpenOperationCallback());
   }
 
+  static std::u16string SanitizeTrackFilename(const std::string& utf8,
+                                              const GURL& fallback_url) {
+    std::u16string s = base::UTF8ToUTF16(utf8);
+    std::u16string out;
+    out.reserve(s.size());
+    for (char16_t c : s) {
+      if (c < 32 || c == u'\\' || c == u'/' || c == u':' || c == u'*' ||
+          c == u'?' || c == u'"' || c == u'<' || c == u'>' || c == u'|') {
+        out.push_back(u' ');
+      } else {
+        out.push_back(c);
+      }
+    }
+    base::TrimWhitespace(out, base::TRIM_ALL, &out);
+    while (!out.empty() && (out.back() == u'.' || out.back() == u' ')) {
+      out.pop_back();
+    }
+    if (out.size() > 90) out.resize(90);
+    if (out.empty()) {
+      std::string stem = fallback_url.ExtractFileName();
+      auto dot = stem.rfind('.');
+      if (dot != std::string::npos) stem = stem.substr(0, dot);
+      out = base::UTF8ToUTF16(stem.empty() ? "audio" : stem);
+    }
+    return out;
+  }
+
+  static bool IsSingleMediaPage(const GURL& url) {
+    const std::string p = base::ToLowerASCII(url.path());
+    const std::string q = base::ToLowerASCII(url.query());
+    if (url.DomainIs("youtube.com") || url.DomainIs("youtu.be")) {
+      return q.find("v=") != std::string::npos || p.starts_with("/shorts/") ||
+             url.DomainIs("youtu.be");
+    }
+    if (url.DomainIs("vk.com") || url.DomainIs("vk.ru") || url.DomainIs("vkvideo.ru")) {
+      return p.find("video") != std::string::npos || p.find("clip") != std::string::npos;
+    }
+    if (url.DomainIs("rutube.ru")) return p.find("/video/") != std::string::npos;
+    return false;
+  }
+
   // mode: 0 = best MP4, 1 = 720p MP4, 2 = audio M4A, 4 = audio MP3
   void Start(int mode) {
     if (!web_contents()) return;
-    StartUrl(web_contents()->GetLastCommittedURL(), mode);
+    const GURL& page_url = web_contents()->GetLastCommittedURL();
+    // On list/dashboard pages (e.g. Suno /create, AI music lists) where KrMedia already
+    // caught a direct audio/video file, convert the top caught file directly via Chromium + FFmpeg.
+    if (mode == 4 && !IsSingleMediaPage(page_url)) {
+      if (auto* media = KrMedia::FromWebContents(web_contents())) {
+        for (const auto& item : media->items()) {
+          if (item.stream.empty()) {
+            StartDirectMp3(item.url, base::UTF16ToUTF8(web_contents()->GetTitle()));
+            return;
+          }
+        }
+      }
+    }
+    StartUrl(page_url, mode);
+  }
+
+  void StartDirectMp3(const GURL& target, const std::string& title_utf8) {
+    if (busy() || !web_contents()) return;
+    if (!target.is_valid() || !target.SchemeIsHTTPOrHTTPS() ||
+        target.has_username() || target.has_password()) {
+      return;
+    }
+    const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
+    auto* profile = Profile::FromBrowserContext(web_contents()->GetBrowserContext());
+    if (!profile) return;
+    last_dir_ = DownloadPrefs::FromBrowserContext(profile)->DownloadPath();
+    last_audio_ = true;
+    state_ = "downloading";
+    message_ = ru ? u"Скачиваю и конвертирую в MP3…" : u"Downloading & converting to MP3…";
+    NotifyOverlay("downloading", base::UTF16ToUTF8(message_));
+    callbacks_.Notify();
+
+    const GURL page_url = web_contents()->GetLastCommittedURL();
+    auto req = std::make_unique<network::ResourceRequest>();
+    req->url = target;
+    req->method = "GET";
+    req->credentials_mode = network::mojom::CredentialsMode::kInclude;
+    req->redirect_mode = network::mojom::RedirectMode::kFollow;
+    if (page_url.is_valid() && page_url.SchemeIsHTTPOrHTTPS()) {
+      req->referrer = page_url;
+      req->request_initiator = url::Origin::Create(page_url);
+      req->site_for_cookies = net::SiteForCookies::FromUrl(page_url);
+    }
+    static constexpr net::NetworkTrafficAnnotationTag kTag =
+        net::DefineNetworkTrafficAnnotation("kr_media_direct_mp3", R"(
+          semantics {
+            sender: "KRbrowser Media Hunter"
+            description: "Downloads user-selected audio track via profile network stack for local FFmpeg MP3 conversion."
+            trigger: "Explicit click on Download MP3 button by the user."
+            data: "None."
+            destination: WEBSITE
+          }
+          policy {
+            cookies_allowed: YES
+            cookies_store: "user"
+            setting: "User-initiated download."
+            policy_exception_justification: "Direct user action."
+          })");
+    direct_loader_ = network::SimpleURLLoader::Create(std::move(req), kTag);
+    direct_loader_->SetTimeoutDuration(base::Minutes(5));
+    auto factory = profile->GetDefaultStoragePartition()
+                       ->GetURLLoaderFactoryForBrowserProcess();
+    const std::u16string safe_name = SanitizeTrackFilename(title_utf8, target);
+    const bool already_mp3 = base::ToLowerASCII(target.path()).ends_with(".mp3");
+    direct_loader_->DownloadToTempFile(
+        factory.get(),
+        base::BindOnce(&KrDlp::OnDirectMp3Downloaded, weak_.GetWeakPtr(),
+                       last_dir_, safe_name, already_mp3),
+        256 * 1024 * 1024);
+  }
+
+  void OnDirectMp3Downloaded(base::FilePath out_dir,
+                             std::u16string safe_name,
+                             bool already_mp3,
+                             base::FilePath temp_path) {
+    direct_loader_.reset();
+    if (state_ != "downloading") {
+      if (!temp_path.empty()) {
+        base::ThreadPool::PostTask(
+            FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
+            base::BindOnce(base::IgnoreResult(&base::DeleteFile), temp_path));
+      }
+      return;
+    }
+    const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
+    if (temp_path.empty()) {
+      state_ = "error";
+      message_ = ru ? u"Не удалось загрузить аудиофайл." : u"Failed to download audio file.";
+      NotifyOverlay("error", base::UTF16ToUTF8(message_));
+      callbacks_.Notify();
+      return;
+    }
+    base::FilePath exe_dir;
+    if (!base::PathService::Get(base::DIR_EXE, &exe_dir)) {
+      state_ = "error";
+      message_ = ru ? u"Ошибка пути программы." : u"Executable path error.";
+      NotifyOverlay("error", base::UTF16ToUTF8(message_));
+      callbacks_.Notify();
+      return;
+    }
+    base::FilePath ffmpeg = exe_dir.AppendASCII("Media").AppendASCII("ffmpeg.exe");
+    auto shared = base::MakeRefCounted<SharedState>();
+    active_state_ = shared;
+    auto ui_runner = base::SingleThreadTaskRunner::GetCurrentDefault();
+    base::ThreadPool::PostTask(
+        FROM_HERE,
+        {base::MayBlock(), base::WithBaseSyncPrimitives(), base::TaskPriority::USER_VISIBLE},
+        base::BindOnce(&KrDlp::ConvertTempToMp3Worker, weak_.GetWeakPtr(), ui_runner,
+                       std::move(ffmpeg), std::move(temp_path), std::move(out_dir),
+                       std::move(safe_name), already_mp3, std::move(shared)));
+  }
+
+  static void ConvertTempToMp3Worker(
+      base::WeakPtr<KrDlp> self,
+      scoped_refptr<base::SingleThreadTaskRunner> ui_runner,
+      base::FilePath ffmpeg_exe,
+      base::FilePath temp_path,
+      base::FilePath out_dir,
+      std::u16string safe_name,
+      bool already_mp3,
+      scoped_refptr<SharedState> state) {
+    base::FilePath dest = base::GetUniquePath(
+        out_dir.Append(base::AsWString(safe_name) + L".mp3"));
+    if (dest.empty()) {
+      dest = out_dir.Append(L"audio.mp3");
+    }
+    if (already_mp3) {
+      bool moved = base::Move(temp_path, dest);
+      if (!moved) {
+        moved = base::CopyFile(temp_path, dest);
+        base::DeleteFile(temp_path);
+      }
+      ui_runner->PostTask(
+          FROM_HERE, base::BindOnce(&KrDlp::OnFinished, self, state, moved ? 0 : -1));
+      return;
+    }
+    if (!base::PathExists(ffmpeg_exe)) {
+      base::DeleteFile(temp_path);
+      ui_runner->PostTask(FROM_HERE, base::BindOnce(&KrDlp::OnFinished, self, state, -3));
+      return;
+    }
+    base::CommandLine cmd(ffmpeg_exe);
+    cmd.AppendArg("-hide_banner");
+    cmd.AppendArg("-loglevel");
+    cmd.AppendArg("error");
+    cmd.AppendArg("-y");
+    cmd.AppendArg("-i");
+    cmd.AppendArgPath(temp_path);
+    cmd.AppendArg("-vn");
+    cmd.AppendArg("-c:a");
+    cmd.AppendArg("libmp3lame");
+    cmd.AppendArg("-q:a");
+    cmd.AppendArg("0");
+    cmd.AppendArgPath(dest);
+
+    base::win::ScopedHandle job(::CreateJobObjectW(nullptr, nullptr));
+    if (job.is_valid()) {
+      JOBOBJECT_EXTENDED_LIMIT_INFORMATION info = {};
+      info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+      ::SetInformationJobObject(job.get(), JobObjectExtendedLimitInformation,
+                                &info, sizeof(info));
+    }
+    base::LaunchOptions opts;
+    opts.start_hidden = true;
+    base::Process proc = base::LaunchProcess(cmd, opts);
+    int exit_code = -1;
+    if (proc.IsValid()) {
+      if (job.is_valid()) ::AssignProcessToJobObject(job.get(), proc.Handle());
+      {
+        base::AutoLock guard(state->lock);
+        if (state->cancelled) {
+          if (job.is_valid()) ::TerminateJobObject(job.get(), 1);
+          proc.Terminate(1, false);
+          base::DeleteFile(temp_path);
+          base::DeleteFile(dest);
+          ui_runner->PostTask(FROM_HERE, base::BindOnce(&KrDlp::OnFinished, self, state, -2));
+          return;
+        }
+        state->job = std::move(job);
+        state->proc = proc.Duplicate();
+      }
+      proc.WaitForExit(&exit_code);
+      {
+        base::AutoLock guard(state->lock);
+        if (state->job.is_valid()) {
+          ::TerminateJobObject(state->job.get(), 0);
+          state->job.Close();
+        }
+        if (state->proc.IsValid()) state->proc.Close();
+        if (state->cancelled) exit_code = -2;
+      }
+    }
+    base::DeleteFile(temp_path);
+    if (exit_code != 0) base::DeleteFile(dest);
+    ui_runner->PostTask(FROM_HERE, base::BindOnce(&KrDlp::OnFinished, self, state, exit_code));
   }
 
   void StartUrl(const GURL& url, int mode) {
@@ -219,6 +469,10 @@ class KrDlp final : public content::WebContentsObserver,
     cmd.AppendArg("--no-warnings");
     cmd.AppendArg("--ffmpeg-location");
     cmd.AppendArgPath(media_dir);
+    if (web_contents() && web_contents()->GetLastCommittedURL().SchemeIsHTTPOrHTTPS()) {
+      cmd.AppendArg("--referer");
+      cmd.AppendArg(web_contents()->GetLastCommittedURL().spec());
+    }
     if (!proxy_arg.empty()) {
       cmd.AppendArg("--proxy");
       cmd.AppendArg(proxy_arg);
@@ -482,6 +736,7 @@ class KrDlp final : public content::WebContentsObserver,
   std::u16string message_;
   bool last_audio_ = false;
   base::FilePath last_dir_;
+  std::unique_ptr<network::SimpleURLLoader> direct_loader_;
   scoped_refptr<SharedState> active_state_;
   base::CallbackListSubscription media_sub_;
   base::RepeatingClosureList callbacks_;

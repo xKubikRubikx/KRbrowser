@@ -398,8 +398,9 @@
     return { kind: isAudio ? 'audio' : 'video', url: location.href, direct: false, label: (document.title || location.hostname).slice(0, 40) };
   }
 
-  function sendReq(mode, direct, url) {
-    const payload = '__KR_DLP__:' + nonce + ':' + mode + ':' + (direct ? '1' : '0') + ':' + encodeURIComponent(url || '');
+  function sendReq(mode, direct, url, title) {
+    const payload = '__KR_DLP__:' + nonce + ':' + mode + ':' + (direct ? '1' : '0') + ':' +
+      encodeURIComponent(url || '') + (title ? ':' + encodeURIComponent(title) : '');
     console.debug(payload);
   }
 
@@ -463,17 +464,19 @@
         statusState = 'downloading';
         statusText = '';
         renderPill();
-        sendReq(mode, direct, activeTarget.url);
+        sendReq(mode, direct, activeTarget.url, activeTarget.label || '');
       };
       menu.appendChild(b);
     };
 
     if (activeTarget.kind === 'audio') {
       if (activeTarget.direct) {
-        addOpt(L('♪ Скачать этот трек', '♪ Download this track'), activeTarget.ext || 'AUDIO', 3, true);
+        addOpt(L('♪ Скачать MP3', '♪ Download MP3'), 'MP3', 5, true);
+        addOpt(L('♪ Скачать оригинал', '♪ Download original'), activeTarget.ext || 'AUDIO', 3, true);
+      } else {
+        addOpt(L('♪ Скачать MP3', '♪ Download MP3'), 'MP3', 4, false);
+        addOpt(L('♪ Скачать M4A', '♪ Download M4A'), 'M4A', 2, false);
       }
-      addOpt(L('♪ Сохранить в MP3', '♪ Save as MP3'), 'MP3', 4, false);
-      addOpt(L('♪ Сохранить в M4A', '♪ Save as M4A'), 'M4A', 2, false);
     } else {
       if (activeTarget.direct) {
         addOpt(L('↓ Скачать это видео', '↓ Download this video'), 'MP4', 3, true);
