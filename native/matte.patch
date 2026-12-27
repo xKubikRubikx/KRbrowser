@@ -158,7 +158,7 @@ index eb4c423198..1aecb98098 100644
        }
      }
  
-+    // KRbrowser Orbital Glass: sleek rounded-glass tab with calm breathing inset.
++    // KR4: retain the full hit target and the flat edges inside split groups.
 +    if (path_type != TabStyle::PathType::kHitTest) {
 +      const float v_inset = 3.0f * scale;
 +      const float h_inset = 3.0f * scale;
@@ -168,7 +168,7 @@ index eb4c423198..1aecb98098 100644
 +        left += h_inset;
 +        right -= h_inset;
 +      }
-+      const float r = std::min(10.0f * scale, tab_height * 0.42f);
++      const float r = 0.5f * std::min(tab_height, right - left);
 +      if (top_left_corner_radius > 0) {
 +        top_left_corner_radius = bottom_left_corner_radius = r;
 +      }
@@ -180,11 +180,11 @@ index eb4c423198..1aecb98098 100644
      // Radii are clockwise from top left.
      const SkVector radii[4] = {
          SkVector(top_left_corner_radius, top_left_corner_radius),
-@@ -787,6 +808,100 @@ void HorizontalTabStyleViews::PaintTabBackgroundFill(
+@@ -787,6 +808,97 @@ void HorizontalTabStyleViews::PaintTabBackgroundFill(
                       flags);
    }
  
-+  // KRbrowser Orbital Glass Final: volumetric frosted active tab, top reflection & light drop.
++  // KR4: champagne highlights over smoked glass (Saturn prototype).
 +  if (!fill_id && !fill_path.isEmpty()) {
 +    const auto bounds = fill_path.getBounds();
 +    const SkPoint axis[] = {{0.f, bounds.top()}, {0.f, bounds.bottom()}};
@@ -198,27 +198,30 @@ index eb4c423198..1aecb98098 100644
 +      canvas->DrawPath(fill_path, drop_sh);
 +      canvas->Restore();
 +
-+      // Volumetric frosted obsidian-glass depth gradient
-+      const SkColor4f stops[] = {{0.185f, 0.265f, 0.360f, 0.64f},
-+                                 {0.105f, 0.160f, 0.232f, 0.46f},
-+                                 {0.052f, 0.082f, 0.128f, 0.56f}};
-+      const SkScalar offsets[] = {0.f, 0.44f, 1.f};
++      // Keep the label area dark between the two reflected edges.
++      const SkColor4f stops[] = {{0.53f, 0.46f, 0.39f, 0.77f},
++                                 {0.25f, 0.22f, 0.20f, 0.87f},
++                                 {0.10f, 0.09f, 0.09f, 0.92f},
++                                 {0.19f, 0.15f, 0.12f, 0.89f},
++                                 {0.56f, 0.36f, 0.17f, 0.69f}};
++      const SkScalar offsets[] = {0.f, 0.15f, 0.55f, 0.86f, 1.f};
 +      cc::PaintFlags finish;
 +      finish.setAntiAlias(true);
 +      finish.setShader(cc::PaintShader::MakeLinearGradient(
-+          axis, stops, offsets, 3, SkTileMode::kClamp));
++          axis, stops, offsets, 5, SkTileMode::kClamp));
 +      canvas->DrawPath(fill_path, finish);
 +
 +      // Delicate specular glass perimeter rim
-+      const SkColor4f rim_stops[] = {{0.80f, 0.93f, 1.f, 0.36f},
-+                                     {0.42f, 0.60f, 0.76f, 0.14f}};
-+      const SkScalar rim_offsets[] = {0.f, 1.f};
++      const SkColor4f rim_stops[] = {{1.f, 0.92f, 0.79f, 0.86f},
++                                     {1.f, 0.80f, 0.56f, 0.29f},
++                                     {1.f, 0.70f, 0.35f, 0.85f}};
++      const SkScalar rim_offsets[] = {0.f, 0.56f, 1.f};
 +      cc::PaintFlags rim;
 +      rim.setAntiAlias(true);
 +      rim.setStyle(cc::PaintFlags::kStroke_Style);
 +      rim.setStrokeWidth(1.0f * scale);
 +      rim.setShader(cc::PaintShader::MakeLinearGradient(
-+          axis, rim_stops, rim_offsets, 2, SkTileMode::kClamp));
++          axis, rim_stops, rim_offsets, 3, SkTileMode::kClamp));
 +      canvas->DrawPath(fill_path, rim);
 +
 +      // Signature Orbital Glass thin luminous top reflection edge
@@ -227,10 +230,10 @@ index eb4c423198..1aecb98098 100644
 +        const float y_top = bounds.top() + 0.75f * scale;
 +        const SkPoint h_axis[] = {{bounds.left() + pad_x, y_top},
 +                                  {bounds.right() - pad_x, y_top}};
-+        const SkColor4f hi_stops[] = {{0.66f, 0.88f, 1.f, 0.0f},
-+                                      {0.88f, 0.96f, 1.f, 0.82f},
-+                                      {0.66f, 0.88f, 1.f, 0.0f}};
-+        const SkScalar hi_pos[] = {0.f, 0.5f, 1.f};
++        const SkColor4f hi_stops[] = {{1.f, 0.85f, 0.63f, 0.f},
++                                      {1.f, 0.96f, 0.86f, 0.91f},
++                                      {1.f, 0.85f, 0.63f, 0.f}};
++        const SkScalar hi_pos[] = {0.f, 0.32f, 1.f};
 +        cc::PaintFlags hi;
 +        hi.setAntiAlias(true);
 +        hi.setStyle(cc::PaintFlags::kStroke_Style);
@@ -241,23 +244,17 @@ index eb4c423198..1aecb98098 100644
 +                         gfx::PointF(bounds.right() - pad_x, y_top), hi);
 +      }
 +
-+      // Signature luminous orbital drop tucked cleanly on left edge of active tab
-+      if (bounds.width() >= 76.0f * scale) {
-+        const float cx = bounds.left() + 7.2f * scale;
-+        const float cy = (bounds.top() + bounds.bottom()) * 0.5f;
-+        const SkColor4f halo_stops[] = {{0.36f, 0.76f, 1.f, 0.52f},
-+                                        {0.36f, 0.76f, 1.f, 0.0f}};
-+        const SkScalar halo_pos[] = {0.f, 1.f};
-+        cc::PaintFlags drop_halo;
-+        drop_halo.setAntiAlias(true);
-+        drop_halo.setShader(cc::PaintShader::MakeRadialGradient(
-+            {cx, cy}, 6.5f * scale, halo_stops, halo_pos, 2, SkTileMode::kClamp));
-+        canvas->DrawCircle(gfx::PointF(cx, cy), 6.5f * scale, drop_halo);
-+
-+        cc::PaintFlags drop_core;
-+        drop_core.setAntiAlias(true);
-+        drop_core.setColor(SkColorSetARGB(245, 146, 222, 255));
-+        canvas->DrawCircle(gfx::PointF(cx, cy), 2.15f * scale, drop_core);
++      // A clipped reflection along the lower edge leaves the favicon clear.
++      if (bounds.width() >= 48.f * scale) {
++        const SkPoint center = {bounds.centerX(), bounds.bottom() + 8.f * scale};
++        const SkColor4f glint[] = {{1.f, 0.76f, 0.40f, 0.50f},
++                                   {1.f, 0.58f, 0.18f, 0.f}};
++        const SkScalar pos[] = {0.f, 1.f};
++        cc::PaintFlags reflected;
++        reflected.setAntiAlias(true);
++        reflected.setShader(cc::PaintShader::MakeRadialGradient(
++            center, 19.f * scale, glint, pos, 2, SkTileMode::kClamp));
++        canvas->DrawPath(fill_path, reflected);
 +      }
 +    } else if (hovered) {
 +      const SkColor4f hover_stops[] = {{0.70f, 0.86f, 0.98f, 0.09f},
@@ -273,7 +270,7 @@ index eb4c423198..1aecb98098 100644
 +      hrim.setAntiAlias(true);
 +      hrim.setStyle(cc::PaintFlags::kStroke_Style);
 +      hrim.setStrokeWidth(1.0f * scale);
-+      hrim.setColor(SkColorSetARGB(40, 168, 223, 245));
++      hrim.setColor(SkColorSetARGB(52, 245, 217, 180));
 +      canvas->DrawPath(fill_path, hrim);
 +    }
 +  }

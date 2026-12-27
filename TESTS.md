@@ -216,3 +216,4 @@ work/msi070.log проверил 281 файл и 2 ярлыка. MSI SHA256 A7CA
 
 ## KR4 · первый проход
 node native/assemble.cjs --stage прошёл, изменились home.js и ui.css. Локальный work/kr4preview.cjs подставил их в копию resources.pak KRbrowser 3.2.11 на отдельном профиле. Проверены отображение Сатурна при 1440×850 и переключение на Землю. Полной сборки и проверки нативной рамки ещё не было.
+KR4, вкладка — node native/assemble.cjs --stage успешно. Clang-cl собрал horizontal_tab_style_views.cc из work/shield-check с флагами GN out/KR в отдельный work/kr4-tabs.obj. Линковка и визуальная проверка рамки ещё не выполнены.
