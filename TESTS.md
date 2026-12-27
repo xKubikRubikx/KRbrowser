@@ -136,3 +136,15 @@ work/msi070.log проверил 281 файл и 2 ярлыка. MSI SHA256 A7CA
   - `KRbrowser-Portable-3.1.0-x64.zip` (`73594405354E3DA38EAA7539340A84B602B5A7522387870CE30DE1F84B92AEA8`), `KRbrowser.exe` FileVersion `3.1.0.0`.
   - MSI audit (`0B1BEDF8B1EB112374876960D8AFB1F2CC23C643F08E5697EE47E63023717D8A`): 280 файлов, все хеши, `perUser`, 2 ярлыка.
   - `dist/KRbrowser-Setup-3.1.0-x64.exe` (265.7 MiB, `8EFA264D9E10FA0A39614EC347533FB272182A9725E459401860928E9E248CC9`, FileVersion `3.1.0.0`).
+
+
+## 27 декабря 2026 (3.1.1 — Кнопка скачивания на каждом видео + 1-клик перевод)
+- `node native/assemble.cjs --apply --test`: детерминированная реконструкция 139 файлов, 0 расхождений — PASS.
+- `node native/smoke.cjs`: запуск нативного `chrome.exe` (`3.1.1`) и сохранение табло — PASS.
+- Живой тест двух новых функций на нативном `chrome.exe`:
+  - **Кнопка `↓ Скачать` на каждом видео в ленте**: на странице с двумя `<video>` (`clip1.webm` и `clip2.webm`) наведение на видео №2 показало плавающую кнопку Orbital Glass в его правом верхнем углу, клик открыл меню качества и скачал именно `clip2.webm` (`DOWNLOAD_EVENT: clip2.webm`, `clip1.webm` не затронут) — PASS.
+  - **Перевод выделенного текста в 1 клик**: тройной клик по русскому абзацу → нажатие `Перевести` без дополнительных подтверждений → получен реальный перевод `Stop wasting time learning how to write prompts: just feed it these 7 open projects from GitHub and let it evolve and work on its own` + кнопка `Копировать` (`HAS_COPY:True`) — PASS.
+- Упаковка и аудит 3.1.1:
+  - `KRbrowser-Portable-3.1.1-x64.zip` (326.1 MiB, `807A1A458AB99DD8CC47AB4075E8305BE13A9713FDE3DECEE429CDB8C9A276C0`), `KRbrowser.exe` FileVersion `3.1.1.0`.
+  - MSI audit (`AA7028FF6D69B03E807BC58782EFECB43840ED3A75618E1D67F999AAB6D9F1FA`): 280 файлов, все хеши, `perUser`, 2 ярлыка.
+  - `dist/KRbrowser-Setup-3.1.1-x64.exe` (265.7 MiB, `2FE9EC6D25B4B6E46385D7E9A42AA7EAC5F605514B71EFEB68EB383D6A94092D`, FileVersion `3.1.1.0`).

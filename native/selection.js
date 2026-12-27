@@ -23,7 +23,7 @@
       !['','off','on'].includes(node.autocomplete))) return null;
   const text = field ? node.value.slice(node.selectionStart,node.selectionEnd) : sel.toString();
   if (!text.trim() || !/\p{L}/u.test(text) || /(?:\d[\s-]*){6}|\b(?:sk-|eyJ|Bearer\s)|[\w.+-]+@[\w.-]+\./i.test(text) ||
-      new TextEncoder().encode(text).length > 500) return null;
+      text.length > 2000) return null;
   const editable = (field && !node.disabled && !node.readOnly) || (rich && node.contains(range.commonAncestorContainer));
   if (action === 'replace') {
     const old = globalThis.__krSelection;

@@ -8,12 +8,17 @@
 #include "base/path_service.h"
 #include "base/process/launch.h"
 #include "base/process/process.h"
+#include "base/strings/escape.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/synchronization/lock.h"
 #include "base/task/thread_pool.h"
+#include "base/uuid.h"
 #include "base/win/scoped_handle.h"
 #include "chrome/browser/download/download_prefs.h"
 #include "chrome/browser/platform_util.h"
+#include "chrome/common/chrome_isolated_world_ids.h"
+#include "content/public/common/referrer.h"
 // KR_DLP_CLASS
 class KrDlp final : public content::WebContentsObserver,
                     public content::WebContentsUserData<KrDlp> {
@@ -58,11 +63,75 @@ class KrDlp final : public content::WebContentsObserver,
   }
 
   void PrimaryPageChanged(content::Page&) override {
+    overlay_nonce_.clear();
     if (!busy()) {
       state_.clear();
       message_.clear();
     }
     callbacks_.Notify();
+  }
+
+  void DidFinishLoad(content::RenderFrameHost* frame, const GURL& url) override {
+    if (web_contents() && frame == web_contents()->GetPrimaryMainFrame() &&
+        url.SchemeIsHTTPOrHTTPS()) {
+      InjectOverlay(frame);
+    }
+  }
+
+  void MediaStartedPlaying(const MediaPlayerInfo& info, const content::MediaPlayerId&) override {
+    if (info.has_video && web_contents()) {
+      auto* frame = web_contents()->GetPrimaryMainFrame();
+      if (frame && frame->GetLastCommittedURL().SchemeIsHTTPOrHTTPS()) {
+        InjectOverlay(frame);
+      }
+    }
+  }
+
+  void OnDidAddMessageToConsole(
+      content::RenderFrameHost* source_frame,
+      blink::mojom::ConsoleMessageLevel,
+      const std::u16string& message,
+      int32_t,
+      const std::u16string&,
+      const std::optional<std::u16string>&) override {
+    if (overlay_nonce_.empty() || !web_contents() ||
+        source_frame != web_contents()->GetPrimaryMainFrame()) {
+      return;
+    }
+    const std::string utf8 = base::UTF16ToUTF8(message);
+    const std::string prefix = "__KR_DLP__:" + overlay_nonce_ + ":";
+    if (!utf8.starts_with(prefix)) return;
+    const std::string rest = utf8.substr(prefix.size());
+    const size_t c1 = rest.find(':');
+    if (c1 == std::string::npos) return;
+    const size_t c2 = rest.find(':', c1 + 1);
+    if (c2 == std::string::npos) return;
+    int mode = 0;
+    if (!base::StringToInt(rest.substr(0, c1), &mode)) return;
+    if (mode == -1) {
+      Cancel();
+      return;
+    }
+    const bool direct = rest.substr(c1 + 1, c2 - c1 - 1) == "1";
+    const std::string decoded = base::UnescapeURLComponent(
+        rest.substr(c2 + 1),
+        base::UnescapeRule::SPACES | base::UnescapeRule::PATH_SEPARATORS |
+            base::UnescapeRule::URL_SPECIAL_CHARS_EXCEPT_PATH_SEPARATORS |
+            base::UnescapeRule::NORMAL);
+    const GURL target(decoded);
+    if (!target.is_valid() || !target.SchemeIsHTTPOrHTTPS() ||
+        target.has_username() || target.has_password() || target.spec().size() > 2048) {
+      return;
+    }
+    if (direct && mode == 3) {
+      web_contents()->SaveFrameWithHeaders(target, content::Referrer(),
+                                           std::string(), std::u16string(),
+                                           source_frame, true);
+      const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
+      NotifyOverlay("done", ru ? "Сохраняется в Загрузки" : "Saving to Downloads");
+      return;
+    }
+    StartUrl(target, mode);
   }
 
   void WebContentsDestroyed() override { Cancel(); }
@@ -75,6 +144,7 @@ class KrDlp final : public content::WebContentsObserver,
     if (state_ == "downloading") {
       state_.clear();
       message_.clear();
+      NotifyOverlay("idle", "");
       callbacks_.Notify();
     }
   }
@@ -92,8 +162,12 @@ class KrDlp final : public content::WebContentsObserver,
 
   // mode: 0 = best MP4, 1 = 720p MP4, 2 = audio M4A
   void Start(int mode) {
+    if (!web_contents()) return;
+    StartUrl(web_contents()->GetLastCommittedURL(), mode);
+  }
+
+  void StartUrl(const GURL& url, int mode) {
     if (busy() || !web_contents()) return;
-    const GURL url = web_contents()->GetLastCommittedURL();
     if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS() || url.has_username() || url.has_password())
       return;
     const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
@@ -116,6 +190,7 @@ class KrDlp final : public content::WebContentsObserver,
         state_ = "error";
         message_ = ru ? u"VPN заблокирован (Kill Switch). Переподключись или отключи VPN."
                       : u"VPN is locked (Kill Switch). Reconnect or disconnect VPN first.";
+        NotifyOverlay("error", base::UTF16ToUTF8(message_));
         callbacks_.Notify();
         return;
       }
@@ -163,6 +238,7 @@ class KrDlp final : public content::WebContentsObserver,
     active_state_ = shared;
     state_ = "downloading";
     message_ = ru ? u"Скачиваю видео (yt-dlp + FFmpeg)…" : u"Downloading video (yt-dlp + FFmpeg)…";
+    NotifyOverlay("downloading", base::UTF16ToUTF8(message_));
     callbacks_.Notify();
 
     auto ui_runner = base::SingleThreadTaskRunner::GetCurrentDefault();
@@ -260,20 +336,59 @@ class KrDlp final : public content::WebContentsObserver,
     if (exit_code == 0) {
       state_ = "done";
       message_ = ru ? u"Готово! Видео сохранено в Загрузки." : u"Done! Video saved to Downloads.";
+      NotifyOverlay("done", base::UTF16ToUTF8(message_));
     } else if (exit_code == -2) {
       state_.clear();
       message_.clear();
+      NotifyOverlay("idle", "");
     } else if (exit_code == -3) {
       state_ = "error";
       message_ = ru ? u"Не найден модуль Media\\yt-dlp.exe" : u"Missing Media\\yt-dlp.exe";
+      NotifyOverlay("error", base::UTF16ToUTF8(message_));
     } else {
       state_ = "error";
       message_ = ru ? u"Не удалось скачать (код " + base::NumberToString16(exit_code) + u"). Проверь доступность видео."
                     : u"Download failed (exit " + base::NumberToString16(exit_code) + u").";
+      NotifyOverlay("error", base::UTF16ToUTF8(message_));
     }
     callbacks_.Notify();
   }
 
+  static constexpr char kOverlayScript[] = R"KRMO(KR_MEDIA_OVERLAY_JS)KRMO";
+
+  void InjectOverlay(content::RenderFrameHost* frame) {
+    if (!frame || !frame->IsActive()) return;
+    if (overlay_nonce_.empty()) {
+      overlay_nonce_ = base::Uuid::GenerateRandomV4().AsLowercaseString();
+    }
+    const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
+    std::string script = "(";
+    script += kOverlayScript;
+    script += ")(\"";
+    script += overlay_nonce_;
+    script += "\",";
+    script += (ru ? "true" : "false");
+    script += ")";
+    frame->ExecuteJavaScriptInIsolatedWorld(
+        base::UTF8ToUTF16(script), base::NullCallback(),
+        ISOLATED_WORLD_ID_CHROME_INTERNAL);
+  }
+
+  void NotifyOverlay(const std::string& st, const std::string& msg) {
+    if (!web_contents() || overlay_nonce_.empty()) return;
+    auto* frame = web_contents()->GetPrimaryMainFrame();
+    if (!frame || !frame->IsActive()) return;
+    auto s_json = base::WriteJson(base::Value(st));
+    auto m_json = base::WriteJson(base::Value(msg));
+    if (!s_json || !m_json) return;
+    std::string script = "globalThis.__krMediaOverlayStatus&&globalThis.__krMediaOverlayStatus(" +
+                         *s_json + "," + *m_json + ")";
+    frame->ExecuteJavaScriptInIsolatedWorld(
+        base::UTF8ToUTF16(script), base::NullCallback(),
+        ISOLATED_WORLD_ID_CHROME_INTERNAL);
+  }
+
+  std::string overlay_nonce_;
   std::string state_;
   std::u16string message_;
   base::FilePath last_dir_;
