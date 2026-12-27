@@ -1,7 +1,8 @@
-param([string]$Version='3.0.4-dev')
+param([string]$Version='')
 $ErrorActionPreference='Stop'
-if($Version -notmatch '^[0-9]+\.[0-9]+(?:\.[0-9]+)?-dev[0-9]*$'){throw 'Not a development version'}
 $root=(Resolve-Path "$PSScriptRoot\..").Path
+if(!$Version){ $Version=((Get-Content -LiteralPath "$root\VERSION" -Raw).Trim() + '-dev') }
+if($Version -notmatch '^[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:-dev[0-9]*)?$'){throw 'Invalid version'}
 $from="$PSScriptRoot\src\out\KR"
 $to="$root\release\KRbrowser-$Version"
 if((Test-Path $to) -or (Test-Path "$to.zip")){throw 'Existing version will not be overwritten'}

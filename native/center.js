@@ -32,7 +32,7 @@
   const notice=tr('Запрос к api64.ipify.org только по кнопке. Адрес относится к маршруту до этого сервиса.','Only checks api64.ipify.org on request. The address applies to the route to that service.')
   const unknown=tr('Нет данных','Unavailable')
   let revision=0
-  const names=[tr('Обычный','Normal'),tr('Приватный','Private'),tr('Строгий','Strict')]
+  const names=[tr('Стандартный','Standard'),tr('Усиленная','Enhanced'),tr('Максимальная','Maximum')]
   const labels={mic:tr('Микрофон','Microphone'),camera:tr('Камера','Camera'),geo:tr('Геолокация','Location'),notifications:tr('Уведомления','Notifications'),clipboard:tr('Буфер обмена','Clipboard')}
   const values={allow:tr('Разрешено','Allowed'),ask:tr('Запрос','Ask'),block:tr('Запрещено','Blocked')}
   async function snapshot(){
@@ -51,7 +51,7 @@
     fingerprint.textContent=r.site?(names[r.applied]||unknown):names[r.standard]
     if(r.site&&r.next!==r.applied)note.textContent=tr('После обновления страницы · ','After reload · ')+names[r.next]
     if(!r.site)note.textContent=tr('Для просмотра разрешений открой KR → Защита на сайте.','Open KR → Shield from a site to view its permissions.')
-    rtc.textContent=r.applied===2?tr('Соединения запрещены','Peer connections blocked'):r.rtc==='disable_non_proxied_udp'?tr('UDP только через прокси','Non-proxied UDP disabled'):r.rtc||tr('Стандартный режим','Default policy')
+    rtc.textContent=r.rtc==='disable_non_proxied_udp'?tr('UDP только через прокси (VPN)','Non-proxied UDP disabled (VPN)'):r.rtc||tr('Звонки разрешены (стандарт)','Calls allowed (default)')
     if(r.permissions){
      sitePermissions.hidden=false
      for(const [key,val] of Object.entries(r.permissions)){

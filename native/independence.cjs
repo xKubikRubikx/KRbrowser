@@ -438,7 +438,7 @@ edit('chrome/browser/ui/webui/settings/settings_ui.cc',[
 
 edit('chrome/browser/net/profile_network_context_service.cc',[
  ['  registry->RegisterBooleanPref("kr.reduced_motion", false);',
-  '  registry->RegisterBooleanPref("kr.reduced_motion", false);\n  registry->RegisterBooleanPref("kr.independence_v1", false);'],
+  '  registry->RegisterBooleanPref("kr.reduced_motion", false);\n  registry->RegisterBooleanPref("kr.independence_v1", false);\n  registry->RegisterBooleanPref("kr.bg_mode_synced_v1", false);'],
  ['  TRACE_EVENT0("startup", "ProfileNetworkContextService::ctor");\n  PrefService* profile_prefs = profile->GetPrefs();',
   `  TRACE_EVENT0("startup", "ProfileNetworkContextService::ctor");
   PrefService* profile_prefs = profile->GetPrefs();
@@ -454,6 +454,16 @@ edit('chrome/browser/net/profile_network_context_service.cc',[
     opt_out("alternate_error_pages.enabled");
     opt_out("url_keyed_anonymized_data_collection.enabled");
     profile_prefs->SetBoolean("kr.independence_v1", true);
+  }
+  if (profile_prefs && profile_prefs->FindPreference("kr.bg_mode_synced_v1") &&
+      !profile_prefs->GetBoolean("kr.bg_mode_synced_v1")) {
+    if (auto* local_state = g_browser_process ? g_browser_process->local_state() : nullptr) {
+      if (const auto* bg = local_state->FindPreference("background_mode.enabled");
+          bg && bg->IsUserModifiable() && bg->IsDefaultValue()) {
+        local_state->SetBoolean("background_mode.enabled", false);
+      }
+    }
+    profile_prefs->SetBoolean("kr.bg_mode_synced_v1", true);
   }`]
 ])
 
@@ -511,5 +521,6 @@ edit('chrome/browser/resources/kr/home.js',[
  ["const id=new Map([[1,'krVpn'],[2,'krShieldOpen'],[3,'krColorsOpen'],[4,'krPerfOpen'],[5,'krVotOpen']]).get(panel)",
   "if(panel===6&&window.krOpenControlCenter){window.krOpenControlCenter('profile');return}\n if(panel===7&&window.krOpenAtmosphere){window.krOpenAtmosphere();return}\n if(panel===9&&window.krOpenControlCenter){window.krOpenControlCenter('about');return}\n const id=new Map([[1,'krVpn'],[2,'krShieldOpen'],[3,'krColorsOpen'],[4,'krPerfOpen'],[5,'krVotOpen'],[8,'krAutoImpOpen']]).get(panel)"]
 ])
-fs.appendFileSync(path.join(root,'chrome/browser/resources/kr/home.js'),'\n'+fs.readFileSync(path.join(__dirname,'control_center.js'),'utf8'))
+const krVersion=fs.readFileSync(path.join(__dirname,'../VERSION'),'utf8').trim()
+fs.appendFileSync(path.join(root,'chrome/browser/resources/kr/home.js'),'\n'+fs.readFileSync(path.join(__dirname,'control_center.js'),'utf8').replaceAll('__KR_VERSION__',krVersion))
 fs.appendFileSync(path.join(root,'chrome/browser/resources/kr/ui.css'),'\n'+fs.readFileSync(path.join(__dirname,'control_center.css'),'utf8'))

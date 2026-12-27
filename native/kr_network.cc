@@ -4,6 +4,7 @@
 #include <windows.h>
 
 #include <array>
+#include <deque>
 #include <memory>
 #include <string>
 #include <utility>
@@ -45,6 +46,7 @@
 namespace {
 constexpr char kSessionKey = 0;
 constexpr char kRtcPolicy[] = "disable_non_proxied_udp";
+constexpr char kNetPredPref[] = "net.network_prediction_options";
 constexpr auto* kProxyKey = proxy_config::prefs::kProxy;
 
 base::DictValue Error(std::string reason) {
@@ -172,6 +174,11 @@ void SetRoute(Profile* profile, int port) {
   const bool restore_rtc = owns
       ? service->GetDict(kProxyKey).FindBool("kr_restore_rtc").value_or(false)
       : service->FindPreference(prefs::kWebRTCIPHandlingPolicy)->IsDefaultValue();
+  const bool has_pred_pref = service->FindPreference(kNetPredPref) != nullptr &&
+                             service->IsUserModifiablePreference(kNetPredPref);
+  const bool restore_pred = owns
+      ? service->GetDict(kProxyKey).FindBool("kr_restore_pred").value_or(false)
+      : (has_pred_pref && service->FindPreference(kNetPredPref)->IsDefaultValue());
   if (port == 0) {
     if (!owns) {
       return;
@@ -181,9 +188,15 @@ void SetRoute(Profile* profile, int port) {
         service->GetString(prefs::kWebRTCIPHandlingPolicy) == kRtcPolicy) {
       service->ClearPref(prefs::kWebRTCIPHandlingPolicy);
     }
+    if (restore_pred && has_pred_pref && service->GetInteger(kNetPredPref) == 2) {
+      service->ClearPref(kNetPredPref);
+    }
   } else {
     if (restore_rtc) {
       service->SetString(prefs::kWebRTCIPHandlingPolicy, kRtcPolicy);
+    }
+    if (has_pred_pref && (restore_pred || service->FindPreference(kNetPredPref)->IsDefaultValue())) {
+      service->SetInteger(kNetPredPref, 2);  // NETWORK_PREDICTION_NEVER while VPN is active
     }
     auto config = ProxyConfigDictionary::CreateFixedServers(
         port < 0 ? "https://127.0.0.1:1"
@@ -191,6 +204,7 @@ void SetRoute(Profile* profile, int port) {
         "<-loopback>");
     config.Set("kr_enabled", true);
     config.Set("kr_restore_rtc", restore_rtc);
+    config.Set("kr_restore_pred", restore_pred);
     service->SetDict(kProxyKey, std::move(config));
   }
   // Persist proxy ownership and the WebRTC policy together. Waiting for the
@@ -213,8 +227,7 @@ class KrSession final : public base::SupportsUserData::Data {
 
   void Send(const base::DictValue& command, Reply reply) {
     const auto* op = command.FindString("op");
-    auto encoded = base::WriteJson(command);
-    if (!profile_ || !op || !encoded || encoded->size() > 131072 ||
+    if (!profile_ || !op ||
         (*op != "list" && *op != "status" && *op != "check" &&
          *op != "put" && *op != "put-many" && *op != "subscribe" &&
          *op != "remove-sub" && *op != "ping" &&
@@ -222,29 +235,55 @@ class KrSession final : public base::SupportsUserData::Data {
       std::move(reply).Run(Error("invalid-request"));
       return;
     }
-    if (busy_) {
+    base::DictValue payload = command.Clone();
+    if (*op == "subscribe") {
+      payload.Set("routed", OwnsProxy(profile_->GetPrefs()));
+    }
+    auto encoded = base::WriteJson(payload);
+    if (!encoded || encoded->size() > 131072) {
+      std::move(reply).Run(Error("invalid-request"));
+      return;
+    }
+    if (queue_.size() >= 32) {
       std::move(reply).Run(Error("busy"));
       return;
     }
+    queue_.push_back({*op, std::move(*encoded), std::move(reply)});
+    Pump();
+  }
+
+ private:
+  struct Pending {
+    std::string op;
+    std::string encoded;
+    Reply reply;
+  };
+
+  void Pump() {
+    if (busy_ || queue_.empty() || !profile_) {
+      return;
+    }
+    Pending item = std::move(queue_.front());
+    queue_.pop_front();
     auto* service = profile_->GetPrefs();
-    if (*op == "start") {
+    if (item.op == "start") {
       auto* setting = service->FindPreference(kProxyKey);
       auto* rtc = service->FindPreference(prefs::kWebRTCIPHandlingPolicy);
       if (!setting || !rtc || !setting->IsUserModifiable() ||
           (!setting->IsDefaultValue() && !OwnsProxy(service)) ||
           (!rtc->IsDefaultValue() && service->GetString(prefs::kWebRTCIPHandlingPolicy) != kRtcPolicy)) {
-        std::move(reply).Run(Error("preference-conflict"));
+        std::move(item.reply).Run(Error("preference-conflict"));
+        Pump();
         return;
       }
       SetRoute(profile_.get(), -1);
     }
     busy_ = true;
-    pipe_.AsyncCall(&KrPipe::Request).WithArgs(std::move(*encoded)).Then(
-        base::BindOnce(&KrSession::Finish, weak_.GetWeakPtr(), *op,
-                       std::move(reply)));
+    pipe_.AsyncCall(&KrPipe::Request).WithArgs(std::move(item.encoded)).Then(
+        base::BindOnce(&KrSession::Finish, weak_.GetWeakPtr(), std::move(item.op),
+                       std::move(item.reply)));
   }
 
- private:
   void Finish(std::string op, Reply reply, base::DictValue result) {
     busy_ = false;
     if (!profile_) {
@@ -269,11 +308,13 @@ class KrSession final : public base::SupportsUserData::Data {
     }
     result.Set("routed", OwnsProxy(service));
     std::move(reply).Run(std::move(result));
+    Pump();
   }
 
   base::WeakPtr<Profile> profile_;
   base::SequenceBound<KrPipe> pipe_;
   bool busy_ = false;
+  std::deque<Pending> queue_;
   base::WeakPtrFactory<KrSession> weak_{this};
 };
 

@@ -233,6 +233,7 @@
   'sub-empty':tr('Подписка открылась, но в ней не найдено поддерживаемых серверов (VLESS, Hysteria2, Trojan, SS, VMess).','Subscription loaded, but no supported servers (VLESS, Hysteria2, Trojan, SS, VMess) were found.'),
   'sub-happ-encrypted':tr('Эта ссылка зашифрована только для приложения Happ (happ://crypt). Скопируй обычную подписку (V2Ray / Sing-box / Clash) или ключи серверов.','This link is encrypted exclusively for Happ (happ://crypt). Copy a standard V2Ray / Sing-box / Clash subscription or server keys.'),
   'sub-active':tr('Сначала отключи VPN, чтобы удалить активную подписку.','Disconnect VPN before removing the active subscription.'),
+  'vpn-locked':tr('VPN заблокирован (Kill Switch). Переподключись или нажми «Отключить», чтобы обновить подписку без утечки IP.','VPN is locked (Kill Switch). Reconnect or click Disconnect before updating subscriptions.'),
   'no-servers':tr('Не найдено поддерживаемых ссылок серверов.','No supported server links found.'),
   'preference-conflict':tr('Прокси или WebRTC уже настроены. Настройки сохранены.','Proxy or WebRTC is already configured. Settings were preserved.'),
   'busy':tr('Дождись завершения другой операции.','Wait for the other network operation.'),

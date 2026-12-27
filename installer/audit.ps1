@@ -1,6 +1,8 @@
-param([ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version='2.1.0')
+param([string]$Version='')
 $ErrorActionPreference='Stop'
 $project=(Resolve-Path "$PSScriptRoot\..").Path
+if(!$Version){ $Version=(Get-Content -LiteralPath "$project\VERSION" -Raw).Trim() }
+if($Version -notmatch '^\d+\.\d+\.\d+$'){ throw "Invalid version: $Version" }
 Set-Location "$project\work\wix-local"
 $msi=(Resolve-Path "KRbrowser-$Version-x64.msi").Path
 $stage=Join-Path "$pwd" ("audit-"+[guid]::NewGuid().ToString('N'))

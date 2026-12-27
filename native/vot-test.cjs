@@ -60,7 +60,7 @@ let context
  const tab=context.pages()[0]||await context.waitForEvent('page',{timeout:15000})
  // 1. Configure video translation provider on the new tab page + test JSON bookmarks import
  await tab.goto('chrome://new-tab-page-third-party/')
- await tab.click('#settings')
+ await tab.evaluate(()=>document.getElementById('settings').click())
  await tab.getByRole('button',{name:'Перевод видео'}).click()
  await tab.waitForSelector('#krVotDlg[open]')
  await tab.fill('#krVotProvider',base+'/translate')
@@ -78,7 +78,7 @@ let context
    {type:'url',name:'Blocked JS',url:'javascript:alert(1)'}
   ]}}
  }))
- await tab.click('#settings')
+ await tab.evaluate(()=>document.getElementById('settings').click())
  await tab.click('#krImportOpen')
  await tab.waitForSelector('#krImport[open]')
  await tab.setInputFiles('#krHtml',bmJson)

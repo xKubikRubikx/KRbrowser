@@ -12,8 +12,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("KRbrowser Setup")]
 [assembly: AssemblyProduct("KRbrowser")]
 [assembly: AssemblyCompany("Kubik Rubik")]
-[assembly: AssemblyVersion("3.0.4.0")]
-[assembly: AssemblyFileVersion("3.0.4.0")]
+[assembly: AssemblyVersion("3.0.5.0")]
+[assembly: AssemblyFileVersion("3.0.5.0")]
 
 internal static class Program {
     [DllImport("user32.dll")]
@@ -121,7 +121,19 @@ internal sealed class SetupForm : Form {
     private bool busy;
     private Point dragStart;
 
+    private static string ReadEmbeddedVersion() {
+        try {
+            using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("version.txt"))
+            if (s != null) using (var sr = new StreamReader(s)) {
+                string v = (sr.ReadToEnd() ?? "").Trim();
+                if (!string.IsNullOrEmpty(v)) return v;
+            }
+        } catch { }
+        return Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
+    }
+
     public SetupForm(string snapPath) {
+        string appVersion = ReadEmbeddedVersion();
         screenshotPath = snapPath;
         Text = "Установка KRbrowser";
         FormBorderStyle = FormBorderStyle.None;
@@ -181,7 +193,7 @@ internal sealed class SetupForm : Form {
         Controls.Add(logoBox);
 
         Controls.Add(new Label {
-            Text = "KRbrowser 3.0.3 · Singularity",
+            Text = "KRbrowser " + appVersion + " · Singularity",
             Font = new Font("Segoe UI", 18f, FontStyle.Bold),
             ForeColor = TextMain,
             Bounds = new Rectangle(102, 58, 420, 34),
@@ -341,8 +353,9 @@ internal sealed class SetupForm : Form {
         }
         busy = true;
         pathBox.Enabled = browseBtn.Enabled = chkDesktop.Enabled = chkLaunch.Enabled = chkDefaultSettings.Enabled = installBtn.Enabled = cancelBtn.Enabled = false;
+        string appVer = ReadEmbeddedVersion();
         string tempDir = Path.Combine(Path.GetTempPath(), "KRbrowser-Setup-" + Guid.NewGuid().ToString("N"));
-        string msiPath = Path.Combine(tempDir, "KRbrowser-3.0.3-x64.msi");
+        string msiPath = Path.Combine(tempDir, "KRbrowser-" + appVer + "-x64.msi");
         string logPath = Path.Combine(tempDir, "install.log");
 
         try {

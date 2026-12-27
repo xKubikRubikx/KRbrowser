@@ -245,7 +245,7 @@ const votPrefHandler=`
     const auto& cur = prefs->GetDict("kr.video_translate");
     base::DictValue out;
     out.Set("ok", true);
-    out.Set("provider", cur.FindString("provider") ? *cur.FindString("provider") : "");
+    out.Set("provider", cur.FindString("provider") ? *cur.FindString("provider") : "https://api.mymemory.translated.net/get");
     out.Set("target", cur.FindString("target") ? *cur.FindString("target") : "ru");
     out.Set("orig_vol", cur.FindInt("orig_vol").value_or(25));
     out.Set("trans_vol", cur.FindInt("trans_vol").value_or(100));

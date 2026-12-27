@@ -1,5 +1,8 @@
 const fs=require('fs'),path=require('path')
 const root=path.join(__dirname,'src')
+const krVersion=fs.readFileSync(path.join(__dirname,'../VERSION'),'utf8').trim()
+const pubKeyHeader=fs.readFileSync(path.join(__dirname,'updater_pubkey.h'),'utf8').replaceAll('\r\n','\n').trim()
+
 function edit(name,changes){
  const file=path.join(root,name)
  let data=fs.readFileSync(file,'utf8')
@@ -15,11 +18,23 @@ edit('chrome/browser/net/profile_network_context_service.cc',[
   '  registry->RegisterDictionaryPref("kr.video_translate");\n  registry->RegisterStringPref("kr.update_manifest", "");']
 ])
 
+edit('chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn',[
+ ['    "//components/prefs",',
+  '    "//components/prefs",\n    "//crypto",']
+])
+
+const updaterCode=fs.readFileSync(path.join(__dirname,'updater.h'),'utf8')
+ .replaceAll('\r\n','\n')
+ .replace('// KR_UPDATE_PUBKEY_DATA',()=>pubKeyHeader)
+ .replaceAll('__KR_VERSION__',krVersion)
+
 edit('chrome/browser/ui/webui/new_tab_page_third_party/kr_network.cc',[
+ ['#include "base/values.h"',
+  '#include "base/base64.h"\n#include "base/values.h"\n#include "crypto/keypair.h"\n#include "crypto/sign.h"'],
  ['address_loader_.reset(); parser_.reset(); history_tasks_',
   'update_loader_.reset(); address_loader_.reset(); parser_.reset(); history_tasks_'],
  ['  void OnCommand(const base::ListValue& args) {',
-  fs.readFileSync(path.join(__dirname,'updater.h'),'utf8').replaceAll('\r\n','\n')+'\n  void OnCommand(const base::ListValue& args) {'],
+  updaterCode+'\n  void OnCommand(const base::ListValue& args) {'],
  ['*op != "vot-read"', '*op != "vot-read" && *op != "update-read"'],
  ['    if (*op=="vot-read" || *op=="vot-set") return VotPrefs(token,profile,cmd,*op=="vot-set");',
   '    if (*op=="update-read" || *op=="update-set") return UpdatePrefs(token,profile,cmd,*op=="update-set");\n    if (*op=="update-check") return CheckUpdate(token,profile);\n    if (*op=="vot-read" || *op=="vot-set") return VotPrefs(token,profile,cmd,*op=="vot-set");']
@@ -32,7 +47,7 @@ edit('chrome/browser/resources/kr/home.js',[
 
 fs.appendFileSync(path.join(root,'chrome/browser/resources/kr/ui.css'),`
 /* KR_UPDATER */
-#krUpdateDlg{width:min(500px,96%);max-height:92vh;overflow:auto}
+#krUpdateDlg{width:min(520px,96%);max-height:92vh;overflow:auto}
 #krUpdateDlg p{color:#d9e6ef;font-size:14px;margin:8px 0}
 #krUpdateDlg small{color:#a7b6c4;display:block;line-height:1.45;margin-bottom:10px}
 #krUpdateDlg label{display:block;margin-top:12px}

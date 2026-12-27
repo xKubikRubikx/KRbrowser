@@ -30,6 +30,8 @@ edit('chrome/browser/ui/webui/new_tab_page_third_party/kr_network.cc',[
         base::DictValue clean;
         const int def = pr->FindInt("default").value_or(1);
         if (def >= 0 && def <= 2) clean.Set("default", def);
+        if (const auto utc = pr->FindBool("utc")) clean.Set("utc", *utc);
+        if (const auto gpc = pr->FindBool("gpc")) clean.Set("gpc", *gpc);
         if (const auto* sites = pr->FindDict("sites")) {
           base::DictValue cs;
           for (const auto [k, v] : *sites) {
@@ -43,23 +45,33 @@ edit('chrome/browser/ui/webui/new_tab_page_third_party/kr_network.cc',[
       if (const auto red = settings->FindBool("reduced")) {
         service->SetBoolean("kr.reduced_motion", *red);
       }
-      if (const auto* nuc = settings->FindList("nuc"); nuc && nuc->size() <= 256) {
-        base::ListValue cn;
-        for (const auto& item : *nuc) {
-          if (const auto* s = item.GetIfString(); s && !s->empty() && s->size() <= 253)
-            cn.Append(*s);
+      if (cmd.FindBool("confirmNuc").value_or(false)) {
+        if (const auto* nuc = settings->FindList("nuc"); nuc && nuc->size() <= 256) {
+          base::ListValue cn;
+          for (const auto& item : *nuc) {
+            if (const auto* s = item.GetIfString();
+                s && !s->empty() && s->size() <= 253 &&
+                !s->starts_with('.') && s->find("..") == std::string::npos &&
+                s->find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789.-") == std::string::npos &&
+                (s->ends_with(".ru") || s->ends_with(".xn--p1ai") || *s == "hdrc.yandex.net") &&
+                GURL("https://" + *s + "/").host() == *s) {
+              cn.Append(*s);
+            }
+          }
+          service->SetList("kr.nuc_hosts", std::move(cn));
         }
-        service->SetList("kr.nuc_hosts", std::move(cn));
       }
       if (const auto* vt = settings->FindDict("videoTranslate")) {
-        base::DictValue cv;
-        if (const auto* ep = vt->FindString("provider"); ep && ep->size() <= 2048) {
-          if (ep->empty()) { cv.Set("provider", ""); }
-          else {
-            const GURL u(*ep);
-            if (u.is_valid() && !u.has_username() && !u.has_password() &&
-                (u.SchemeIs("https") || (u.SchemeIs("http") && (u.host() == "127.0.0.1" || u.host() == "localhost"))))
-              cv.Set("provider", *ep);
+        base::DictValue cv = service->GetDict("kr.video_translate").Clone();
+        if (cmd.FindBool("confirmVotProvider").value_or(false)) {
+          if (const auto* ep = vt->FindString("provider"); ep && ep->size() <= 2048) {
+            if (ep->empty()) { cv.Set("provider", ""); }
+            else {
+              const GURL u(*ep);
+              if (u.is_valid() && !u.has_username() && !u.has_password() &&
+                  (u.SchemeIs("https") || (u.SchemeIs("http") && (u.host() == "127.0.0.1" || u.host() == "localhost"))))
+                cv.Set("provider", *ep);
+            }
           }
         }
         if (const auto* tg = vt->FindString("target"); tg && (*tg == "ru" || *tg == "en" || *tg == "de" || *tg == "fr"))

@@ -70,7 +70,7 @@ sealed class Core:IDisposable {
             ["dns"]=new JsonObject{
                 ["servers"]=new JsonArray(
                     new JsonObject{["tag"]="vpn_dns",["type"]="https",["server"]="1.1.1.1",["detour"]=via},
-                    new JsonObject{["tag"]="bootstrap_dns",["type"]="udp",["server"]="1.1.1.1"}
+                    new JsonObject{["tag"]="bootstrap_dns",["type"]="https",["server"]="1.1.1.1"}
                 ),
                 ["final"]="vpn_dns",
                 ["strategy"]="prefer_ipv4"
@@ -185,12 +185,19 @@ sealed class Core:IDisposable {
             outbounds.Add(remote[i].Outbound);
             rules.Add(new JsonObject{["inbound"]=new JsonArray(inTag),["action"]="route",["outbound"]=outTag});
         }
-        outbounds.Add(new JsonObject{["type"]="direct",["tag"]="direct"});
+        rules.Add(new JsonObject{["action"]="reject"});
         var cfg=new JsonObject{
             ["log"]=new JsonObject{["disabled"]=true},
+            ["dns"]=new JsonObject{
+                ["servers"]=new JsonArray(
+                    new JsonObject{["tag"]="bootstrap_dns",["type"]="https",["server"]="1.1.1.1"}
+                ),
+                ["final"]="bootstrap_dns",
+                ["strategy"]="prefer_ipv4"
+            },
             ["inbounds"]=inbounds,
             ["outbounds"]=outbounds,
-            ["route"]=new JsonObject{["rules"]=rules,["final"]="direct"}
+            ["route"]=new JsonObject{["rules"]=rules,["default_domain_resolver"]="bootstrap_dns"}
         };
 
         using var child=Spawn("run");

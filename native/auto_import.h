@@ -363,11 +363,13 @@
     return urls;
   }
 
-  static void CollectBrowserTiles(const DetectedBrowser& b,
-                                  std::vector<ImportedTile>& tiles) {
+  static void CollectBrowserTilesForDirs(
+      const std::string& browser_id,
+      const std::vector<base::FilePath>& dirs,
+      std::vector<ImportedTile>& tiles) {
     std::set<std::string> seen;
-    for (const auto& dir : b.profile_dirs) {
-      if (b.id == "yandex") {
+    for (const auto& dir : dirs) {
+      if (browser_id == "yandex") {
         base::FilePath tablo = dir.AppendASCII("Tablo");
         if (base::PathExists(tablo)) ParseYandexTabloFile(tablo, tiles, seen);
       }
@@ -378,30 +380,40 @@
     }
   }
 
+  // Privacy-safe detection: checks ONLY folder/file presence — NEVER reads or
+  // parses Bookmarks, Tablo, Top Sites or History before explicit user consent.
   static base::DictValue DetectOnBg() {
     auto browsers = FindLocalBrowsersOnBg();
     base::ListValue found;
     for (const auto& b : browsers) {
-      std::set<std::string> seen_bm;
-      int bm_count = 0;
-      bool has_history = false;
+      base::ListValue profiles_out;
+      bool any_tablo = false, any_bm = false, any_hist = false;
       for (const auto& dir : b.profile_dirs) {
-        bm_count += ParseChromiumBookmarksFile(dir.AppendASCII("Bookmarks"),
-                                               nullptr, seen_bm);
-        if (!has_history && base::PathExists(dir.AppendASCII("History"))) {
-          has_history = true;
-        }
+        const bool has_tablo =
+            (b.id == "yandex" && base::PathExists(dir.AppendASCII("Tablo"))) ||
+            base::PathExists(dir.AppendASCII("Top Sites"));
+        const bool has_bm = base::PathExists(dir.AppendASCII("Bookmarks"));
+        const bool has_hist = base::PathExists(dir.AppendASCII("History"));
+        if (!has_tablo && !has_bm && !has_hist) continue;
+        any_tablo |= has_tablo;
+        any_bm |= has_bm;
+        any_hist |= has_hist;
+        base::DictValue p;
+        p.Set("id", dir.BaseName().AsUTF8Unsafe());
+        p.Set("hasTablo", has_tablo);
+        p.Set("hasBookmarks", has_bm);
+        p.Set("hasHistory", has_hist);
+        profiles_out.Append(std::move(p));
       }
-      std::vector<ImportedTile> tiles;
-      CollectBrowserTiles(b, tiles);
-      if (bm_count > 0 || !tiles.empty() || has_history) {
+      if (!profiles_out.empty()) {
         base::DictValue item;
         item.Set("id", b.id);
         item.Set("nameRu", b.name_ru);
         item.Set("nameEn", b.name_en);
-        item.Set("count", bm_count);
-        item.Set("tabloCount", static_cast<int>(tiles.size()));
-        item.Set("hasHistory", has_history);
+        item.Set("hasTablo", any_tablo);
+        item.Set("hasBookmarks", any_bm);
+        item.Set("hasHistory", any_hist);
+        item.Set("profiles", std::move(profiles_out));
         found.Append(std::move(item));
       }
     }
@@ -421,6 +433,7 @@
   };
 
   static LoadedBrowserImport LoadBrowserOnBg(std::string target_id,
+                                             std::string target_profile,
                                              bool want_tablo,
                                              bool want_bookmarks,
                                              bool want_history) {
@@ -428,19 +441,27 @@
     for (const auto& b : FindLocalBrowsersOnBg()) {
       if (b.id != target_id) continue;
       res.name_ru = b.name_ru;
+      std::vector<base::FilePath> selected_dirs;
+      for (const auto& dir : b.profile_dirs) {
+        if (target_profile.empty() || target_profile == "all" ||
+            dir.BaseName().AsUTF8Unsafe() == target_profile) {
+          selected_dirs.push_back(dir);
+        }
+      }
+      if (selected_dirs.empty()) break;
       if (want_bookmarks) {
         std::set<std::string> seen_bm;
-        for (const auto& dir : b.profile_dirs) {
+        for (const auto& dir : selected_dirs) {
           res.bookmark_count += ParseChromiumBookmarksFile(
               dir.AppendASCII("Bookmarks"), &res.rows, seen_bm);
         }
       }
       if (want_tablo) {
-        CollectBrowserTiles(b, res.tiles);
+        CollectBrowserTilesForDirs(b.id, selected_dirs, res.tiles);
       }
       if (want_history) {
         std::set<std::string> seen_hist;
-        for (const auto& dir : b.profile_dirs) {
+        for (const auto& dir : selected_dirs) {
           base::FilePath hist = dir.AppendASCII("History");
           if (base::PathExists(hist)) {
             ParseHistoryDb(hist, res.visits, seen_hist);
@@ -467,13 +488,15 @@
     }
     const auto* id = cmd.FindString("id");
     if (!id || id->empty()) return Reply(token, Error("invalid"));
+    const std::string target_profile =
+        cmd.FindString("profile") ? *cmd.FindString("profile") : std::string();
     const bool want_tablo = cmd.FindBool("tablo").value_or(true);
     const bool want_bookmarks = cmd.FindBool("bookmarks").value_or(true);
     const bool want_history = cmd.FindBool("history").value_or(true);
     base::ThreadPool::PostTaskAndReplyWithResult(
         FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
-        base::BindOnce(&KrNetworkHandler::LoadBrowserOnBg, *id, want_tablo,
-                       want_bookmarks, want_history),
+        base::BindOnce(&KrNetworkHandler::LoadBrowserOnBg, *id, target_profile,
+                       want_tablo, want_bookmarks, want_history),
         base::BindOnce(&KrNetworkHandler::ApplyBrowserImport,
                        weak_.GetWeakPtr(), token));
   }

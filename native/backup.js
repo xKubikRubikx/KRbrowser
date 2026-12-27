@@ -139,7 +139,7 @@ const boardBackup=(()=>{
        bookmarks:tr('Добавить закладки и папки','Append bookmarks and folders'),
        tabs:tr('Открыть сайты из копии','Open sites from the backup'),
        rules:tr('Заменить правила и исключения','Replace rules and exceptions'),
-       prefs:tr('Заменить настройки сайтов','Replace site settings')
+       prefs:tr('Заменить настройки сайтов, приватности и языка','Replace site, privacy and language settings')
       })){
        if(!(key in p))continue
        const box=field(title+(Array.isArray(p[key])?' · '+p[key].length:''),'checkbox','krRestore-'+key)
@@ -153,6 +153,19 @@ const boardBackup=(()=>{
         urls.style.overflowWrap='anywhere'
         buttons.before(urls)
        }
+      }
+      if(p.prefs&&Array.isArray(p.prefs.nuc)&&p.prefs.nuc.length){
+       const nucList=p.prefs.nuc.slice(0,5).join(', ')+(p.prefs.nuc.length>5?'…':'')
+       const nucBox=field(tr('⚠ Подтвердить замену доверенных хостов НУЦ Минцифры (','⚠ Confirm replacing trusted NUC CA hosts (')+p.prefs.nuc.length+': '+nucList+')','checkbox','krRestore-confirmNuc')
+       nucBox.checked=false
+       choices.confirmNuc=nucBox
+       buttons.before(nucBox.parentElement)
+      }
+      if(p.prefs&&p.prefs.videoTranslate&&typeof p.prefs.videoTranslate.provider==='string'&&p.prefs.videoTranslate.provider){
+       const votBox=field(tr('⚠ Подтвердить замену внешнего провайдера видеоперевода (','⚠ Confirm replacing external video translation provider (')+p.prefs.videoTranslate.provider+')','checkbox','krRestore-confirmVotProvider')
+       votBox.checked=false
+       choices.confirmVotProvider=votBox
+       buttons.before(votBox.parentElement)
       }
       if(sections.length){
        const board=field(sections.join(' · '),'checkbox','krRestore-board')
@@ -168,7 +181,9 @@ const boardBackup=(()=>{
       const data=Object.fromEntries(Object.entries(result.profile).filter(([key])=>choices[key]?.checked))
       if(!Object.keys(data).length&&!choices.board?.checked)throw Error(tr('Выбери данные','Select data'))
       if(Object.keys(data).length){
-       await window.krPortable({op:'portable-restore',data})
+       const confirmNuc=!!choices.confirmNuc?.checked
+       const confirmVotProvider=!!choices.confirmVotProvider?.checked
+       await window.krPortable({op:'portable-restore',data,confirmNuc,confirmVotProvider})
        for(const key of Object.keys(data)){choices[key].checked=false;choices[key].disabled=true}
       }
       if(choices.board?.checked){
@@ -187,11 +202,18 @@ const boardBackup=(()=>{
      if(snapshot?.skipped&&!confirm(tr('Пропущено служебных или неподдерживаемых адресов: ','Skipped internal or unsupported URLs: ')+snapshot.skipped))return
      const file=await seal(pass.value,tiles.checked,style.checked,snapshot?.data)
      if(!sheet.open)return
-     const link=el('a',sheet)
-     link.href=URL.createObjectURL(file)
-     link.download='KRbrowser-'+new Date().toISOString().slice(0,10)+'.krboard'
+     const blobUrl=URL.createObjectURL(file)
+     const filename='KRbrowser-'+new Date().toISOString().slice(0,10)+'.krboard'
+     const link=document.createElement('a')
+     link.href=blobUrl
+     link.download=filename
+     link.style.display='none'
+     document.body.appendChild(link)
      link.click()
-     setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+     setTimeout(()=>{link.remove();URL.revokeObjectURL(blobUrl)},60000)
+     status.style.color='#8ff5cb'
+     status.textContent=tr('✓ Файл сохраняется: ','✓ Downloading backup: ')+filename
+     await new Promise(r=>setTimeout(r,350))
     }
     sheet.close()
    }catch(err){status.textContent=err.message}
@@ -208,5 +230,6 @@ const boardBackup=(()=>{
    btn.type='button';btn.onclick=()=>{dialog.close();open(restore)}
   }
  }
- return {seal,unseal}
+ window.krOpenBackup=open
+ return {seal,unseal,open}
 })()

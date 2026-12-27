@@ -375,7 +375,7 @@ static class Program {
         return string.Join(" · ",bits);
     }
 
-    static async Task<(string Body,string? Title,string? Info)> FetchSubscription(string url,Core core,string userAgent="v2rayN/6.40"){
+    static async Task<(string Body,string? Title,string? Info)> FetchSubscription(string url,Core core,bool routedLocked,string userAgent="v2rayN/6.40"){
         if(!Uri.TryCreate(url,UriKind.Absolute,out var uri))throw new FormatException();
         bool allowed=uri.Scheme=="https"||(uri.Scheme=="http"&&uri.IsLoopback);
         if(!allowed||url.Length>4096||url.Any(char.IsControl))throw new FormatException();
@@ -395,11 +395,17 @@ static class Program {
             return await client.SendAsync(req,HttpCompletionOption.ResponseHeadersRead);
         }
 
+        // Strict no-leak policy:
+        // - When VPN is active: ALWAYS route subscription fetch strictly through the VPN tunnel (no direct fallback).
+        // - When Kill Switch is locked (routed=true, core offline): refuse non-loopback direct fetch.
+        // - Only when VPN is fully off: fetch directly.
         HttpResponseMessage resp;
-        try{
-            resp=await DoGet(0);
-        }catch when(core.Running && core.Port>0){
+        if(core.Running && core.Port>0){
             resp=await DoGet(core.Port);
+        }else if(routedLocked && !uri.IsLoopback){
+            throw new InvalidOperationException("vpn-locked");
+        }else{
+            resp=await DoGet(0);
         }
         using(resp){
             if(!resp.IsSuccessStatusCode)throw new InvalidOperationException("sub-http-"+(int)resp.StatusCode);
@@ -504,6 +510,7 @@ static class Program {
                 if(customName.Length==0)customName=existingSub.Name;
             }
             if(url.Length==0)throw new FormatException();
+            bool routedLocked=cmd["routed"]?.GetValue<bool>()==true;
             List<string> rawLinks=[];
             string? fetchedTitle=null;
             string? fetchedInfo=null;
@@ -511,7 +518,7 @@ static class Program {
             bool sawHappCrypt=false;
             foreach(var ua in new[]{"v2rayN/6.40","sing-box/1.14.9","ClashMeta/1.18","Happ/2.0"}){
                 try{
-                    var (body,hTitle,hInfo)=await FetchSubscription(url,core,ua);
+                    var (body,hTitle,hInfo)=await FetchSubscription(url,core,routedLocked,ua);
                     anyFetched=true;
                     if(!string.IsNullOrWhiteSpace(hTitle))fetchedTitle??=hTitle;
                     if(!string.IsNullOrWhiteSpace(hInfo))fetchedInfo??=hInfo;
@@ -524,6 +531,9 @@ static class Program {
                         break;
                     }
                 }catch(FormatException){ throw; }
+                catch(InvalidOperationException ioe) when(ioe.Message=="vpn-locked"){
+                    return new {ok=false,error="vpn-locked"};
+                }
                 catch{
                     if(!anyFetched && ua=="Happ/2.0")return new {ok=false,error="sub-fetch-failed"};
                 }

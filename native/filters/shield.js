@@ -179,15 +179,15 @@
  box.style.cssText='max-height:86vh;overflow:auto;width:min(500px,94vw)'
  const pane=el('form',box)
  el('h2',pane,tr('Цифровой отпечаток','Fingerprint protection'))
- const levels=[tr('Обычный','Normal'),tr('Приватный','Private'),tr('Строгий','Strict')]
+ const levels=[tr('Стандартный','Standard'),tr('Усиленная приватность','Enhanced Privacy'),tr('Максимальная приватность','Maximum Privacy')]
  const selector=el('select',el('label',pane,tr('Для новых страниц','For new pages')))
  selector.id='krPrivacyMode'
  levels.forEach((v,i)=>selector.add(new Option(v,String(i))))
  const desc=el('p',pane)
  selector.onchange=()=>{desc.textContent=[
-  tr('Стандартные возможности Chromium.','Standard Chromium behavior.'),
-  tr('Скрывает WEBGL_debug_renderer_info и расширенные данные JavaScript User-Agent Client Hints.','Restricts WEBGL_debug_renderer_info and high-entropy JavaScript User-Agent Client Hints.'),
-  tr('Дополнительно запрещает чтение Canvas, WebGL, WebGPU, OfflineAudioContext и соединения WebRTC в документах. Звонки, редакторы и 3D могут перестать работать.','Also blocks Canvas readback, WebGL, WebGPU, OfflineAudioContext and WebRTC peer connections in documents. Calls, editors and 3D may stop working.')
+  tr('Стандартное поведение Chromium без модификации Canvas, Audio, WebGL, WebGPU и WebRTC.','Standard Chromium behavior without Canvas, Audio, WebGL, WebGPU or WebRTC fingerprint modification.'),
+  tr('Детерминированный farbling Canvas/Audio/WebGL (API, GPU и видеозвонки WebRTC работают), скрытие WEBGL_debug_renderer_info, ограничение системных шрифтов, стандартизация CPU/RAM/Battery/NetInfo/Speech и Global Privacy Control (Sec-GPC).','Deterministic farbling for Canvas/Audio/WebGL (GPU and WebRTC calls remain functional), hides WEBGL_debug_renderer_info, restricts system fonts, standardizes CPU/RAM/Battery/NetInfo/Speech and sends Global Privacy Control (Sec-GPC).'),
+  tr('Усиленный farbling Canvas/Audio/WebGL (API и WebRTC-звонки сохраняют совместимость), отключение WebGPU, строгий набор шрифтов, округление экрана, часовой пояс UTC и блокировка high-entropy JavaScript Client Hints.','Stronger farbling for Canvas/Audio/WebGL (APIs and WebRTC calls remain functional for site compatibility), disables WebGPU, enforces core font list, rounds screen size, sets UTC timezone and blocks high-entropy JavaScript Client Hints.')
  ][selector.selectedIndex]}
  el('small',pane,tr('Измени режим для сайта в меню KR и обнови страницу. Правила применяются к документам, без гарантии полной анонимности.','Override a site via KR, then reload. Document protections do not guarantee anonymity.'))
  const list=el('div',pane),note=el('p',pane)

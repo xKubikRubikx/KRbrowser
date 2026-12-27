@@ -1,3 +1,6 @@
+  // KR_UPDATE_PUBKEY_DATA
+  static constexpr const char* kKrCurrentVersion = "__KR_VERSION__";
+
   static std::array<int, 3> ParseSemver(std::string_view v) {
     std::array<int, 3> out{0, 0, 0};
     size_t pos = 0;
@@ -22,6 +25,24 @@
            (u.SchemeIs("http") && (u.host() == "127.0.0.1" || u.host() == "localhost"));
   }
 
+  static bool VerifyManifestSignature(const std::string& version,
+                                      const std::string& upper_sha256,
+                                      const std::string& url,
+                                      const std::string& sig_b64) {
+    if (sig_b64.empty() || sig_b64.size() > 1024) return false;
+    auto sig_bytes = base::Base64Decode(sig_b64);
+    if (!sig_bytes || sig_bytes->empty()) return false;
+    auto pub = crypto::keypair::PublicKey::FromSubjectPublicKeyInfo(
+        base::span<const uint8_t>(kKrUpdatePubKeyDer));
+    if (!pub) return false;
+    const std::string canonical =
+        "KRUPDATE1\n" + version + "\n" + upper_sha256 + "\n" + url;
+    return crypto::sign::Verify(
+        crypto::sign::ECDSA_SHA256, *pub,
+        base::as_byte_span(canonical),
+        base::span<const uint8_t>(*sig_bytes));
+  }
+
   void UpdatePrefs(int token, Profile* profile, const base::DictValue& cmd, bool write) {
     auto* prefs = profile->GetPrefs();
     if (!prefs || !prefs->FindPreference("kr.update_manifest"))
@@ -34,8 +55,9 @@
     }
     base::DictValue out;
     out.Set("ok", true);
-    out.Set("current", "1.0.0-dev");
+    out.Set("current", kKrCurrentVersion);
     out.Set("chromium", "159.0.8154.107");
+    out.Set("sigAlg", "ECDSA-P256-SHA256");
     out.Set("url", prefs->GetString("kr.update_manifest"));
     Reply(token, std::move(out));
   }
@@ -57,7 +79,7 @@
         net::DefineNetworkTrafficAnnotation("kr_update_check", R"(
           semantics {
             sender: "KRbrowser Update Checker"
-            description: "Fetches user-configured update manifest JSON on explicit click."
+            description: "Fetches user-configured signed update manifest JSON on explicit click."
             trigger: "User clicks Check for updates."
             data: "None."
             destination: OTHER
@@ -91,15 +113,25 @@
     for (char c : *sha) {
       if (!base::IsHexDigit(c)) return Reply(token, Error("bad-manifest"));
     }
+    const std::string upper_sha = base::ToUpperASCII(*sha);
+    const auto* signature = d.FindString("signature");
+    if (!signature || signature->empty()) {
+      return Reply(token, Error("unsigned-manifest"));
+    }
+    if (!VerifyManifestSignature(*version, upper_sha, *dl, *signature)) {
+      return Reply(token, Error("bad-signature"));
+    }
     const auto remote_v = ParseSemver(*version);
-    const auto local_v = ParseSemver("1.0.0-dev");
+    const auto local_v = ParseSemver(kKrCurrentVersion);
     const bool available = remote_v > local_v;
     base::DictValue out;
     out.Set("ok", true);
-    out.Set("current", "1.0.0-dev");
+    out.Set("signed", true);
+    out.Set("sigAlg", "ECDSA-P256-SHA256");
+    out.Set("current", kKrCurrentVersion);
     out.Set("version", *version);
     out.Set("available", available);
-    out.Set("sha256", base::ToUpperASCII(*sha));
+    out.Set("sha256", upper_sha);
     out.Set("url", *dl);
     if (const auto* notes = d.FindString("notes"); notes && notes->size() <= 4096)
       out.Set("notes", *notes);

@@ -1,4 +1,4 @@
-param(
+﻿param(
  [ValidateSet('vpn','shield','colors','pin','permissions','gain','split','capture','savepng','sites','sitePin','siteOpen','siteHide','rate','queue','sortDocs','background','closeFixture','dragTest','translate','confirmTranslation','replaceText')][string]$Action,
  [string]$Profile,[string]$Marker,[switch]$Preview,[int]$ExpectedGain=100,[string]$Adjust
 )
@@ -37,7 +37,7 @@ function Invoke-KrPanelButton([string]$pattern){
     if(!$b.Current.IsOffscreen -and $b.Current.IsEnabled -and $b.Current.Name -match $pattern){
      $invoke=$null
      if(!$b.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$invoke)){continue}
-     if($b.Current.Name -eq 'KR' -and $b.Current.IsKeyboardFocusable){
+     if($b.Current.Name -match '(?:^| )KR$' -and $b.Current.IsKeyboardFocusable){
       $b.SetFocus()
       Start-Sleep -Milliseconds 125
      }
@@ -46,10 +46,10 @@ function Invoke-KrPanelButton([string]$pattern){
     }
    }
   }
-  if($Action -eq 'split' -and $pattern -ne '^KR$' -and !$bubble){
+  if($Action -eq 'split' -and $pattern -ne '(?:^| )KR$' -and !$bubble){
    if(++$absent -eq 3){
     Write-Output 'Lost popup before action, reopening'
-    Invoke-KrPanelButton '^KR$'
+    Invoke-KrPanelButton '(?:^| )KR$'
    }
   }
   Start-Sleep -Milliseconds 200
@@ -101,7 +101,7 @@ if($Action -eq 'savepng'){
 # never replay any of the selected actions.
 $open=$false
 for($attempt=1;$attempt -le 3 -and !$open;$attempt++){
- Invoke-KrPanelButton '^KR$'
+ Invoke-KrPanelButton '(?:^| )KR$'
  $deadline=(Get-Date).AddMilliseconds(1800)
  do{
   Start-Sleep -Milliseconds 130

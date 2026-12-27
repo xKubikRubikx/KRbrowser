@@ -92,3 +92,32 @@ work/msi070.log проверил 281 файл и 2 ярлыка. MSI SHA256 A7CA
 - Живой захват нативного окна Windows (`work/shell-website-210.png` на обычном веб-сайте с 3 вкладками и панелью закладок + `work/native-window-2.1.0-dev.png` на стартовой странице): проверены глазами единый бесшовный `#070B12`, 3 парящих островка жидкого стекла, капсульные вкладки, парящая капсула закладок и скруглённые стеклянные кнопки окна `— □ ×`.
 - Регрессии: `node native/singularity-test.cjs`, `node vpn/sub-test.cjs`, `node native/media-dlp-test.cjs`, `node native/filters/browser-test.cjs` — все пройдены (код 0).
 - `native/package.ps1` + `native/test-package.ps1` + `installer/build.ps1` (280 хешей, MSI audit) + `installer/build-setup.ps1`: `dist/KRbrowser-Setup-2.1.0-x64.exe` (305.6 MiB, SHA-256 `41A048B368913A777B65DBF8E1917AB0E99B00F0B55EA77C2AC178349BD7BC25`) OK.
+
+
+## 27 декабря 2026 (3.0.5 — аудит 18 пунктов)
+- `node native/assemble.cjs --apply --test` + `node native/check-pak.cjs`: все 137 файлов детерминированы, ресурсы `home.js` / `ui.css` / заголовки `KRbrowser` совпали побайтно.
+- `node native/smoke.cjs`: запуск нативного `chrome.exe` (`Chromium 159.0.8154.107`), `chrome://new-tab-page-third-party/`, сохранение табло после перезапуска — PASS.
+- `node vpn/test.cjs`: все 9 протоколов через `sing-box 1.14.9`, DPAPI, маршрутизация, пул, Kill Switch — PASS.
+- `node vpn/rtc-test.cjs`: проверка WebRTC при включённой защите — PASS.
+- `node work/verify-305-audit.cjs`:
+  - `[1-2]` `update-read` возвращает `3.0.5` и `ECDSA-P256-SHA256`;
+  - `[3]` Центр управления → «О KRbrowser» показывает честный статус без фиктивной надписи;
+  - `[4a-4d]` неподписанный и поддельный манифесты отклонены, устаревшая `2.1.0` не предлагается, подписанная `3.1.0` подтверждена через BoringSSL ECDSA P-256;
+  - `[7]` 4 параллельных запроса `status` + `list` в `KRNet` прошли через FIFO-очередь без `busy`;
+  - `[8]` честные описания KR Privacy Shield (farbling + WebGPU) без переполнения карточек;
+  - `[9-11]` GUI-скачивание `KRbrowser-2026-12-27.krboard` (485 байт, заголовок `KRBOARD2`) и восстановление в чистый профиль сохранили `privacyUtc=true`, `privacyGpc=false`, `audit-site.example`, при этом неподтверждённые NUC и VOT-провайдер были защищены, а подтверждённые применились;
+  - `[12]` `background_mode.enabled = false` синхронизирован в `Local State`;
+  - `[13]` `import-detect` не читает закладки/табло до согласия и возвращает список профилей (`yandex[Default]`, `chrome[Default,Profile 3]`, `edge[Default]`);
+  - `[15]` провайдер видеоперевода по умолчанию = `https://api.mymemory.translated.net/get`.
+- `node native/updater-test.cjs`: подпись ECDSA P-256 в WebUI + `native/update-apply.ps1` (отклон плохой подписи/хеша, атомарное обновление, сохранение `Data/user-profile.txt`) — PASS.
+- `node native/media-dlp-test.cjs`: запуск `↓ HD` без краша — PASS.
+- `node work/verify-extra-305.cjs`:
+  - `[5]` `KRNet.exe` при `routed=true` (Kill Switch) вернул `vpn-locked` без прямого HTTP-запроса;
+  - `[12]` после закрытия окна осталось 0 процессов `chrome.exe` для тестового профиля;
+  - `[15]` живой облачный видеоперевод MyMemory «из коробки» на HTML5 `<video><track>` скачал VTT, перевёл субтитры (`Привет, мир, из браузера`, подтверждено визуально), приглушил оригинал до 25%;
+  - `[17]` подтверждены аппаратное ускорение (`chrome://gpu`) и активная песочница (`chrome://sandbox`).
+- Упаковка и живой цикл MSI (п. 16):
+  - `native/package.ps1` → `KRbrowser-Portable-3.0.5-x64.zip` (`84DAB43A22C494D78F41819C31743CD190C77EA8B0912077A8FDAB14493A4097`), `KRbrowser.exe` FileVersion `3.0.5.0`.
+  - `installer/build.ps1` + `installer/audit.ps1`: 280 файлов, все хеши, `perUser`, 2 ярлыка (`2BFCE0B15812425BF2D4FD93CAB9CCE7C603334EFE07C00D34FFA845CDF75BC8`).
+  - `installer/build-setup.ps1`: `dist/KRbrowser-Setup-3.0.5-x64.exe` (265.7 MiB, `73238F65DD38C5A9F4A8AC9B1B7BABFF76F859C9A0D37AED921FAA9179065077`, FileVersion `3.0.5.0`).
+  - Живой `msiexec /i` в пользовательскую папку `work/msi-live-test` → засев `Data/Default/profile-marker.txt` → обновление поверх без указания `INSTALLFOLDER` (путь восстановлен из `HKCU\Software\Kubik Rubik\KRbrowser\InstallFolder`) → `msiexec /x` чисто удалил файлы и ярлык, сохранив `Data` — PASS.

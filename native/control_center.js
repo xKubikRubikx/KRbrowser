@@ -276,11 +276,11 @@
   if(catId==='privacy'){
    const curLv=state.privacyLevel??1
    const c1=card(wrap,L('KR Privacy Shield · Защита от цифровых отпечатков','KR Privacy Shield · Anti-Fingerprinting'))
-   const modeGrid=makeEl('div',c1,'kr-cc-worlds')
+   const modeGrid=makeEl('div',c1,'kr-cc-modes')
    const modes=[
-    [0,L('Стандартный','Standard'),L('Без модификации Canvas/Audio/WebGL, максимальная совместимость','No Canvas/Audio/WebGL farbling, full compatibility')],
-    [1,L('Усиленная приватность','Enhanced Privacy'),L('Brave Farbling Canvas/Audio/WebGL, стандартизация CPU/RAM/WebGPU/шрифтов, скрытие Battery/NetInfo/Speech, GPC','Deterministic farbling, standardized hardware/fonts, GPC')],
-    [2,L('Максимальная приватность','Maximum Privacy'),L('Усиленный farbling, строгий набор шрифтов, часовой пояс UTC, округление экрана, отключение WebGPU','Strict farbling, core fonts, UTC timezone, WebGPU off')]
+    [0,L('Стандартный','Standard'),L('Без модификации Canvas, Audio, WebGL, WebGPU и WebRTC — максимальная совместимость','No Canvas, Audio, WebGL, WebGPU or WebRTC fingerprint changes')],
+    [1,L('Усиленная приватность','Enhanced Privacy'),L('Brave Farbling для Canvas, Audio и WebGL (API и WebRTC работают), стандартизация CPU, RAM, WebGPU и шрифтов, скрытие Battery, NetInfo и Speech, GPC','Deterministic farbling (APIs & WebRTC work), standardized hardware/fonts, GPC')],
+    [2,L('Максимальная приватность','Maximum Privacy'),L('Усиленный farbling Canvas, Audio и WebGL (API и WebRTC-звонки остаются доступны), WebGPU выкл, строгие шрифты, UTC, округление экрана, блок high-entropy Client Hints','Stronger farbling (APIs & WebRTC remain compatible), WebGPU off, core fonts, UTC, rounded screen, high-entropy Client Hints off')]
    ]
    for(const [lv,title,desc] of modes){
     const b=makeEl('button',modeGrid,'kr-cc-world'+(curLv===lv?' active':''))
@@ -562,31 +562,79 @@
    )
    buttonRow(c1,
     L('Резервная копия Табло и закладок (KRBOARD2)','Board & Bookmarks Backup (KRBOARD2)'),
-    L('Сохранить или восстановить резервную копию настроек KRbrowser из файла.','Save or restore KRbrowser settings from a backup file.'),
-    L('Открыть перенос файла','Open File Backup'),
-    ()=>triggerNativeDialog('settings')
+    L('Создать зашифрованную резервную копию (AES-GCM) или восстановить данные в новый профиль.','Create an encrypted backup (AES-GCM) or restore data into a new profile.'),
+    L('Создать копию','Create Backup'),
+    ()=>{
+     closeCenter()
+     if(window.krOpenBackup)window.krOpenBackup(false)
+     else triggerNativeDialog('settings')
+    },
+    true
+   )
+   buttonRow(c1,
+    L('Восстановление из файла .krboard','Restore from .krboard file'),
+    L('Проверка содержимого перед записью, с отдельным подтверждением НУЦ и провайдеров перевода.','Preview changes before applying, with separate confirmation for NUC certs and translation providers.'),
+    L('Восстановить копию','Restore Backup'),
+    ()=>{
+     closeCenter()
+     if(window.krOpenBackup)window.krOpenBackup(true)
+     else triggerNativeDialog('settings')
+    }
    )
   }
 
   if(catId==='about'){
+   const ver=(updState&&updState.current)||'__KR_VERSION__'
+   const chrVer=(updState&&updState.chromium)||'159.0.8154.107'
    const c1=card(wrap,L('KRbrowser · Singularity Design','KRbrowser · Singularity Design'))
    const r1=makeEl('div',c1,'kr-cc-row')
    const i1=makeEl('div',r1,'kr-cc-row-info')
-   makeEl('div',i1,'kr-cc-row-title','KRbrowser 3.0.0 · Windows x64')
-   makeEl('div',i1,'kr-cc-row-desc',L('Самостоятельный браузер от Kubik Rubik на технологической основе открытого движка Chromium 159.','Independent browser by Kubik Rubik powered by the open-source Chromium 159 engine.'))
-   makeEl('span',r1,'kr-cc-pill ok',L('✓ Актуальная сборка','✓ Up to date'))
+   makeEl('div',i1,'kr-cc-row-title','KRbrowser '+ver+' · Windows x64')
+   makeEl('div',i1,'kr-cc-row-desc',L('Самостоятельный браузер от Kubik Rubik на технологической основе открытого движка Chromium '+chrVer+'.','Independent browser by Kubik Rubik powered by the open-source Chromium '+chrVer+' engine.'))
+   const updPill=makeEl('span',r1,'kr-cc-pill',
+    updState&&updState.url?L('Обновления не проверялись','Not checked yet'):L('URL обновлений не задан','Update URL not set'))
 
    if(updState){
     const rU=makeEl('div',c1,'kr-cc-row')
     const iU=makeEl('div',rU,'kr-cc-row-info')
-    makeEl('div',iU,'kr-cc-row-title',L('Обновления KRbrowser','KRbrowser Updates'))
-    makeEl('div',iU,'kr-cc-row-desc',L('Проверка подписанных сборок SHA-256 без фоновых сервисов Google Update.','Signed SHA-256 update checks without Google Update services.'))
-    const bu=makeEl('button',rU,'kr-cc-btn',L('Проверить обновления','Check updates'))
+    makeEl('div',iU,'kr-cc-row-title',L('Обновления KRbrowser (подпись ECDSA P-256 + SHA-256)','KRbrowser Updates (ECDSA P-256 + SHA-256)'))
+    makeEl('div',iU,'kr-cc-row-desc',L('Проверка подписанных манифестов только по нажатию кнопки, без фоновых сервисов Google Update.','On-demand signed manifest checks without Google Update background services.'))
+    const uBtns=makeEl('div',rU,'kr-cc-actions')
+    uBtns.style.marginTop='0'
+    const bu=makeEl('button',uBtns,'kr-cc-btn primary',L('Проверить обновления','Check updates'))
     bu.type='button'
     bu.onclick=async()=>{
-     setStatus(L('Проверяю обновления…','Checking updates…'))
+     setStatus(L('Проверяю подписанный манифест…','Checking signed manifest…'))
+     updPill.className='kr-cc-pill'
+     updPill.textContent=L('Проверка…','Checking…')
      const r=await netCall({op:'update-check'})
-     setStatus(r&&r.ok?(r.available?L('Доступна версия ','Update available: ')+r.latest:L('✓ Установлена последняя версия','✓ Already latest version')):L('Обновление недоступно офлайн','Update check unavailable'))
+     if(r&&r.ok){
+      if(r.available){
+       updPill.className='kr-cc-pill ok'
+       updPill.textContent=L('Доступна ','Available: ')+r.version
+       setStatus(L('Доступна подписанная версия ','Signed update available: ')+r.version+' (ECDSA P-256 ✓)')
+      }else{
+       updPill.className='kr-cc-pill ok'
+       updPill.textContent=L('✓ Актуальная (','✓ Up to date (')+r.current+')'
+       setStatus(L('✓ Установлена актуальная версия ','✓ Already up to date: ')+r.current)
+      }
+     }else{
+      const errMap={
+       'no-manifest':L('URL манифеста не задан — укажи его в окне «Обновления»','Manifest URL not set — configure it in Updates'),
+       'unsigned-manifest':L('Манифест не подписан цифровой подписью — отклонено','Unsigned manifest — rejected'),
+       'bad-signature':L('Ошибка цифровой подписи ECDSA P-256!','ECDSA P-256 signature verification failed!'),
+       'bad-manifest':L('Некорректный формат манифеста','Malformed manifest')
+      }
+      updPill.className='kr-cc-pill warn'
+      updPill.textContent=r?.error==='no-manifest'?L('URL не задан','URL not set'):L('Ошибка проверки','Check failed')
+      setStatus(errMap[r?.error]||L('Не удалось проверить обновления','Update check failed'))
+     }
+    }
+    const bCfg=makeEl('button',uBtns,'kr-cc-btn',L('Настроить и проверить файл','Configure & verify file'))
+    bCfg.type='button'
+    bCfg.onclick=()=>{
+     closeCenter()
+     if(window.krOpenUpdater)window.krOpenUpdater()
     }
    }
 

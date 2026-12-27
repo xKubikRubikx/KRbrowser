@@ -44,7 +44,7 @@ function generate(original){
  const stage=path.join(tmp,'native','src')
  try{
   for(const [file,data] of original)put(stage,file,data)
-  for(const file of ['logo.svg','logo.ico','app/kr','native/filters','native/theme'])fs.cpSync(path.join(project,file),path.join(tmp,file),{recursive:true})
+  for(const file of ['VERSION','logo.svg','logo.ico','app/kr','native/filters','native/theme'])fs.cpSync(path.join(project,file),path.join(tmp,file),{recursive:true})
   for(const f of fs.readdirSync(__dirname,{withFileTypes:true})){
    if(f.isFile()&&/\.(?:cjs|js|cc|h|json|css|patch)$/.test(f.name))fs.copyFileSync(path.join(__dirname,f.name),path.join(tmp,'native',f.name))
   }

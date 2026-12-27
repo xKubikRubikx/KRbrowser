@@ -9,7 +9,7 @@ using System.Text;
 [assembly: AssemblyTitle("KRbrowser")]
 [assembly: AssemblyProduct("KRbrowser")]
 [assembly: AssemblyCompany("Kubik Rubik")]
-[assembly: AssemblyVersion("3.0.4.0")]
+[assembly: AssemblyVersion("3.0.5.0")]
 
 internal static class Launcher {
     [STAThread]
@@ -38,11 +38,18 @@ internal static class Launcher {
             }
             string data=Path.Combine(root,"Data");
             string preferences=Path.Combine(data,"Default","Preferences");
+            string localState=Path.Combine(data,"Local State");
             if(!Directory.Exists(data)){
                 Directory.CreateDirectory(Path.GetDirectoryName(preferences));
-                const string initial=@"{""browser"":{""check_default_browser"":false,""has_seen_welcome_page"":true},""translate"":{""enabled"":false},""background_mode"":{""enabled"":false},""autofill"":{""payment_cvc_storage"":false},""signin"":{""allowed"":false},""alternate_error_pages"":{""enabled"":false},""url_keyed_anonymized_data_collection"":{""enabled"":false}}";
+                const string initial=@"{""browser"":{""check_default_browser"":false,""has_seen_welcome_page"":true},""translate"":{""enabled"":false},""autofill"":{""payment_cvc_storage"":false},""signin"":{""allowed"":false},""alternate_error_pages"":{""enabled"":false},""url_keyed_anonymized_data_collection"":{""enabled"":false}}";
                 using(var file=new FileStream(preferences,FileMode.CreateNew,FileAccess.Write,FileShare.None))
                 using(var writer=new StreamWriter(file,new UTF8Encoding(false)))writer.Write(initial);
+            }
+            if(!File.Exists(localState)){
+                Directory.CreateDirectory(data);
+                const string initialLocal=@"{""background_mode"":{""enabled"":false}}";
+                using(var file=new FileStream(localState,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                using(var writer=new StreamWriter(file,new UTF8Encoding(false)))writer.Write(initialLocal);
             }
             string flags="--user-data-dir=\""+data+"\" --no-first-run --no-default-browser-check --lang=ru --force-dark-mode --disable-quic";
             if(args.Length>0){

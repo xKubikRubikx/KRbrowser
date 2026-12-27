@@ -1,6 +1,8 @@
-param([ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version='3.0.4')
+param([string]$Version='')
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot\..").Path
+if(!$Version){ $Version=(Get-Content -LiteralPath "$root\VERSION" -Raw).Trim() }
+if($Version -notmatch '^\d+\.\d+\.\d+$'){ throw "Invalid version: $Version" }
 $local="$root\work\wix-local"
 New-Item -ItemType Directory -Force $local|Out-Null
 $env:DOTNET_CLI_HOME=$local

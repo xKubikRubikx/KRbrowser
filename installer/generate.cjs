@@ -1,5 +1,5 @@
 const fs=require('fs'),path=require('path'),crypto=require('crypto'),assert=require('assert/strict')
-const version=process.argv[2]||'3.0.4'
+const version=process.argv[2]||fs.readFileSync(path.resolve(__dirname,'../VERSION'),'utf8').trim()
 assert(/^\d+\.\d+\.\d+$/.test(version))
 const base=path.resolve('release/KRbrowser-'+version+'-dev')
 const out=path.resolve('work/wix-local')
@@ -31,6 +31,12 @@ put(`<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtools
 <Icon Id="KR.ico" SourceFile="${esc(path.resolve('logo.ico'))}" />
 <Property Id="ARPPRODUCTICON" Value="KR.ico" />
 <Property Id="ARPHELPLINK" Value="https://github.com/" />
+<Property Id="CMDLINE_INSTALLFOLDER" Secure="yes" />
+<Property Id="SAVED_INSTALLFOLDER" Secure="yes">
+  <RegistrySearch Id="FindSavedInstallFolder" Root="HKCU" Key="Software\\Kubik Rubik\\KRbrowser" Name="InstallFolder" Type="raw" />
+</Property>
+<SetProperty Id="CMDLINE_INSTALLFOLDER" Value="[INSTALLFOLDER]" Before="AppSearch" Sequence="both" Condition="INSTALLFOLDER" />
+<SetProperty Id="INSTALLFOLDER" Value="[SAVED_INSTALLFOLDER]" After="AppSearch" Sequence="both" Condition="SAVED_INSTALLFOLDER AND NOT CMDLINE_INSTALLFOLDER" />
 <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Запустить KRbrowser" />
 <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
 <CustomAction Id="LaunchKRbrowser" FileRef="KrLauncher" ExeCommand="" Impersonate="yes" Return="asyncNoWait" />
@@ -80,6 +86,7 @@ const client='Clients\\StartMenuInternet\\KRbrowser'
 const capabilities=client+'\\Capabilities'
 const command='"[#KrLauncher]"'
 const prog='Classes\\KRbrowser.Url'
+put(reg('Kubik Rubik\\KRbrowser','InstallFolder','[INSTALLFOLDER]'))
 put(reg(client,'','KRbrowser',true))
 put(reg(client+'\\DefaultIcon','','[#KrLauncher],0'))
 put(reg(client+'\\shell\\open\\command','',command))

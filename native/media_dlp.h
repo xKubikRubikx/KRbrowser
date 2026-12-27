@@ -1,12 +1,17 @@
+#include <windows.h>
+
 #include "base/base_paths.h"
 #include "base/command_line.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
+#include "base/memory/ref_counted.h"
 #include "base/path_service.h"
 #include "base/process/launch.h"
 #include "base/process/process.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/synchronization/lock.h"
 #include "base/task/thread_pool.h"
+#include "base/win/scoped_handle.h"
 #include "chrome/browser/download/download_prefs.h"
 #include "chrome/browser/platform_util.h"
 // KR_DLP_CLASS
@@ -60,13 +65,18 @@ class KrDlp final : public content::WebContentsObserver,
     callbacks_.Notify();
   }
 
+  void WebContentsDestroyed() override { Cancel(); }
+
   void Cancel() {
-    base::AutoLock guard(proc_lock_);
-    if (active_proc_.IsValid()) {
-      active_proc_.Terminate(1, false);
-      active_proc_.Close();
+    if (active_state_) {
+      active_state_->KillAll();
+      active_state_.reset();
     }
-    cancelled_ = true;
+    if (state_ == "downloading") {
+      state_.clear();
+      message_.clear();
+      callbacks_.Notify();
+    }
   }
 
   void OpenDownloadFolder() {
@@ -98,14 +108,24 @@ class KrDlp final : public content::WebContentsObserver,
     std::string proxy_arg;
     if (profile && profile->GetPrefs()) {
       const auto& pdict = profile->GetPrefs()->GetDict("proxy");
+      const bool kr_vpn = pdict.FindBool("kr_enabled").value_or(false);
       const auto* pmode = pdict.FindString("mode");
       const auto* pserver = pdict.FindString("server");
+      if (kr_vpn && pserver && *pserver == "https://127.0.0.1:1") {
+        // Respect VPN Kill Switch: never spawn direct download when locked.
+        state_ = "error";
+        message_ = ru ? u"VPN заблокирован (Kill Switch). Переподключись или отключи VPN."
+                      : u"VPN is locked (Kill Switch). Reconnect or disconnect VPN first.";
+        callbacks_.Notify();
+        return;
+      }
       if (pmode && *pmode == "fixed_servers" && pserver && !pserver->empty()) {
         proxy_arg = *pserver;
       }
     }
 
     base::CommandLine cmd(ytdlp);
+    cmd.AppendArg("--ignore-config");
     cmd.AppendArg("--no-playlist");
     cmd.AppendArg("--no-part");
     cmd.AppendArg("--no-warnings");
@@ -139,10 +159,8 @@ class KrDlp final : public content::WebContentsObserver,
     cmd.AppendArg("--");
     cmd.AppendArg(url.spec());
 
-    {
-      base::AutoLock guard(proc_lock_);
-      cancelled_ = false;
-    }
+    auto shared = base::MakeRefCounted<SharedState>();
+    active_state_ = shared;
     state_ = "downloading";
     message_ = ru ? u"Скачиваю видео (yt-dlp + FFmpeg)…" : u"Downloading video (yt-dlp + FFmpeg)…";
     callbacks_.Notify();
@@ -150,46 +168,94 @@ class KrDlp final : public content::WebContentsObserver,
     auto ui_runner = base::SingleThreadTaskRunner::GetCurrentDefault();
     base::ThreadPool::PostTask(
         FROM_HERE, {base::MayBlock(), base::WithBaseSyncPrimitives(), base::TaskPriority::USER_VISIBLE},
-        base::BindOnce(&KrDlp::RunWorker, weak_.GetWeakPtr(), ui_runner, std::move(cmd),
-                       &proc_lock_, &active_proc_, &cancelled_));
+        base::BindOnce(&KrDlp::RunWorker, weak_.GetWeakPtr(), ui_runner,
+                       std::move(cmd), std::move(proxy_arg), std::move(shared)));
   }
 
  private:
+  // Ref-counted process tree ownership: safe even if the tab closes mid-download,
+  // and Job Object ensures yt-dlp + PyInstaller child + ffmpeg all exit together.
+  struct SharedState : public base::RefCountedThreadSafe<SharedState> {
+    base::Lock lock;
+    base::win::ScopedHandle job;
+    base::Process proc;
+    bool cancelled = false;
+
+    void KillAll() {
+      base::AutoLock guard(lock);
+      cancelled = true;
+      if (job.is_valid()) {
+        ::TerminateJobObject(job.get(), 1);
+        job.Close();
+      }
+      if (proc.IsValid()) {
+        proc.Terminate(1, false);
+        proc.Close();
+      }
+    }
+
+   private:
+    friend class base::RefCountedThreadSafe<SharedState>;
+    ~SharedState() { KillAll(); }
+  };
+
   static void RunWorker(base::WeakPtr<KrDlp> self,
                         scoped_refptr<base::SingleThreadTaskRunner> ui_runner,
                         base::CommandLine cmd,
-                        base::Lock* lock,
-                        base::Process* proc_slot,
-                        bool* cancelled_flag) {
-    base::LaunchOptions opts;
-    opts.start_hidden = true;
+                        std::string proxy_arg,
+                        scoped_refptr<SharedState> state) {
     if (!base::PathExists(cmd.GetProgram())) {
-      ui_runner->PostTask(FROM_HERE, base::BindOnce(&KrDlp::OnFinished, self, -3));
+      ui_runner->PostTask(FROM_HERE, base::BindOnce(&KrDlp::OnFinished, self, state, -3));
       return;
     }
+    base::win::ScopedHandle job(::CreateJobObjectW(nullptr, nullptr));
+    if (job.is_valid()) {
+      JOBOBJECT_EXTENDED_LIMIT_INFORMATION info = {};
+      info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+      ::SetInformationJobObject(job.get(), JobObjectExtendedLimitInformation,
+                                &info, sizeof(info));
+    }
+    base::LaunchOptions opts;
+    opts.start_hidden = true;
+    opts.environment[L"HTTP_PROXY"] = base::UTF8ToWide(proxy_arg);
+    opts.environment[L"HTTPS_PROXY"] = base::UTF8ToWide(proxy_arg);
+    opts.environment[L"ALL_PROXY"] = base::UTF8ToWide(proxy_arg);
     base::Process proc = base::LaunchProcess(cmd, opts);
     int exit_code = -1;
     if (proc.IsValid()) {
+      if (job.is_valid()) {
+        ::AssignProcessToJobObject(job.get(), proc.Handle());
+      }
       {
-        base::AutoLock guard(*lock);
-        if (*cancelled_flag) {
+        base::AutoLock guard(state->lock);
+        if (state->cancelled) {
+          if (job.is_valid()) ::TerminateJobObject(job.get(), 1);
           proc.Terminate(1, false);
-          ui_runner->PostTask(FROM_HERE, base::BindOnce(&KrDlp::OnFinished, self, -2));
+          ui_runner->PostTask(FROM_HERE, base::BindOnce(&KrDlp::OnFinished, self, state, -2));
           return;
         }
-        *proc_slot = proc.Duplicate();
+        state->job = std::move(job);
+        state->proc = proc.Duplicate();
       }
       proc.WaitForExit(&exit_code);
       {
-        base::AutoLock guard(*lock);
-        if (proc_slot->IsValid()) proc_slot->Close();
-        if (*cancelled_flag) exit_code = -2;
+        base::AutoLock guard(state->lock);
+        if (state->job.is_valid()) {
+          ::TerminateJobObject(state->job.get(), 0);
+          state->job.Close();
+        }
+        if (state->proc.IsValid()) state->proc.Close();
+        if (state->cancelled) exit_code = -2;
       }
     }
-    ui_runner->PostTask(FROM_HERE, base::BindOnce(&KrDlp::OnFinished, self, exit_code));
+    ui_runner->PostTask(FROM_HERE, base::BindOnce(&KrDlp::OnFinished, self, state, exit_code));
   }
 
-  void OnFinished(int exit_code) {
+  void OnFinished(scoped_refptr<SharedState> finished_state, int exit_code) {
+    if (active_state_.get() != finished_state.get()) {
+      return;
+    }
+    active_state_.reset();
     const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
     if (exit_code == 0) {
       state_ = "done";
@@ -211,9 +277,7 @@ class KrDlp final : public content::WebContentsObserver,
   std::string state_;
   std::u16string message_;
   base::FilePath last_dir_;
-  base::Lock proc_lock_;
-  base::Process active_proc_;
-  bool cancelled_ = false;
+  scoped_refptr<SharedState> active_state_;
   base::RepeatingClosureList callbacks_;
   base::WeakPtrFactory<KrDlp> weak_{this};
 };

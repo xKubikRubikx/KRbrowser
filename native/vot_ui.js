@@ -2,9 +2,9 @@
   const dlg=el('dialog',document.body);dlg.id='krVotDlg'
   const form=el('form',dlg);form.method='dialog'
   el('h2',form,tr('Закадровый перевод видео','Video voice-over translation'))
-  el('p',form,tr('Перевод запускается только вручную по кнопке в панели браузера при обнаружении видео. Укажи URL облачного провайдера (HTTPS или локальный сервер http://127.0.0.1). Провайдер обновляется независимо от браузера.','Translation starts only when you click the toolbar button on a video page. Set a cloud provider URL (HTTPS or local http://127.0.0.1). The provider can be updated independently from the browser.'))
+  el('p',form,tr('Перевод запускается только вручную по кнопке в панели браузера при обнаружении видео. По умолчанию используется разрешённый облачный провайдер MyMemory (перевод субтитров + закадровая озвучка SAPI); при желании можно указать свой HTTPS/локальный VOT-сервер.','Translation starts only when you click the toolbar button on a video page. Default uses the authorized MyMemory cloud provider (caption translation + voice-over), or you can set any custom HTTPS/local VOT server.'))
   const lUrl=el('label',form,tr('URL облачного провайдера','Cloud provider URL'))
-  const iUrl=el('input',lUrl);iUrl.id='krVotProvider';iUrl.type='url';iUrl.placeholder='https://... or http://127.0.0.1:...'
+  const iUrl=el('input',lUrl);iUrl.id='krVotProvider';iUrl.type='url';iUrl.placeholder='https://api.mymemory.translated.net/get'
   const lLang=el('label',form,tr('Язык перевода по умолчанию','Default translation language'))
   const sLang=el('select',lLang);sLang.id='krVotLang'
   for(const [v,ru,en] of [['ru','Русский','Russian'],['en','English','English'],['de','Deutsch','German'],['fr','Français','French']]){

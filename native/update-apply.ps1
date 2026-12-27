@@ -1,11 +1,46 @@
 param(
   [Parameter(Mandatory=$true)][string]$InstallDir,
   [Parameter(Mandatory=$true)][string]$ZipPath,
-  [Parameter(Mandatory=$true)][string]$ExpectedSha256
+  [string]$ExpectedSha256='',
+  [string]$ManifestPath='',
+  [switch]$AllowUnsigned
 )
 $ErrorActionPreference='Stop'
 $target=(Resolve-Path -LiteralPath $InstallDir).Path
 $archive=(Resolve-Path -LiteralPath $ZipPath).Path
+
+$pubPemPath=Join-Path $PSScriptRoot 'updater_pubkey.pem'
+$verifiedSigned=$false
+
+if($ManifestPath){
+  $mPath=(Resolve-Path -LiteralPath $ManifestPath).Path
+  $m=Get-Content -LiteralPath $mPath -Raw | ConvertFrom-Json
+  if(!$m.version -or !$m.sha256 -or !$m.url -or !$m.signature){
+    throw 'Unsigned or incomplete update manifest'
+  }
+  if(!(Test-Path -LiteralPath $pubPemPath)){
+    throw 'Missing KRbrowser update public key (updater_pubkey.pem)'
+  }
+  $canonical="KRUPDATE1`n$($m.version)`n$($m.sha256.ToUpperInvariant())`n$($m.url)"
+  $payloadBytes=[Text.Encoding]::UTF8.GetBytes($canonical)
+  $sigBytes=[Convert]::FromBase64String($m.signature)
+  $pubPem=Get-Content -LiteralPath $pubPemPath -Raw
+  $ec=[System.Security.Cryptography.ECDsa]::Create()
+  try{
+    $ec.ImportFromPem($pubPem)
+    $sigOk=$ec.VerifyData($payloadBytes,$sigBytes,[System.Security.Cryptography.HashAlgorithmName]::SHA256,[System.Security.Cryptography.DSASignatureFormat]::Rfc3279DerSequence)
+    if(!$sigOk){ throw 'Manifest ECDSA P-256 signature verification FAILED' }
+  }finally{ $ec.Dispose() }
+  $ExpectedSha256=$m.sha256.ToUpperInvariant()
+  $verifiedSigned=$true
+}elseif($ExpectedSha256){
+  if(!$AllowUnsigned){
+    Write-Warning 'Applying update using SHA-256 integrity only (no signed manifest provided). Pass -ManifestPath for ECDSA P-256 authenticity verification.'
+  }
+}else{
+  throw 'Provide -ManifestPath (signed) or -ExpectedSha256'
+}
+
 $actual=(Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
 if($actual -ne $ExpectedSha256.Trim().ToUpperInvariant()){
   throw "SHA-256 mismatch: expected $ExpectedSha256 got $actual"
@@ -66,7 +101,11 @@ try{
     throw "Update failed and rolled back cleanly: $($_.Exception.Message)"
   }
   Remove-Item -LiteralPath $backup -Recurse -Force
-  Write-Output 'Update verified and applied without touching Data.'
+  if($verifiedSigned){
+    Write-Output 'Signed update (ECDSA P-256 + SHA-256) verified and applied without touching Data.'
+  }else{
+    Write-Output 'Update SHA-256 verified (unsigned mode) and applied without touching Data.'
+  }
 }finally{
   if(Test-Path -LiteralPath $stage){ Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
 }
