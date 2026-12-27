@@ -94,6 +94,29 @@ void KrMedia::ResourceLoadComplete(content::RenderFrameHost* frame,
   const std::string fname_lower = base::ToLowerASCII(url.ExtractFileName());
   const std::string host_lower = base::ToLowerASCII(url.host());
   const std::string spec_lower = base::ToLowerASCII(url.spec());
+  const std::string query_lower = base::ToLowerASCII(url.query());
+  auto extract_query_val = [](const std::string& q, const char* key) -> std::string {
+    const std::string needle = std::string(key) + "=";
+    size_t pos = 0;
+    while ((pos = q.find(needle, pos)) != std::string::npos) {
+      if (pos == 0 || q[pos - 1] == '&') {
+        size_t vs = pos + needle.size();
+        size_t ve = q.find('&', vs);
+        return q.substr(vs, ve == std::string::npos ? std::string::npos : ve - vs);
+      }
+      pos += needle.size();
+    }
+    return std::string();
+  };
+  auto extract_media_key = [&](const GURL& u) -> std::string {
+    const std::string ql = base::ToLowerASCII(u.query());
+    for (const char* k : {"mid", "id", "subid", "track", "audio_id", "video_id"}) {
+      std::string v = extract_query_val(ql, k);
+      if (v.size() >= 4) return std::string(k) + "=" + v;
+    }
+    return std::string();
+  };
+  const std::string media_key = extract_media_key(url);
   const bool is_audio_stream =
       !stream.empty() &&
       (mime.starts_with("audio/") ||
@@ -119,49 +142,149 @@ void KrMedia::ResourceLoadComplete(content::RenderFrameHost* frame,
        host_lower.find("googlesyndication") != std::string::npos ||
        host_lower.find("adservice") != std::string::npos) &&
       (raw_bytes == 0 || raw_bytes < 131072);
+  const bool has_fragment_query =
+      stream.empty() &&
+      (query_lower.find("bytes=") != std::string::npos ||
+       query_lower.find("range=") != std::string::npos ||
+       query_lower.find("bytestart=") != std::string::npos ||
+       query_lower.find("byteend=") != std::string::npos ||
+       query_lower.find("sq=") != std::string::npos ||
+       query_lower.find("seg=") != std::string::npos ||
+       query_lower.find("segment=") != std::string::npos ||
+       query_lower.find("chunk=") != std::string::npos ||
+       query_lower.find("frag=") != std::string::npos ||
+       query_lower.find("part=") != std::string::npos);
   const bool is_fragment_path =
       stream.empty() &&
-      (fname_lower.starts_with("init.") || fname_lower.starts_with("seg-") ||
+      (suffix.ends_with(".m4s") || suffix.ends_with(".ts") ||
+       suffix.ends_with(".cmfv") || suffix.ends_with(".cmfa") ||
+       suffix.ends_with(".fmp4") || suffix.ends_with(".m4v") ||
+       (url.DomainIs("googlevideo.com") && suffix.find("/videoplayback") != std::string::npos) ||
+       fname_lower.starts_with("init.") || fname_lower.starts_with("seg-") ||
        fname_lower.starts_with("seg_") || fname_lower.starts_with("chunk-") ||
        fname_lower.starts_with("chunk_") || fname_lower.starts_with("frag-") ||
        fname_lower.starts_with("part-") || fname_lower.starts_with("part_") ||
        suffix.find("/seg-") != std::string::npos ||
        suffix.find("/chunk-") != std::string::npos ||
-       suffix.find("/frag-") != std::string::npos ||
-       spec_lower.find("seg=") != std::string::npos ||
-       spec_lower.find("chunk=") != std::string::npos ||
-       spec_lower.find("frag=") != std::string::npos);
+       suffix.find("/frag-") != std::string::npos);
   if (!frame || !frame->IsActive() || !frame->GetPage().IsPrimary() ||
       !url.is_valid() || !url.SchemeIsHTTPOrHTTPS() || url.has_username() ||
       url.has_password() || url.spec().size() > 16384 ||
       info.method != "GET" || info.net_error != 0 ||
       (info.http_status_code != 200 && info.http_status_code != 206) ||
-      suffix.ends_with(".m4s") || is_noise_stub || is_fragment_path ||
-      (stream.empty() && !is_video && !is_audio) ||
-      (stream.empty() && is_audio && info.http_status_code == 200 &&
-       raw_bytes > 0 && raw_bytes < 32768)) {
+      is_noise_stub ||
+      (stream.empty() && !is_video && !is_audio)) {
     return;
   }
-  const bool is_partial = (info.http_status_code == 206);
-  const uint64_t bytes = stream.empty() && info.http_status_code == 200
-                             ? raw_bytes
-                             : 0;
   const int64_t now_ms =
       base::Time::Now().InMillisecondsSinceUnixEpoch();
   std::erase_if(items_, [](const Item& item) {
     return !item.source.AsRenderFrameHostIfValid();
   });
+
+  // Correlate fMP4/WebM/range audio/video chunks (including HTTP 200 okcdn.ru audio/mp4
+  // segments!) with their parent HLS/DASH manifest BEFORE dropping fragments. Never swallow
+  // standalone complete MP3/FLAC/WAV/OGG files on the same host.
+  const bool is_chunkable_container =
+      (resolved_mime == "audio/mp4" || resolved_mime == "audio/x-m4a" ||
+       resolved_mime == "audio/m4a" || resolved_mime == "audio/webm" ||
+       resolved_mime == "audio/aac" || resolved_mime == "video/mp4" ||
+       resolved_mime == "video/webm");
+  const bool can_correlate_as_segment =
+      stream.empty() && (is_audio || is_video) &&
+      (is_chunkable_container || info.http_status_code == 206 ||
+       has_fragment_query || is_fragment_path);
+  if (can_correlate_as_segment) {
+    auto matched = items_.end();
+    for (auto it = items_.begin(); it != items_.end(); ++it) {
+      if (it->stream.empty()) continue;
+      if (base::ToLowerASCII(it->url.host()) != host_lower) continue;
+      if (!media_key.empty()) {
+        std::string item_key = extract_media_key(it->url);
+        if (!item_key.empty() && item_key == media_key) {
+          matched = it;
+          break;
+        }
+      }
+      if (matched == items_.end() && (now_ms - it->seen_ms) <= 30000) {
+        matched = it;
+      }
+    }
+    if (matched != items_.end()) {
+      bool changed = false;
+      if (is_video && !matched->has_video) {
+        matched->has_video = true;
+        changed = true;
+      }
+      if (is_audio) {
+        matched->is_audio = true;
+        matched->seen_ms = now_ms;
+        // Bump audio-only stream to top when its segments actively play (even if MPD was cached!)
+        if (!matched->has_video && matched != items_.begin()) {
+          Item active = std::move(*matched);
+          items_.erase(matched);
+          items_.insert(items_.begin(), std::move(active));
+        }
+        changed = true;
+      }
+      const bool looks_like_segment =
+          info.http_status_code == 206 || is_fragment_path || has_fragment_query ||
+          (is_chunkable_container && raw_bytes > 0 && raw_bytes < 1048576);
+      if (looks_like_segment) {
+        if (changed) changed_.Notify();
+        return;
+      }
+    }
+  }
+
+  if (is_fragment_path ||
+      (stream.empty() && is_audio && info.http_status_code == 200 &&
+       raw_bytes > 0 && raw_bytes < 32768)) {
+    return;
+  }
+
+  // HTTP 200 segments (e.g. okcdn.ru audio/mp4 with &bytes= or range query) are partial too.
+  const bool is_partial =
+      (info.http_status_code == 206) || has_fragment_query;
+  const uint64_t bytes = (stream.empty() && info.http_status_code == 200 && !is_partial)
+                             ? raw_bytes
+                             : (stream.empty() && raw_bytes > 0 ? raw_bytes : 0);
+  bool stream_is_audio = item_is_audio;
+  bool stream_has_video = is_video;
+
+  // Reverse correlation: if an HLS/DASH manifest arrives AFTER small audio/video
+  // segments from the same host, mark those segments partial and inherit audio/video tags.
+  if (!stream.empty()) {
+    for (auto& existing : items_) {
+      if (!existing.stream.empty()) continue;
+      if (base::ToLowerASCII(existing.url.host()) != host_lower) continue;
+      if ((now_ms - existing.seen_ms) > 30000) continue;
+      if (!media_key.empty()) {
+        std::string ek = extract_media_key(existing.url);
+        if (!ek.empty() && ek != media_key) continue;
+      }
+      if (existing.is_audio && existing.body_bytes > 0 && existing.body_bytes < 1048576) {
+        existing.is_partial = true;
+        stream_is_audio = true;
+      } else if (existing.has_video && existing.body_bytes > 0 && existing.body_bytes < 2097152) {
+        existing.is_partial = true;
+        stream_has_video = true;
+      }
+    }
+  }
+
   for (auto it = items_.begin(); it != items_.end(); ++it) {
     if (it->url == url) {
       Item updated = std::move(*it);
       items_.erase(it);
       updated.source = frame->GetWeakDocumentPtr();
       updated.seen_ms = now_ms;
-      if (bytes) {
+      if (bytes && !is_partial) {
         updated.body_bytes = bytes;
         updated.is_partial = false;
       }
-      if (item_is_audio) updated.is_audio = true;
+      if (stream_is_audio) updated.is_audio = true;
+      if (stream_has_video) updated.has_video = true;
       // Move most recently played/loaded media to the very top of the list
       items_.insert(items_.begin(), std::move(updated));
       changed_.Notify();
@@ -173,7 +296,7 @@ void KrMedia::ResourceLoadComplete(content::RenderFrameHost* frame,
   }
   items_.insert(items_.begin(),
                 {url, resolved_mime, frame->GetWeakDocumentPtr(), bytes, stream,
-                 item_is_audio, is_partial, now_ms});
+                 stream_is_audio, stream_has_video, is_partial, now_ms});
   changed_.Notify();
 }
 

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <memory>
@@ -200,10 +201,12 @@ class KrDlp final : public content::WebContentsObserver,
     }
     if (mode == 6) return;
     if (mode == 7) {
+      ResetFallbackTracking();
       StartStreamMp3(target, title);
       return;
     }
     if (mode == 8 && direct) {
+      ResetFallbackTracking();
       StartDirectAudio(target, title, /*keep_original=*/true);
       return;
     }
@@ -216,9 +219,11 @@ class KrDlp final : public content::WebContentsObserver,
       return;
     }
     if (direct && mode == 5) {
+      ResetFallbackTracking();
       StartDirectAudio(target, title, /*keep_original=*/false);
       return;
     }
+    ResetFallbackTracking();
     StartUrl(target, mode);
   }
 
@@ -335,38 +340,95 @@ class KrDlp final : public content::WebContentsObserver,
     callbacks_.Notify();
   }
 
+  void ResetFallbackTracking() {
+    tried_urls_.clear();
+    origin_failed_url_ = GURL();
+  }
+
+  static std::string ExtractQueryParamValue(const GURL& url, const char* key) {
+    const std::string q = base::ToLowerASCII(url.query());
+    const std::string needle = std::string(key) + "=";
+    size_t pos = 0;
+    while ((pos = q.find(needle, pos)) != std::string::npos) {
+      if (pos == 0 || q[pos - 1] == '&') {
+        size_t vs = pos + needle.size();
+        size_t ve = q.find('&', vs);
+        return q.substr(vs, ve == std::string::npos ? std::string::npos : ve - vs);
+      }
+      pos += needle.size();
+    }
+    return std::string();
+  }
+
+  static std::string ExtractUrlMediaKey(const GURL& url) {
+    for (const char* k : {"mid", "id", "subid", "track", "audio_id"}) {
+      std::string v = ExtractQueryParamValue(url, k);
+      if (v.size() >= 4) return std::string(k) + "=" + v;
+    }
+    return std::string();
+  }
+
+  static std::string ParentDomainOf(const GURL& url) {
+    const std::string h = base::ToLowerASCII(url.host());
+    size_t last_dot = h.rfind('.');
+    if (last_dot == std::string::npos || last_dot == 0) return h;
+    size_t prev_dot = h.rfind('.', last_dot - 1);
+    if (prev_dot == std::string::npos) return h;
+    return h.substr(prev_dot + 1);
+  }
+
   // mode: 0 = best MP4, 1 = 720p MP4, 2 = audio M4A, 4 = audio MP3
   void Start(int mode) {
     if (!web_contents()) return;
+    ResetFallbackTracking();
     const GURL& page_url = web_contents()->GetLastCommittedURL();
     if (mode == 4 && IsSuno()) return StartSuno(page_url);
     if (mode == 4 && !IsSingleMediaPage(page_url)) {
       if (auto* media = KrMedia::FromWebContents(web_contents())) {
         const std::string title = base::UTF16ToUTF8(web_contents()->GetTitle());
-        // Prefer audio-flagged direct file or audio HLS/DASH stream — never blindly pick a video/ad!
+        // Build set of hosts that have HLS/DASH manifests so small M4A chunks never beat a DASH manifest
+        std::vector<std::string> stream_hosts;
+        std::string latest_audio_host;
         for (const auto& item : media->items()) {
-          if (item.is_audio && item.stream.empty() && !item.is_partial) {
-            StartDirectAudio(item.url, title, false);
-            return;
+          const std::string h = base::ToLowerASCII(item.url.host());
+          if (!item.stream.empty()) stream_hosts.push_back(h);
+          if (latest_audio_host.empty() && item.is_audio && !item.has_video) {
+            latest_audio_host = h;
           }
         }
+        auto has_stream_host = [&](const std::string& h) {
+          return std::find(stream_hosts.begin(), stream_hosts.end(), h) != stream_hosts.end();
+        };
+        const KrMedia::Item* best = nullptr;
+        int best_score = -1;
         for (const auto& item : media->items()) {
-          if (!item.stream.empty() && item.is_audio) {
-            StartStreamMp3(item.url, title);
-            return;
-          }
-        }
-        for (const auto& item : media->items()) {
-          if (item.is_audio && item.stream.empty()) {
-            StartDirectAudio(item.url, title, false);
-            return;
-          }
-        }
-        for (const auto& item : media->items()) {
+          if (item.stream.empty() && !item.is_audio) continue;
+          const std::string h = base::ToLowerASCII(item.url.host());
+          const bool on_active = !latest_audio_host.empty() && h == latest_audio_host;
+          int sc = 0;
           if (!item.stream.empty()) {
-            StartStreamMp3(item.url, title);
-            return;
+            if (item.is_audio && !item.has_video) sc = 550 + (on_active ? 60 : 0);
+            else if (!item.has_video) sc = 400 + (on_active ? 140 : 0);
+            else if (item.is_audio) sc = 260 + (on_active ? 40 : 0);
+            else sc = 180;
+          } else {
+            const bool looks_frag = item.is_partial || has_stream_host(h) ||
+                (item.body_bytes > 0 && item.body_bytes < 524288 &&
+                 (item.mime == "audio/mp4" || item.mime == "audio/webm"));
+            sc = looks_frag ? 120 : (450 + (on_active ? 20 : 0));
           }
+          if (sc > best_score) {
+            best = &item;
+            best_score = sc;
+          }
+        }
+        if (best) {
+          if (!best->stream.empty()) {
+            StartStreamMp3(best->url, title);
+          } else {
+            StartDirectAudio(best->url, title, false);
+          }
+          return;
         }
       }
     }
@@ -693,7 +755,7 @@ class KrDlp final : public content::WebContentsObserver,
     auto factory = profile->GetDefaultStoragePartition()
                        ->GetURLLoaderFactoryForBrowserProcess();
     const std::u16string safe_name = SanitizeTrackFilename(title_utf8, target);
-    const bool allow_fallback = !omit_cookies && !keep_original;
+    const bool allow_fallback = !omit_cookies;
     direct_loader_->DownloadToTempFile(
         factory.get(),
         base::BindOnce(&KrDlp::OnDirectMp3Downloaded, weak_.GetWeakPtr(),
@@ -966,17 +1028,71 @@ class KrDlp final : public content::WebContentsObserver,
     OnFinished(finished_state, exit_code);
   }
 
+  bool WasUrlTried(const GURL& u) const {
+    return std::find(tried_urls_.begin(), tried_urls_.end(), u) != tried_urls_.end();
+  }
+
   bool TryFallbackAudio(const GURL& failed_url, const std::u16string& safe_name) {
     if (!web_contents()) return false;
+    if (failed_url.is_valid() && !WasUrlTried(failed_url)) {
+      tried_urls_.push_back(failed_url);
+    }
+    if (!origin_failed_url_.is_valid() && failed_url.is_valid()) {
+      origin_failed_url_ = failed_url;
+    }
+    const GURL& anchor = origin_failed_url_.is_valid() ? origin_failed_url_ : failed_url;
+    const std::string anchor_host = base::ToLowerASCII(anchor.host());
+    const std::string anchor_parent = ParentDomainOf(anchor);
+    const std::string anchor_key = ExtractUrlMediaKey(anchor);
     const GURL& page_url = web_contents()->GetLastCommittedURL();
-    // 1. Try another unvisited HLS/DASH audio stream caught on this page
+
+    // 1. Search caught HLS/DASH manifests by strict affinity to the failed fragment/source.
+    // Do NOT require item.is_audio — DASH manifests (e.g. okcdn.ru) often lack "audio" in URL;
+    // ParseDashAndDownload validates the actual MPD XML for an unencrypted audio AdaptationSet.
     if (auto* media = KrMedia::FromWebContents(web_contents())) {
+      int64_t anchor_ts = 0;
       for (const auto& item : media->items()) {
-        if (!item.stream.empty() && item.is_audio && item.url != failed_url) {
-          state_.clear();
-          StartStreamMp3(item.url, base::UTF16ToUTF8(safe_name));
-          return true;
+        if (item.url == anchor) { anchor_ts = item.seen_ms; break; }
+      }
+      if (anchor_ts == 0 && !media->items().empty()) {
+        anchor_ts = media->items().front().seen_ms;
+      }
+      const KrMedia::Item* best = nullptr;
+      int best_score = 0;
+      for (const auto& item : media->items()) {
+        if (item.stream.empty() || WasUrlTried(item.url)) continue;
+        const std::string ih = base::ToLowerASCII(item.url.host());
+        const int64_t dt = (anchor_ts > 0 && item.seen_ms > 0)
+                               ? std::abs(anchor_ts - item.seen_ms)
+                               : 0;
+        const std::string ik = ExtractUrlMediaKey(item.url);
+        int sc = 0;
+        if (!anchor_host.empty() && ih == anchor_host) {
+          if (!anchor_key.empty() && !ik.empty() && ik == anchor_key) {
+            sc = 1000;
+          } else if (anchor_key.empty() || ik.empty() || dt <= 30000) {
+            sc = 800;
+          }
+          if (sc > 0) {
+            if (!item.has_video) sc += 100;
+            if (item.is_audio) sc += 50;
+          }
+        } else if (!anchor_parent.empty() && ParentDomainOf(item.url) == anchor_parent &&
+                   dt <= 20000 && !item.has_video) {
+          sc = 500 + (item.is_audio ? 100 : 0);
+        } else if (item.is_audio && !item.has_video && dt <= 15000) {
+          sc = 350;
         }
+        if (sc > best_score) {
+          best = &item;
+          best_score = sc;
+        }
+      }
+      if (best) {
+        tried_urls_.push_back(best->url);
+        state_.clear();
+        StartStreamMp3(best->url, base::UTF16ToUTF8(safe_name));
+        return true;
       }
     }
     // 2. For public supported single-track pages (SoundCloud, Bandcamp, YouTube, etc.), fall back to yt-dlp
@@ -987,6 +1103,184 @@ class KrDlp final : public content::WebContentsObserver,
       return true;
     }
     return false;
+  }
+
+  // ---- XML / DASH Parsing Helpers ----
+  static std::string DecodeXmlEntities(std::string_view s) {
+    std::string out;
+    out.reserve(s.size());
+    for (size_t i = 0; i < s.size();) {
+      if (s[i] == '&') {
+        size_t semi = s.find(';', i + 1);
+        if (semi != std::string_view::npos && semi - i <= 10) {
+          std::string_view ent = s.substr(i + 1, semi - i - 1);
+          if (ent == "amp") { out.push_back('&'); i = semi + 1; continue; }
+          if (ent == "lt") { out.push_back('<'); i = semi + 1; continue; }
+          if (ent == "gt") { out.push_back('>'); i = semi + 1; continue; }
+          if (ent == "quot") { out.push_back('"'); i = semi + 1; continue; }
+          if (ent == "apos") { out.push_back('\''); i = semi + 1; continue; }
+          if (ent.size() >= 2 && ent[0] == '#') {
+            int code = 0;
+            bool parsed = false;
+            if (ent.size() >= 3 && (ent[1] == 'x' || ent[1] == 'X')) {
+              parsed = base::HexStringToInt(ent.substr(2), &code);
+            } else {
+              parsed = base::StringToInt(ent.substr(1), &code);
+            }
+            if (parsed && code > 0 && code < 128) {
+              out.push_back(static_cast<char>(code));
+              i = semi + 1;
+              continue;
+            }
+          }
+        }
+      }
+      out.push_back(s[i++]);
+    }
+    return out;
+  }
+
+  static std::string StripXmlComments(std::string_view xml) {
+    std::string out;
+    out.reserve(xml.size());
+    size_t pos = 0;
+    while (pos < xml.size()) {
+      size_t cs = xml.find("<!--", pos);
+      if (cs == std::string_view::npos) {
+        out.append(xml.substr(pos));
+        break;
+      }
+      out.append(xml.substr(pos, cs - pos));
+      size_t ce = xml.find("-->", cs + 4);
+      if (ce == std::string_view::npos) break;
+      pos = ce + 3;
+    }
+    return out;
+  }
+
+  static double ParseIsoDurationSeconds(std::string_view s) {
+    if (s.size() < 3 || (s[0] != 'P' && s[0] != 'p')) return 0.0;
+    size_t t = s.find_first_of("Tt");
+    if (t == std::string_view::npos) return 0.0;
+    double total = 0.0;
+    size_t i = t + 1;
+    while (i < s.size()) {
+      size_t num_start = i;
+      while (i < s.size() && ((s[i] >= '0' && s[i] <= '9') || s[i] == '.')) ++i;
+      if (i == num_start || i >= s.size()) break;
+      double val = 0.0;
+      if (!base::StringToDouble(s.substr(num_start, i - num_start), &val)) break;
+      char unit = static_cast<char>(std::toupper(static_cast<unsigned char>(s[i++])));
+      if (unit == 'H') total += val * 3600.0;
+      else if (unit == 'M') total += val * 60.0;
+      else if (unit == 'S') total += val;
+    }
+    return total;
+  }
+
+  static bool ParseDashByteRange(std::string_view spec, int64_t* out_from, int64_t* out_to) {
+    size_t dash = spec.find('-');
+    if (dash == std::string_view::npos) return false;
+    int64_t a = -1, b = -1;
+    if (!base::StringToInt64(spec.substr(0, dash), &a) ||
+        !base::StringToInt64(spec.substr(dash + 1), &b) || a < 0 || b < a) {
+      return false;
+    }
+    *out_from = a;
+    *out_to = b;
+    return true;
+  }
+
+  static std::string ExtractXmlAttr(std::string_view tag, std::string_view attr) {
+    const std::string tag_low = base::ToLowerASCII(tag);
+    const std::string attr_low = base::ToLowerASCII(attr);
+    size_t pos = 0;
+    while ((pos = tag_low.find(attr_low, pos)) != std::string::npos) {
+      const bool boundary_ok = (pos == 0 || std::isspace(static_cast<unsigned char>(tag_low[pos - 1])) ||
+                                tag_low[pos - 1] == '<');
+      size_t after = pos + attr_low.size();
+      if (boundary_ok && after < tag.size() && tag[after] == '=') {
+        size_t q = after + 1;
+        if (q < tag.size() && (tag[q] == '"' || tag[q] == '\'')) {
+          char quote = tag[q];
+          size_t e = tag.find(quote, q + 1);
+          if (e != std::string_view::npos) {
+            return DecodeXmlEntities(tag.substr(q + 1, e - q - 1));
+          }
+        }
+      }
+      pos = after;
+    }
+    return std::string();
+  }
+
+  static std::string ExpandDashTemplate(std::string_view tpl,
+                                        const std::string& rep_id,
+                                        int64_t bandwidth,
+                                        int64_t num,
+                                        int64_t time_val) {
+    std::string out;
+    out.reserve(tpl.size() + 32);
+    for (size_t i = 0; i < tpl.size();) {
+      if (tpl[i] != '$') {
+        out.push_back(tpl[i++]);
+        continue;
+      }
+      size_t close = tpl.find('$', i + 1);
+      if (close == std::string_view::npos) {
+        out.append(tpl.substr(i));
+        break;
+      }
+      if (close == i + 1) {
+        out.push_back('$');
+        i = close + 1;
+        continue;
+      }
+      std::string_view token = tpl.substr(i + 1, close - i - 1);
+      std::string_view key = token;
+      int pad_width = 0;
+      size_t pct = token.find('%');
+      if (pct != std::string_view::npos) {
+        key = token.substr(0, pct);
+        std::string_view fmt = token.substr(pct + 1);
+        if (!fmt.empty() && (fmt.back() == 'd' || fmt.back() == 'u' || fmt.back() == 'i')) {
+          fmt.remove_suffix(1);
+          base::StringToInt(fmt, &pad_width);
+        }
+      }
+      auto format_num = [&](int64_t val) {
+        std::string s = base::NumberToString(val);
+        if (pad_width > 0 && static_cast<int>(s.size()) < pad_width && pad_width <= 16) {
+          s.insert(0, static_cast<size_t>(pad_width) - s.size(), '0');
+        }
+        return s;
+      };
+      if (key == "RepresentationID") out.append(rep_id);
+      else if (key == "Bandwidth") out.append(format_num(bandwidth));
+      else if (key == "Number") out.append(format_num(num));
+      else if (key == "Time") out.append(format_num(time_val));
+      else out.append(tpl.substr(i, close - i + 1));
+      i = close + 1;
+    }
+    return out;
+  }
+
+  static GURL ApplyDirectBaseUrl(std::string_view scope, const GURL& current) {
+    const std::string low = base::ToLowerASCII(scope);
+    size_t pos = 0;
+    while ((pos = low.find("<baseurl", pos)) != std::string::npos) {
+      size_t gt = scope.find('>', pos);
+      if (gt == std::string::npos) break;
+      size_t be = low.find("</baseurl>", gt);
+      if (be == std::string::npos) break;
+      std::string raw = DecodeXmlEntities(base::TrimWhitespaceASCII(scope.substr(gt + 1, be - gt - 1), base::TRIM_ALL));
+      if (!raw.empty()) {
+        GURL r = current.Resolve(raw);
+        if (r.is_valid() && r.SchemeIsHTTPOrHTTPS()) return r;
+      }
+      pos = be + 10;
+    }
+    return current;
   }
 
   // ---- Native Unencrypted HLS / DASH Audio Pipeline (mode 7) ----
@@ -1024,15 +1318,6 @@ class KrDlp final : public content::WebContentsObserver,
     *out_from = start;
     *out_to = start + len - 1;
     return true;
-  }
-
-  static std::string ExtractXmlAttr(std::string_view tag, std::string_view attr) {
-    std::string needle = std::string(attr) + "=\"";
-    size_t p = tag.find(needle);
-    if (p == std::string_view::npos) return std::string();
-    p += needle.size();
-    size_t e = tag.find('"', p);
-    return e == std::string_view::npos ? std::string() : std::string(tag.substr(p, e - p));
   }
 
   void StartStreamMp3(const GURL& manifest_url, const std::string& title_utf8) {
@@ -1285,133 +1570,314 @@ class KrDlp final : public content::WebContentsObserver,
     StartDownloadingSegments(std::move(segs));
   }
 
-  void ParseDashAndDownload(const GURL& base_url, const std::string& xml) {
+  void ParseDashAndDownload(const GURL& base_url, const std::string& raw_xml) {
+    const std::string xml = StripXmlComments(raw_xml);
     const std::string xml_low = base::ToLowerASCII(xml);
-    if (xml_low.find("contentprotection") != std::string::npos) {
-      FailWithCode(-10);
+    const size_t mpd_start = xml_low.find("<mpd");
+    if (mpd_start == std::string::npos) {
+      FailStreamOrFallback(-11);
       return;
     }
-    if (xml_low.find("type=\"dynamic\"") != std::string::npos) {
+    const size_t mpd_tag_end = xml.find('>', mpd_start);
+    if (mpd_tag_end == std::string::npos) {
+      FailStreamOrFallback(-11);
+      return;
+    }
+    const std::string_view mpd_tag = std::string_view(xml).substr(mpd_start, mpd_tag_end - mpd_start + 1);
+    if (base::EqualsCaseInsensitiveASCII(ExtractXmlAttr(mpd_tag, "type"), "dynamic")) {
       FailWithCode(-15);
       return;
     }
-    // Locate audio AdaptationSet or Representation (audio/mp4 or audio/webm)
-    size_t audio_pos = xml_low.find("mimetype=\"audio/");
-    if (audio_pos == std::string::npos) {
-      FailWithCode(-13);
-      return;
-    }
-    size_t set_start = xml_low.rfind("<adaptationset", audio_pos);
-    if (set_start == std::string::npos) set_start = audio_pos;
-    size_t set_end = xml_low.find("</adaptationset>", audio_pos);
-    if (set_end == std::string::npos) set_end = xml.size();
-    std::string_view block = std::string_view(xml).substr(set_start, set_end - set_start);
-    std::string block_low = base::ToLowerASCII(block);
-
-    // Resolve optional <BaseURL> inside MPD or AdaptationSet
-    GURL loc = base_url;
-    auto apply_base = [&](std::string_view scope) {
-      size_t bs = base::ToLowerASCII(scope).find("<baseurl");
-      if (bs == std::string::npos) return;
-      size_t gt = scope.find('>', bs);
-      size_t be = base::ToLowerASCII(scope).find("</baseurl>", gt);
-      if (gt != std::string::npos && be != std::string::npos) {
-        std::string u(base::TrimWhitespaceASCII(scope.substr(gt + 1, be - gt - 1), base::TRIM_ALL));
-        GURL r = loc.Resolve(u);
-        if (r.is_valid() && r.SchemeIsHTTPOrHTTPS()) loc = r;
+    double total_dur_sec = ParseIsoDurationSeconds(ExtractXmlAttr(mpd_tag, "mediaPresentationDuration"));
+    const size_t period_start = xml_low.find("<period", mpd_tag_end);
+    GURL mpd_base = ApplyDirectBaseUrl(
+        std::string_view(xml).substr(mpd_tag_end,
+                                     period_start == std::string::npos ? xml.size() - mpd_tag_end
+                                                                       : period_start - mpd_tag_end),
+        base_url);
+    GURL period_base = mpd_base;
+    if (period_start != std::string::npos) {
+      const size_t period_tag_end = xml.find('>', period_start);
+      if (period_tag_end != std::string::npos) {
+        const std::string_view ptag = std::string_view(xml).substr(period_start, period_tag_end - period_start + 1);
+        double pd = ParseIsoDurationSeconds(ExtractXmlAttr(ptag, "duration"));
+        if (pd > 0.0) total_dur_sec = pd;
+        const size_t first_as = xml_low.find("<adaptationset", period_tag_end);
+        const std::string_view period_head = std::string_view(xml).substr(
+            period_tag_end,
+            first_as == std::string::npos ? xml.size() - period_tag_end : first_as - period_tag_end);
+        if (base::ToLowerASCII(period_head).find("<contentprotection") != std::string::npos) {
+          FailWithCode(-10);
+          return;
+        }
+        period_base = ApplyDirectBaseUrl(period_head, mpd_base);
       }
+    }
+
+    struct DashAudioCandidate {
+      int64_t bandwidth = 0;
+      bool is_fmp4 = true;
+      std::vector<StreamSegment> segs;
     };
-    apply_base(std::string_view(xml).substr(0, set_start));
-    apply_base(block);
+    std::optional<DashAudioCandidate> best_audio;
+    bool saw_drm_audio = false;
 
-    std::vector<StreamSegment> segs;
-    // Case 1: <SegmentList>
-    if (block_low.find("<segmentlist") != std::string::npos) {
-      size_t init_p = block_low.find("<initialization");
-      if (init_p != std::string::npos) {
-        size_t init_e = block.find('>', init_p);
-        std::string su = ExtractXmlAttr(block.substr(init_p, init_e - init_p), "sourceURL");
-        if (!su.empty()) {
-          GURL u = loc.Resolve(su);
-          if (u.is_valid()) segs.push_back({u, -1, -1});
-        }
+    auto is_audio_codecs = [](const std::string& codecs_low) {
+      return codecs_low.starts_with("mp4a") || codecs_low.starts_with("opus") ||
+             codecs_low.starts_with("vorbis") || codecs_low.starts_with("flac") ||
+             codecs_low.starts_with("mp3") || codecs_low.starts_with("ac-3") ||
+             codecs_low.starts_with("ec-3");
+    };
+
+    size_t as_pos = 0;
+    while ((as_pos = xml_low.find("<adaptationset", as_pos)) != std::string::npos) {
+      const size_t as_tag_end = xml.find('>', as_pos);
+      if (as_tag_end == std::string::npos) break;
+      const size_t as_close = xml_low.find("</adaptationset>", as_tag_end);
+      if (as_close == std::string::npos) break;
+
+      const std::string_view as_tag = std::string_view(xml).substr(as_pos, as_tag_end - as_pos + 1);
+      const std::string_view as_body = std::string_view(xml).substr(as_tag_end + 1, as_close - as_tag_end - 1);
+      const std::string as_body_low = base::ToLowerASCII(as_body);
+      as_pos = as_close + 16;
+
+      const std::string as_mime = base::ToLowerASCII(ExtractXmlAttr(as_tag, "mimeType"));
+      const std::string as_ctype = base::ToLowerASCII(ExtractXmlAttr(as_tag, "contentType"));
+      const std::string as_codecs = base::ToLowerASCII(ExtractXmlAttr(as_tag, "codecs"));
+      if (as_mime.starts_with("video/") || as_mime.starts_with("text/") ||
+          as_ctype == "video" || as_ctype == "text") {
+        continue;
       }
-      size_t sp = 0;
-      while ((sp = block_low.find("<segmenturl", sp)) != std::string::npos) {
-        size_t se = block.find('>', sp);
-        if (se == std::string::npos) break;
-        std::string mu = ExtractXmlAttr(block.substr(sp, se - sp), "media");
-        if (!mu.empty()) {
-          GURL u = loc.Resolve(mu);
-          if (u.is_valid()) segs.push_back({u, -1, -1});
-        }
-        sp = se + 1;
-        if (segs.size() > 2000) { FailWithCode(-16); return; }
-      }
-    } else if (block_low.find("<segmenttemplate") != std::string::npos) {
-      // Case 2: <SegmentTemplate> with $Number$ / $Time$ / $RepresentationID$
-      size_t tp = block_low.find("<segmenttemplate");
-      size_t te = block.find('>', tp);
-      std::string_view ttag = block.substr(tp, te - tp);
-      std::string init_tpl = ExtractXmlAttr(ttag, "initialization");
-      std::string media_tpl = ExtractXmlAttr(ttag, "media");
-      int64_t start_num = 1;
-      base::StringToInt64(ExtractXmlAttr(ttag, "startNumber"), &start_num);
-      if (start_num < 0) start_num = 1;
-      std::string rep_id;
-      size_t rp = block_low.find("<representation");
-      if (rp != std::string::npos) {
-        size_t re = block.find('>', rp);
-        rep_id = ExtractXmlAttr(block.substr(rp, re - rp), "id");
-      }
-      auto subst = [&](std::string tpl, int64_t num, int64_t time_val) {
-        base::ReplaceSubstringsAfterOffset(&tpl, 0, "$RepresentationID$", rep_id);
-        base::ReplaceSubstringsAfterOffset(&tpl, 0, "$Number$", base::NumberToString(num));
-        base::ReplaceSubstringsAfterOffset(&tpl, 0, "$Time$", base::NumberToString(time_val));
-        return loc.Resolve(tpl);
+
+      const size_t first_rep = as_body_low.find("<representation");
+      const std::string_view as_head = first_rep == std::string::npos
+                                           ? as_body
+                                           : as_body.substr(0, first_rep);
+      const std::string as_head_low = base::ToLowerASCII(as_head);
+      const bool as_drm = as_head_low.find("<contentprotection") != std::string::npos;
+      const GURL as_base = ApplyDirectBaseUrl(as_head, period_base);
+
+      // Extract AdaptationSet-level <SegmentTemplate> / <SegmentList> (if present outside <Representation>)
+      auto find_subblock = [](std::string_view scope, const std::string& scope_low,
+                              const char* open_tag, const char* close_tag) -> std::string_view {
+        size_t s = scope_low.find(open_tag);
+        if (s == std::string::npos) return std::string_view();
+        size_t gt = scope.find('>', s);
+        if (gt == std::string::npos) return std::string_view();
+        if (gt > s && scope[gt - 1] == '/') return scope.substr(s, gt - s + 1);
+        size_t e = scope_low.find(close_tag, gt + 1);
+        if (e == std::string::npos) return scope.substr(s, gt - s + 1);
+        return scope.substr(s, e + std::string_view(close_tag).size() - s);
       };
-      if (!init_tpl.empty()) {
-        GURL u = subst(init_tpl, start_num, 0);
-        if (u.is_valid()) segs.push_back({u, -1, -1});
-      }
-      if (!media_tpl.empty() && block_low.find("<segmenttimeline") != std::string::npos) {
-        int64_t cur_t = 0;
-        int64_t cur_n = start_num;
-        size_t sp = block_low.find("<segmenttimeline");
-        size_t sl_end = block_low.find("</segmenttimeline>", sp);
-        if (sl_end == std::string::npos) sl_end = block.size();
-        while ((sp = block_low.find("<s ", sp)) != std::string::npos && sp < sl_end) {
-          size_t se = block.find('>', sp);
-          if (se == std::string::npos || se > sl_end) break;
-          std::string_view stag = block.substr(sp, se - sp);
-          std::string t_s = ExtractXmlAttr(stag, "t");
-          std::string d_s = ExtractXmlAttr(stag, "d");
-          std::string r_s = ExtractXmlAttr(stag, "r");
-          if (!t_s.empty()) base::StringToInt64(t_s, &cur_t);
-          int64_t d = 0, r = 0;
-          base::StringToInt64(d_s, &d);
-          if (!r_s.empty()) base::StringToInt64(r_s, &r);
-          if (d <= 0 || r < 0 || r > 2000) { FailWithCode(-11); return; }
-          for (int64_t k = 0; k <= r; ++k) {
-            GURL u = subst(media_tpl, cur_n++, cur_t);
-            if (u.is_valid()) segs.push_back({u, -1, -1});
-            cur_t += d;
-            if (segs.size() > 2000) { FailWithCode(-16); return; }
+      const std::string_view as_tpl_block = find_subblock(as_head, as_head_low, "<segmenttemplate", "</segmenttemplate>");
+      const std::string_view as_list_block = find_subblock(as_head, as_head_low, "<segmentlist", "</segmentlist>");
+
+      size_t rep_pos = 0;
+      while ((rep_pos = as_body_low.find("<representation", rep_pos)) != std::string::npos) {
+        const size_t rep_tag_end = as_body.find('>', rep_pos);
+        if (rep_tag_end == std::string::npos) break;
+        const bool self_closing = (rep_tag_end > rep_pos && as_body[rep_tag_end - 1] == '/');
+        size_t rep_next = rep_tag_end + 1;
+        std::string_view rep_inner;
+        if (!self_closing) {
+          size_t rep_close = as_body_low.find("</representation>", rep_tag_end + 1);
+          if (rep_close == std::string::npos) break;
+          rep_inner = as_body.substr(rep_tag_end + 1, rep_close - rep_tag_end - 1);
+          rep_next = rep_close + 17;
+        }
+        const std::string_view rep_tag = as_body.substr(rep_pos, rep_tag_end - rep_pos + 1);
+        rep_pos = rep_next;
+
+        const std::string rep_mime = base::ToLowerASCII(ExtractXmlAttr(rep_tag, "mimeType"));
+        const std::string rep_ctype = base::ToLowerASCII(ExtractXmlAttr(rep_tag, "contentType"));
+        const std::string rep_codecs = base::ToLowerASCII(ExtractXmlAttr(rep_tag, "codecs"));
+        const std::string eff_mime = !rep_mime.empty() ? rep_mime : as_mime;
+        const std::string eff_ctype = !rep_ctype.empty() ? rep_ctype : as_ctype;
+        const std::string eff_codecs = !rep_codecs.empty() ? rep_codecs : as_codecs;
+
+        if (eff_mime.starts_with("video/") || eff_mime.starts_with("text/") ||
+            eff_ctype == "video" || eff_ctype == "text") {
+          continue;
+        }
+        const bool is_audio_rep = eff_mime.starts_with("audio/") ||
+                                  eff_ctype == "audio" ||
+                                  is_audio_codecs(eff_codecs);
+        if (!is_audio_rep) continue;
+
+        const std::string rep_inner_low = base::ToLowerASCII(rep_inner);
+        if (as_drm || rep_inner_low.find("<contentprotection") != std::string::npos) {
+          saw_drm_audio = true;
+          continue;
+        }
+
+        const std::string rep_id = ExtractXmlAttr(rep_tag, "id");
+        int64_t bw = 0;
+        base::StringToInt64(ExtractXmlAttr(rep_tag, "bandwidth"), &bw);
+        const GURL loc = ApplyDirectBaseUrl(rep_inner, as_base);
+
+        const std::string_view rep_tpl_block = find_subblock(rep_inner, rep_inner_low, "<segmenttemplate", "</segmenttemplate>");
+        const std::string_view rep_list_block = find_subblock(rep_inner, rep_inner_low, "<segmentlist", "</segmentlist>");
+        const bool has_seg_base = rep_inner_low.find("<segmentbase") != std::string::npos ||
+                                  as_head_low.find("<segmentbase") != std::string::npos;
+
+        std::vector<StreamSegment> segs;
+
+        // Mode A: <SegmentList> (supports sourceURL/media AND byte-range range/mediaRange)
+        const std::string_view list_blk = !rep_list_block.empty() ? rep_list_block : as_list_block;
+        if (!list_blk.empty()) {
+          const std::string list_low = base::ToLowerASCII(list_blk);
+          size_t init_p = list_low.find("<initialization");
+          if (init_p != std::string::npos) {
+            size_t init_e = list_blk.find('>', init_p);
+            if (init_e != std::string::npos) {
+              std::string_view itag = list_blk.substr(init_p, init_e - init_p + 1);
+              std::string su = ExtractXmlAttr(itag, "sourceURL");
+              std::string rg = ExtractXmlAttr(itag, "range");
+              GURL u = su.empty() ? loc : loc.Resolve(su);
+              int64_t rf = -1, rt = -1;
+              if (!rg.empty()) ParseDashByteRange(rg, &rf, &rt);
+              if (u.is_valid() && u.SchemeIsHTTPOrHTTPS()) segs.push_back({u, rf, rt});
+            }
           }
-          sp = se + 1;
+          size_t sp = 0;
+          while ((sp = list_low.find("<segmenturl", sp)) != std::string::npos) {
+            size_t se = list_blk.find('>', sp);
+            if (se == std::string::npos) break;
+            std::string_view stag = list_blk.substr(sp, se - sp + 1);
+            std::string mu = ExtractXmlAttr(stag, "media");
+            std::string mr = ExtractXmlAttr(stag, "mediaRange");
+            GURL u = mu.empty() ? loc : loc.Resolve(mu);
+            int64_t rf = -1, rt = -1;
+            if (!mr.empty()) ParseDashByteRange(mr, &rf, &rt);
+            if (u.is_valid() && u.SchemeIsHTTPOrHTTPS()) segs.push_back({u, rf, rt});
+            sp = se + 1;
+            if (segs.size() > 2000) break;
+          }
+        } else if (!rep_tpl_block.empty() || !as_tpl_block.empty()) {
+          // Mode B: <SegmentTemplate> (merges Rep over Set; supports SegmentTimeline + r=-1 AND duration)
+          auto tpl_attr = [&](const char* name) -> std::string {
+            if (!rep_tpl_block.empty()) {
+              size_t gt = rep_tpl_block.find('>');
+              std::string v = ExtractXmlAttr(rep_tpl_block.substr(0, gt == std::string::npos ? rep_tpl_block.size() : gt + 1), name);
+              if (!v.empty()) return v;
+            }
+            if (!as_tpl_block.empty()) {
+              size_t gt = as_tpl_block.find('>');
+              return ExtractXmlAttr(as_tpl_block.substr(0, gt == std::string::npos ? as_tpl_block.size() : gt + 1), name);
+            }
+            return std::string();
+          };
+          const std::string init_tpl = tpl_attr("initialization");
+          const std::string media_tpl = tpl_attr("media");
+          int64_t start_num = 1;
+          base::StringToInt64(tpl_attr("startNumber"), &start_num);
+          if (start_num < 0) start_num = 1;
+          int64_t timescale = 1;
+          base::StringToInt64(tpl_attr("timescale"), &timescale);
+          if (timescale <= 0) timescale = 1;
+          int64_t seg_dur = 0;
+          base::StringToInt64(tpl_attr("duration"), &seg_dur);
+
+          auto resolve_tpl = [&](const std::string& t, int64_t n, int64_t tv) {
+            return loc.Resolve(ExpandDashTemplate(t, rep_id, bw, n, tv));
+          };
+          if (!init_tpl.empty()) {
+            GURL u = resolve_tpl(init_tpl, start_num, 0);
+            if (u.is_valid() && u.SchemeIsHTTPOrHTTPS()) segs.push_back({u, -1, -1});
+          }
+          const std::string_view tl_owner =
+              (!rep_tpl_block.empty() && base::ToLowerASCII(rep_tpl_block).find("<segmenttimeline") != std::string::npos)
+                  ? rep_tpl_block
+                  : as_tpl_block;
+          const std::string tl_low = base::ToLowerASCII(tl_owner);
+          size_t tl_start = tl_low.find("<segmenttimeline");
+          if (!media_tpl.empty() && tl_start != std::string::npos) {
+            size_t tl_end = tl_low.find("</segmenttimeline>", tl_start);
+            if (tl_end == std::string::npos) tl_end = tl_owner.size();
+            int64_t cur_t = 0;
+            int64_t cur_n = start_num;
+            size_t sp = tl_start;
+            while ((sp = tl_low.find("<s ", sp)) != std::string::npos && sp < tl_end) {
+              size_t se = tl_owner.find('>', sp);
+              if (se == std::string::npos || se > tl_end) break;
+              std::string_view stag = tl_owner.substr(sp, se - sp + 1);
+              std::string t_s = ExtractXmlAttr(stag, "t");
+              std::string d_s = ExtractXmlAttr(stag, "d");
+              std::string r_s = ExtractXmlAttr(stag, "r");
+              if (!t_s.empty()) base::StringToInt64(t_s, &cur_t);
+              int64_t d = 0, r = 0;
+              base::StringToInt64(d_s, &d);
+              if (!r_s.empty()) base::StringToInt64(r_s, &r);
+              if (d <= 0) break;
+              if (r < 0) {
+                // ISO/IEC 23009-1: r="-1" repeats until presentation duration ends
+                if (total_dur_sec > 0.0) {
+                  int64_t target_t = static_cast<int64_t>(std::ceil(total_dur_sec * static_cast<double>(timescale)));
+                  int64_t rem = target_t > cur_t ? ((target_t - cur_t + d - 1) / d) : 1;
+                  r = std::clamp<int64_t>(rem - 1, 0, 1999);
+                } else {
+                  r = 0;
+                }
+              }
+              if (r > 2000) r = 2000;
+              for (int64_t k = 0; k <= r && segs.size() <= 2000; ++k) {
+                GURL u = resolve_tpl(media_tpl, cur_n++, cur_t);
+                if (u.is_valid() && u.SchemeIsHTTPOrHTTPS()) segs.push_back({u, -1, -1});
+                cur_t += d;
+              }
+              sp = se + 1;
+            }
+          } else if (!media_tpl.empty() && seg_dur > 0 && total_dur_sec > 0.0) {
+            // Fixed-duration SegmentTemplate without SegmentTimeline
+            int64_t count = static_cast<int64_t>(
+                std::ceil((total_dur_sec * static_cast<double>(timescale)) / static_cast<double>(seg_dur)));
+            count = std::clamp<int64_t>(count, 1, 2000);
+            for (int64_t i = 0; i < count; ++i) {
+              GURL u = resolve_tpl(media_tpl, start_num + i, seg_dur * i);
+              if (u.is_valid() && u.SchemeIsHTTPOrHTTPS()) segs.push_back({u, -1, -1});
+            }
+          }
+        } else if ((has_seg_base || loc != base_url) && loc.is_valid() && loc.SchemeIsHTTPOrHTTPS()) {
+          // Mode C & D: <SegmentBase> single-file on-demand DASH (e.g. okcdn.ru / VK) or direct <BaseURL>
+          segs.push_back({loc, -1, -1});
+        }
+
+        if (segs.empty()) continue;
+        const bool rep_is_fmp4 = eff_mime.find("mp4") != std::string::npos ||
+                                 eff_mime.find("m4a") != std::string::npos ||
+                                 eff_codecs.starts_with("mp4a");
+        if (!best_audio || bw > best_audio->bandwidth) {
+          best_audio = DashAudioCandidate{bw, rep_is_fmp4, std::move(segs)};
         }
       }
-    } else if (loc != base_url) {
-      // Case 3: Single-file audio <BaseURL>
-      segs.push_back({loc, -1, -1});
     }
 
-    if (segs.empty()) {
-      FailWithCode(-11);
+    if (!best_audio) {
+      if (saw_drm_audio) {
+        FailWithCode(-10);
+      } else {
+        FailStreamOrFallback(-13);
+      }
       return;
     }
-    stream_job_->is_fmp4 = true;
-    StartDownloadingSegments(std::move(segs));
+    stream_job_->is_fmp4 = best_audio->is_fmp4;
+    StartDownloadingSegments(std::move(best_audio->segs));
+  }
+
+  void FailStreamOrFallback(int code) {
+    if (stream_job_) {
+      GURL failed_manifest = stream_job_->manifest_url;
+      std::u16string safe_name = stream_job_->safe_name;
+      base::FilePath to_clean = stream_job_->temp_dir;
+      stream_job_.reset();
+      if (!to_clean.empty()) {
+        base::ThreadPool::PostTask(
+            FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
+            base::BindOnce(base::IgnoreResult(&base::DeletePathRecursively), to_clean));
+      }
+      if (TryFallbackAudio(failed_manifest, safe_name)) return;
+    }
+    FailWithCode(code);
   }
 
   void StartDownloadingSegments(std::vector<StreamSegment> segs) {
@@ -1686,8 +2152,8 @@ class KrDlp final : public content::WebContentsObserver,
         return ru ? u"Сервер вернул страницу или ошибку вместо аудио (проверь вход или обнови страницу)."
                   : u"Server returned a webpage or error instead of audio.";
       case -12:
-        return ru ? u"Получен неполный фрагмент потока — запусти трек заново и попробуй ещё раз."
-                  : u"Received an incomplete media fragment — restart playback and retry.";
+        return ru ? u"Получен неполный фрагмент потока — полный аудиоманифест не найден."
+                  : u"Received an incomplete media fragment — full audio manifest not found.";
       case -13:
         return ru ? u"В выбранном источнике не найдена аудиодорожка."
                   : u"No audio track found in the selected source.";
@@ -1945,6 +2411,7 @@ class KrDlp final : public content::WebContentsObserver,
       o.Set("mime", item.mime);
       o.Set("stream", item.stream);
       o.Set("isAudio", item.is_audio);
+      o.Set("hasVideo", item.has_video);
       o.Set("bytes", static_cast<double>(item.body_bytes));
       o.Set("partial", item.is_partial);
       o.Set("ts", static_cast<double>(item.seen_ms));
@@ -1997,6 +2464,8 @@ class KrDlp final : public content::WebContentsObserver,
   bool last_audio_ = false;
   uint64_t stream_seq_ = 0;
   base::FilePath last_dir_;
+  GURL origin_failed_url_;
+  std::vector<GURL> tried_urls_;
   std::unique_ptr<network::SimpleURLLoader> direct_loader_;
   std::unique_ptr<StreamJob> stream_job_;
   scoped_refptr<SharedState> active_state_;

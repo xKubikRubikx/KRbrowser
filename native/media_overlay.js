@@ -224,6 +224,10 @@
     } catch { return false; }
   }
 
+  function getUrlHost(url) {
+    try { return new URL(url).hostname.toLowerCase(); } catch { return ''; }
+  }
+
   function extractMediaTokens(url) {
     const out = [];
     const uuid = String(url || '').match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/ig);
@@ -232,7 +236,12 @@
     const vkId = String(url || '').match(/-?\d{4,12}_\d{5,12}/g);
     if (vkId) for (const v of vkId) out.push(v);
     try {
-      const seg = new URL(url).pathname.split('/').pop() || '';
+      const u = new URL(url);
+      for (const key of ['mid', 'id', 'subId', 'track', 'audio_id']) {
+        const val = u.searchParams.get(key);
+        if (val && val.length >= 6) out.push(val.toLowerCase());
+      }
+      const seg = u.pathname.split('/').pop() || '';
       const stem = seg.replace(/\.[a-z0-9]{2,5}$/i, '');
       if (stem.length >= 12 && stem.toLowerCase() !== 'index' && stem.toLowerCase() !== 'master') {
         out.push(stem.toLowerCase());
@@ -273,6 +282,7 @@
     let hasAnyPlaying = false;
     for (let i = 0; i < auds.length; i++) {
       const a = auds[i];
+      if (a.error || a.readyState === 0) continue;
       const src = a.currentSrc || a.src || '';
       if (!src || /\/sil-\d+/i.test(src)) continue;
       const validDur = isNaN(a.duration) || a.duration > 2.5;
@@ -283,7 +293,7 @@
         if (playing) hasBlobPlaying = true;
       } else if (isHttpUrl(src)) {
         if (playing) return { httpSrc: src, hasBlobPlaying: false, hasAnyPlaying: true };
-        if (!httpSrc) httpSrc = src;
+        if (!httpSrc && !a.ended && a.readyState >= 2) httpSrc = src;
       }
     }
     return { httpSrc, hasBlobPlaying, hasAnyPlaying };
@@ -344,25 +354,58 @@
     return '';
   }
 
+  function scoreAudioCandidate(c, streamHosts, latestAudioHost, newestNonVideoTs) {
+    const host = c.host || getUrlHost(c.url);
+    const sameHostAsStream = !!(host && streamHosts.has(host));
+    const onActiveAudioHost = !!(host && latestAudioHost && host === latestAudioHost);
+    const isChunkableMime = (c.mime === 'audio/mp4' || c.mime === 'audio/x-m4a' || c.mime === 'audio/m4a' || c.mime === 'audio/webm' || c.mime === 'audio/aac');
+    const looksLikeFragment = !c.stream && (
+      c.partial ||
+      (isChunkableMime && sameHostAsStream && (!c.bytes || c.bytes < 1048576)) ||
+      (isChunkableMime && c.bytes > 0 && c.bytes < 524288)
+    );
+    const isStale = !!(newestNonVideoTs > 0 && c.ts > 0 && (newestNonVideoTs - c.ts) > 2000);
+    const stalePenalty = isStale ? 260 : 0;
+    if (c.stream) {
+      if (c.isAudio && !c.hasVideo) return 550 + (onActiveAudioHost ? 60 : 0) - stalePenalty;
+      if (!c.hasVideo) return 400 + (onActiveAudioHost ? 140 : 0) - stalePenalty;
+      if (c.isAudio) return 260 + (onActiveAudioHost ? 40 : 0) - stalePenalty;
+      return 180 - stalePenalty;
+    }
+    if (c.isAudio && !looksLikeFragment) return 450 + (onActiveAudioHost ? 20 : 0) - stalePenalty;
+    if (c.isAudio) return 120 - stalePenalty;
+    return 80 - stalePenalty;
+  }
+
   function pickBestActiveAudioCandidate(preferAfterMs) {
     const candidates = caughtMedia.filter(isAudioCandidate);
     if (!candidates.length) return null;
-    // Prefer candidates seen around/after the last track switch (within 2s tolerance)
+    // Prefer candidates seen around/after the last track switch (within 2.5s tolerance)
     const recent = preferAfterMs > 0
       ? candidates.filter(c => !c.ts || c.ts >= preferAfterMs - 2500)
       : candidates;
     const pool = recent.length ? recent : candidates;
-    // Rank: 1) audio HLS/DASH stream or complete audio file, 2) partial audio file, 3) generic HLS/DASH
-    const score = (c) => {
-      if (c.isAudio && !c.stream && !c.partial) return 400;
-      if (c.stream && c.isAudio) return 350;
-      if (c.isAudio && !c.stream) return 300;
-      if (c.stream) return 200;
-      return 100;
-    };
-    let best = pool[0], bestScore = score(pool[0]);
+    const streamHosts = new Set();
+    for (const c of caughtMedia) {
+      if (c.stream) {
+        const h = c.host || getUrlHost(c.url);
+        if (h) streamHosts.add(h);
+      }
+    }
+    let newestNonVideoTs = 0;
+    for (const c of pool) {
+      if (!c.hasVideo && c.ts > newestNonVideoTs) newestNonVideoTs = c.ts;
+    }
+    let latestAudioHost = '';
+    for (const c of pool) {
+      if (c.isAudio && !c.hasVideo && (!newestNonVideoTs || !c.ts || (newestNonVideoTs - c.ts) <= 2000)) {
+        latestAudioHost = c.host || getUrlHost(c.url);
+        if (latestAudioHost) break;
+      }
+    }
+    let best = pool[0], bestScore = scoreAudioCandidate(pool[0], streamHosts, latestAudioHost, newestNonVideoTs);
     for (let i = 1; i < pool.length; i++) {
-      const sc = score(pool[i]);
+      const sc = scoreAudioCandidate(pool[i], streamHosts, latestAudioHost, newestNonVideoTs);
       if (sc > bestScore) { best = pool[i]; bestScore = sc; }
     }
     return best;
@@ -385,14 +428,26 @@
     }
     const hay = hayParts.join(' ').toLowerCase();
     if (!hay) return null;
-    // Match ONLY against genuine audio candidates (never grab a stray video fragment)
-    for (const item of caughtMedia) {
-      if (!isAudioCandidate(item)) continue;
-      for (const tok of item.tokens) {
-        if (hay.includes(tok)) return item;
+    // Collect ALL matching audio candidates and prefer full stream/track over partial fragment
+    const streamHosts = new Set();
+    for (const c of caughtMedia) {
+      if (c.stream) {
+        const h = c.host || getUrlHost(c.url);
+        if (h) streamHosts.add(h);
       }
     }
-    return null;
+    let best = null, bestScore = -1;
+    for (const item of caughtMedia) {
+      if (!isAudioCandidate(item)) continue;
+      let matched = false;
+      for (const tok of item.tokens) {
+        if (hay.includes(tok)) { matched = true; break; }
+      }
+      if (!matched) continue;
+      const sc = scoreAudioCandidate(item, streamHosts, item.host || getUrlHost(item.url), 0);
+      if (sc > bestScore) { best = item; bestScore = sc; }
+    }
+    return best;
   }
 
   function isAudioLikeCard(el) {
@@ -946,9 +1001,11 @@
       .filter(it => it && isHttpUrl(it.url))
       .map(it => ({
         url: it.url,
+        host: getUrlHost(it.url),
         mime: String(it.mime || ''),
         stream: String(it.stream || ''),
         isAudio: !!it.isAudio,
+        hasVideo: !!it.hasVideo,
         bytes: Number(it.bytes || 0),
         partial: !!it.partial,
         ts: Number(it.ts || 0),

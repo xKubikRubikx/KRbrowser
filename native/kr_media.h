@@ -30,6 +30,7 @@ class KrMedia final : public content::WebContentsObserver,
     uint64_t body_bytes = 0;
     std::string stream;
     bool is_audio = false;
+    bool has_video = false;
     bool is_partial = false;
     int64_t seen_ms = 0;
   };

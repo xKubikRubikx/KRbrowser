@@ -1,10 +1,14 @@
-# KRbrowser 3.2.10 · Передача проекта
+# KRbrowser 3.2.11 · Передача проекта
 
-Перед работой сверь VERSION, git status, git log -1 и последний релиз на GitHub. История PROGRESS.md и TESTS.md содержит и старые этапы. Для 3.2.10 смотри последние записи. Не откатывай изменения, сделанные после 3.2.8.
+Перед работой сверь VERSION, git status, git log -1 и последний релиз на GitHub. История PROGRESS.md и TESTS.md содержит и старые этапы. Для 3.2.11 смотри последние записи. Не откатывай изменения, сделанные после 3.2.8.
 
-## Media Hunter Audio 2.0 и Suno
+## Media Hunter Audio 2.1 (DASH / VK / okcdn.ru) и Suno
 
-- В 3.2.10 исправлена общая архитектура Media Hunter Audio (`native/kr_media.h`, `native/kr_media.cc`, `native/media.cjs`, `native/media_dlp.h`, `native/media_dlp.cjs`, `native/media_overlay.js`):
+- В 3.2.11 устранены три корневые проблемы скачивания DASH-музыки VK (`vd*.okcdn.ru`, ошибка «Получен неполный фрагмент потока»):
+  - `native/kr_media.h` + `native/kr_media.cc` + `native/media_dlp.cjs`: определение фрагментов не ограничено HTTP 206 — HTTP 200 fMP4/WebM-сегменты (`bytes=`, `range=`, `ct=12` `< 1 МиБ` на том же хосте/ID, что и DASH/HLS-манифест) коррелируются с родительским манифестом (поднимают его наверх списка, помечают `is_audio`, а видео-сегменты помечают `has_video`), после чего не засоряют выдачу. Обычные прямые `MP3`/`FLAC`/`WAV`/`OGG` файлы не затрагиваются.
+  - `native/media_overlay.js`: скоринг аудиоисточников отдаёт приоритет незашифрованному аудио-DASH/HLS (`550+`) над fMP4/WebM-фрагментами (`120`), учитывает свежесть трека (штраф за устаревание `> 2 с` при переключении песен), игнорирует скрытые/упавшие `<audio>` элементы (`a.error` / `readyState === 0`) и предпочитает полные потоки при совпадении токенов карточки.
+  - `native/media_dlp.h`: `TryFallbackAudio()` больше не требует `item.is_audio` — при обнаружении фрагмента (`SniffKind::kFragment` / `-12`) автоматически подбирает парный `DASH`/`HLS` манифест по аффинности (хост + `mid`/`id`/`subId` → хост → домен CDN → свежий аудиопоток, исключая `has_video`) и передаёт его в полноценный парсер `ParseDashAndDownload()` с разэкранированием XML-сущностей (`&amp;`), выбором аудиотрека максимального `bandwidth`, поддержкой `<SegmentBase>`, `<SegmentTemplate>` (`SegmentTimeline` + `r="-1"` + фиксированный `duration` + `$Number%0Nd$`) и `<SegmentList>` (`sourceURL`/`media`/`range`/`mediaRange`) с обязательным `<Initialization>` и защитой от `<ContentProtection>` DRM.
+- Базовая архитектура Media Hunter Audio 2.0 (`native/kr_media.h`, `native/kr_media.cc`, `native/media.cjs`, `native/media_dlp.h`, `native/media_dlp.cjs`, `native/media_overlay.js`):
   - Убран слепой fallback на `caughtMedia[0]` (раньше видео-фрагменты `video/mp4` и огрызки могли попасть в аудио-кнопку с подписью `AUDIO` и падать в FFmpeg с кодом `-1094995529`).
   - Строгая фильтрация аудиокандидатов (`isAudioCandidate`): только реальные аудио-MIME/расширения (`MP3`, `M4A`, `AAC`, `FLAC`, `WAV`, `OGG`, `Opus`, `WebM`) и аудио-манифесты (`HLS`/`DASH`), с отсевом MSE-фрагментов (`init.*`, `seg-*`, `chunk-*`, `frag-*`), рекламы, звуков интерфейса (`sil-*`, `beep*`, `notify*`) и мелких файлов `< 32 КБ`.
   - Точная привязка кнопки к конкретному треку: учёт карточки, URL/UUID, `MediaSession` (`artist`/`title`), активного воспроизведения и времени переключения трека (`lastTrackSwitchMs`). Не проигрывавшаяся строка без собственного источника не получает URL чужой песни.

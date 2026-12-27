@@ -10,17 +10,8 @@ function edit(name,changes){
  fs.writeFileSync(file,data)
 }
 
-// 1. Filter out tiny MSE/range fragments (e.g. YouTube 85KB videoplayback chunks, .ts/.m4s segments)
-edit('chrome/browser/ui/tabs/kr_media.cc',[
- ['      suffix.ends_with(".m4s") ||',
-  `      suffix.ends_with(".m4s") || suffix.ends_with(".ts") ||
-      suffix.ends_with(".cmfv") || suffix.ends_with(".cmfa") ||
-      suffix.ends_with(".fmp4") || suffix.ends_with(".m4v") ||
-      (url.DomainIs("googlevideo.com") && suffix.find("/videoplayback") != std::string::npos) ||
-      (stream.empty() && (url.query().find("range=") != std::string::npos ||
-                          url.query().find("bytestart=") != std::string::npos ||
-                          url.query().find("sq=") != std::string::npos)) ||`]
-])
+// 1. Fragment & stream correlation is now handled directly inside native/kr_media.cc
+// (correlates HTTP 200/206 .m4s/bytes=/range= chunks with their parent DASH/HLS manifest before dropping them).
 
 // 2. Wire KrDlp + Per-Video Floating Overlay + Smart Layout Fixer into ToolbarView
 const overlayJs=fs.readFileSync(path.join(__dirname,'media_overlay.js'),'utf8').replaceAll('\r\n','\n')

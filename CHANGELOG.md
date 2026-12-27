@@ -304,3 +304,14 @@
 - **Релизные артефакты (`dist/`)**:
   - `KRbrowser-Setup-3.2.10-x64.exe` (266.9 MiB, `FileVersion 3.2.10.0`, SHA-256 `DB18C7FA8B3B17780B3876331AA44F6EF3845E8F355B167DA6327EA6C145231A`)
   - `KRbrowser-Portable-3.2.10-x64.zip` (`FileVersion 3.2.10.0`, SHA-256 `9DF19F8E55E9C42FA24FE53F1EC6A406C71FD56870E98DC575F1EA86E40B1890`)
+
+
+# 3.2.11 — Media Hunter Audio 2.1 (исправление скачивания DASH-музыки VK / `okcdn.ru`)
+- **Исправлена архитектура выбора аудиоисточника и устранена ошибка «Получен неполный фрагмент потока» (`native/kr_media.h`, `native/kr_media.cc`, `native/media_dlp.cjs`, `native/media_overlay.js`, `native/media_dlp.h`)**:
+  - **Корреляция HTTP 200/206 fMP4/WebM-фрагментов с родительским DASH/HLS-манифестом (`kr_media.cc`)**: определение фрагментов больше не ограничено HTTP 206 — HTTP 200 фрагменты (`bytes=`, `range=`, `< 1 МиБ` на одном хосте/`mid`/`id` с манифестом, как `M4A 165 КБ vd604.okcdn.ru`) связываются со своим DASH-манифестом, помечают его как `is_audio`, поднимают наверх списка при повторном воспроизведении и не засоряют выдачу. Видео-сегменты помечают свой манифест флагом `has_video`, чтобы аудиокнопка не подхватывала соседнее видео; прямые `MP3`/`FLAC`/`WAV`/`OGG` файлы не затрагиваются.
+  - **Приоритет полных DASH/HLS-источников над фрагментами (`media_overlay.js`)**: переработана система скоринга (`scoreAudioCandidate`), добавлен штраф за устаревание предыдущих треков при переключении песен и фильтрация скрытых/упавших `<audio>` элементов (`a.error` / `readyState === 0`).
+  - **Автоматическое восстановление из фрагмента (`media_dlp.h` `TryFallbackAudio`)**: резервный механизм больше не требует `item.is_audio` — при попадании на фрагмент (`SniffKind::kFragment`) автоматически ищет парный DASH/HLS-манифест по аффинности хоста и `mid`/`id`/`subId` (исключая видео-потоки и DRM) без необходимости перезапускать песню.
+  - **Полноценный парсер DASH MPD (`ParseDashAndDownload`)**: разэкранирование XML-сущностей (`&amp;` в `okcdn.ru` `<BaseURL>`), выбор аудиодорожки с максимальным `bandwidth`, полная поддержка `<SegmentBase>`, `<SegmentTemplate>` (`SegmentTimeline`, `r="-1"`, фиксированный `duration`, `$Number%0Nd$`) и `<SegmentList>` (`sourceURL`/`media`/`range`/`mediaRange`) с обязательным `<Initialization>` и строгим соблюдением запрета обхода DRM (`<ContentProtection>`).
+- **Релизные артефакты (`dist/`)**:
+  - `KRbrowser-Setup-3.2.11-x64.exe` (266.9 MiB, `FileVersion 3.2.11.0`, SHA-256 `F586B09A131BD47408FC1EEB1262C9BD14C796BE03ACB38AF757470AF6B61974`)
+  - `KRbrowser-Portable-3.2.11-x64.zip` (`FileVersion 3.2.11.0`, SHA-256 `FC52E0A0ACEA311AA782E84A7AE6D27F38237951E9BF657C8058DCC9EC67E776`)
