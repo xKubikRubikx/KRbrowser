@@ -91,12 +91,17 @@ void KrMedia::ResourceLoadComplete(content::RenderFrameHost* frame,
     }
   }
   const uint64_t raw_bytes = info.raw_body_bytes.InBytes();
+  const std::string fname_lower = base::ToLowerASCII(url.ExtractFileName());
+  const bool is_silence_stub =
+      (fname_lower.starts_with("sil-") || fname_lower.starts_with("silence") ||
+       fname_lower == "blank.mp3" || fname_lower == "empty.mp3") &&
+      (raw_bytes == 0 || raw_bytes < 65536);
   if (!frame || !frame->IsActive() || !frame->GetPage().IsPrimary() ||
       !url.is_valid() || !url.SchemeIsHTTPOrHTTPS() || url.has_username() ||
       url.has_password() || url.spec().size() > 16384 ||
       info.method != "GET" || info.net_error != 0 ||
       (info.http_status_code != 200 && info.http_status_code != 206) ||
-      suffix.ends_with(".m4s") ||
+      suffix.ends_with(".m4s") || is_silence_stub ||
       (stream.empty() && !is_video && !is_audio) ||
       (stream.empty() && is_audio && info.http_status_code == 200 &&
        raw_bytes > 0 && raw_bytes < 24576)) {
@@ -108,20 +113,23 @@ void KrMedia::ResourceLoadComplete(content::RenderFrameHost* frame,
   std::erase_if(items_, [](const Item& item) {
     return !item.source.AsRenderFrameHostIfValid();
   });
-  for (auto& item : items_) {
-    if (item.url == url) {
-      item.source = frame->GetWeakDocumentPtr();
-      if (bytes && item.body_bytes != bytes) {
-        item.body_bytes = bytes;
-        changed_.Notify();
-      }
+  for (auto it = items_.begin(); it != items_.end(); ++it) {
+    if (it->url == url) {
+      Item updated = std::move(*it);
+      items_.erase(it);
+      updated.source = frame->GetWeakDocumentPtr();
+      if (bytes) updated.body_bytes = bytes;
+      // Move most recently played/loaded media to the very top of the list
+      items_.insert(items_.begin(), std::move(updated));
+      changed_.Notify();
       return;
     }
   }
   if (items_.size() >= 64) {
-    return;
+    items_.pop_back();
   }
-  items_.push_back({url, resolved_mime, frame->GetWeakDocumentPtr(), bytes, stream});
+  items_.insert(items_.begin(),
+                {url, resolved_mime, frame->GetWeakDocumentPtr(), bytes, stream});
   changed_.Notify();
 }
 

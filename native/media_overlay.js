@@ -13,6 +13,8 @@
   const L = (ru, en) => (isRu ? ru : en);
   let activeMedia = null;
   let activeTarget = null;
+  let activeIsCustomCard = false;
+  let caughtMedia = [];
   let menuOpen = false;
   let hoverPill = false;
   let mutedSite = false;
@@ -175,6 +177,7 @@
       const p = new URL(url).pathname.toLowerCase();
       if (p.endsWith('.mp3')) return 'MP3';
       if (p.endsWith('.m4a')) return 'M4A';
+      if (p.endsWith('.mp4')) return 'MP4';
       if (p.endsWith('.wav')) return 'WAV';
       if (p.endsWith('.ogg') || p.endsWith('.opus')) return 'OGG';
       if (p.endsWith('.flac')) return 'FLAC';
@@ -182,6 +185,155 @@
       if (p.endsWith('.webm')) return 'WEBM';
     } catch {}
     return 'AUDIO';
+  }
+
+  function extractMediaTokens(url) {
+    const out = [];
+    const uuid = String(url || '').match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/ig);
+    if (uuid) for (const u of uuid) out.push(u.toLowerCase());
+    try {
+      const seg = new URL(url).pathname.split('/').pop() || '';
+      const stem = seg.replace(/\.[a-z0-9]{2,5}$/i, '');
+      if (stem.length >= 12) out.push(stem.toLowerCase());
+    } catch {}
+    return out;
+  }
+
+  function getPlayingAudioSrc() {
+    const auds = document.getElementsByTagName('audio');
+    let fallback = '';
+    for (let i = 0; i < auds.length; i++) {
+      const a = auds[i];
+      const src = a.currentSrc || a.src || '';
+      if (!isHttpUrl(src) || /\/sil-\d+/i.test(src)) continue;
+      if (!a.paused && (isNaN(a.duration) || a.duration > 2.5)) return src;
+      if (!fallback && (isNaN(a.duration) || a.duration > 2.5)) fallback = src;
+    }
+    return fallback;
+  }
+
+  function getMediaSessionTitle() {
+    try {
+      const md = navigator.mediaSession && navigator.mediaSession.metadata;
+      if (md && md.title) {
+        return (md.artist ? md.title + ' — ' + md.artist : md.title).trim().slice(0, 44);
+      }
+    } catch {}
+    return '';
+  }
+
+  function getCardTitle(el) {
+    if (!el) return '';
+    const h = el.querySelector('h1,h2,h3,h4,[class*="title"i],[class*="name"i],a[href*="/song/"],a[href*="/track/"],strong');
+    const txt = (h ? h.textContent : '').trim().replace(/\s+/g, ' ');
+    if (txt && txt.length >= 2 && txt.length <= 90) return txt.slice(0, 44);
+    const lines = (el.innerText || '').split(/\r?\n/).map(s => s.trim()).filter(s => s.length >= 2 && !/^\d+[:\d]*$/.test(s));
+    return (lines[0] || '').slice(0, 44);
+  }
+
+  function matchCaughtItemForElement(el) {
+    if (!el || !caughtMedia.length) return null;
+    const hayParts = [];
+    for (const img of el.querySelectorAll('img[src]')) hayParts.push(img.src);
+    for (const a of el.querySelectorAll('a[href]')) hayParts.push(a.href);
+    if (el.dataset) {
+      for (const v of Object.values(el.dataset)) if (typeof v === 'string' && v.length >= 8) hayParts.push(v);
+    }
+    const hay = hayParts.join(' ').toLowerCase();
+    if (!hay) return null;
+    for (const item of caughtMedia) {
+      for (const tok of item.tokens) {
+        if (hay.includes(tok)) return item;
+      }
+    }
+    return null;
+  }
+
+  function isAudioLikeCard(el) {
+    if (!el || el === document.body || el === document.documentElement) return false;
+    const r = el.getBoundingClientRect();
+    if (r.width < 220 || r.height < 42 || r.height > 230) return false;
+    if (r.width > window.innerWidth * 0.98 && r.height > 180) return false;
+    // Check if it looks like a track row or player bar
+    const cls = (typeof el.className === 'string' ? el.className : '').toLowerCase();
+    const role = (el.getAttribute('role') || '').toLowerCase();
+    if (cls.includes('player') || cls.includes('track') || cls.includes('song') || cls.includes('audio') || role === 'listitem') return true;
+    const hasImg = !!el.querySelector('img[src]');
+    const hasBtn = !!el.querySelector('button,[role="button"]');
+    if (hasImg && hasBtn && r.width >= 280 && r.height <= 160) return true;
+    if (r.bottom >= window.innerHeight - 16 && r.height <= 130 && r.width >= 320 && hasBtn) return true;
+    return false;
+  }
+
+  function findCustomAudioCardAtPoint(x, y) {
+    const playingSrc = getPlayingAudioSrc();
+    if (!caughtMedia.length && !playingSrc) return null;
+    const start = document.elementFromPoint(x, y);
+    if (!start || start === host) return null;
+    const msTitle = getMediaSessionTitle().toLowerCase();
+    let cur = start;
+    let playerFallback = null;
+    let playingCardFallback = null;
+    for (let depth = 0; depth < 9 && cur && cur !== document.body && cur !== document.documentElement; depth++, cur = cur.parentElement) {
+      if (!isAudioLikeCard(cur)) continue;
+      const r = cur.getBoundingClientRect();
+      const btnX = Math.max(8, Math.min(window.innerWidth - 20, r.right - 20));
+      const btnY = Math.max(8, Math.min(window.innerHeight - 20, r.top + 18));
+      if (isPointOccluded(cur, btnX, btnY)) continue;
+
+      // 1. Exact ID/UUID match between this card's cover/link and a caught audio URL!
+      const hit = matchCaughtItemForElement(cur);
+      if (hit) {
+        return {
+          el: cur,
+          target: {
+            kind: 'audio',
+            url: hit.url,
+            direct: !hit.stream,
+            ext: hit.stream || detectAudioExt(hit.url),
+            label: getCardTitle(cur) || niceFileLabel(hit.url, L('Аудио трек', 'Audio track'))
+          }
+        };
+      }
+
+      // 2. Currently playing card (Pause button or matching MediaSession title)
+      const isPlayingCard = !!cur.querySelector('[aria-label*="pause"i],[aria-label*="пауз"i],[data-playing="true"]') ||
+        (msTitle && msTitle.length >= 4 && (cur.innerText || '').toLowerCase().includes(msTitle.slice(0, 18)));
+      if (isPlayingCard && !playingCardFallback) {
+        const activeUrl = playingSrc || (caughtMedia[0] && caughtMedia[0].url) || '';
+        if (activeUrl) {
+          playingCardFallback = {
+            el: cur,
+            target: {
+              kind: 'audio',
+              url: activeUrl,
+              direct: !/\.(m3u8|mpd)(\?|$)/i.test(activeUrl),
+              ext: detectAudioExt(activeUrl),
+              label: getCardTitle(cur) || getMediaSessionTitle() || niceFileLabel(activeUrl, L('Текущий трек', 'Now playing'))
+            }
+          };
+        }
+      }
+
+      // 3. Bottom player bar while a track is loaded/playing
+      const cls = (typeof cur.className === 'string' ? cur.className : '').toLowerCase();
+      if (!playerFallback && (r.bottom >= window.innerHeight - 20 || cls.includes('player'))) {
+        const activeUrl = playingSrc || (caughtMedia[0] && caughtMedia[0].url) || '';
+        if (activeUrl) {
+          playerFallback = {
+            el: cur,
+            target: {
+              kind: 'audio',
+              url: activeUrl,
+              direct: !/\.(m3u8|mpd)(\?|$)/i.test(activeUrl),
+              ext: detectAudioExt(activeUrl),
+              label: getMediaSessionTitle() || getCardTitle(cur) || niceFileLabel(activeUrl, L('Текущий трек', 'Now playing'))
+            }
+          };
+        }
+      }
+    }
+    return playingCardFallback || playerFallback;
   }
 
   function niceFileLabel(url, fallback) {
@@ -252,7 +404,7 @@
   }
 
   function renderPill() {
-    const isAudio = activeMedia && activeMedia.tagName === 'AUDIO';
+    const isAudio = activeIsCustomCard || (activeMedia && activeMedia.tagName === 'AUDIO');
     pill.className = 'pill' + (statusState === 'downloading' ? ' busy' : statusState === 'done' ? ' done' : statusState === 'error' ? ' err' : '');
     pill.title = isAudio ? L('Скачать аудио', 'Download audio') : L('Скачать видео', 'Download video');
     wrap.classList.toggle('active', statusState !== 'idle');
@@ -318,10 +470,10 @@
 
     if (activeTarget.kind === 'audio') {
       if (activeTarget.direct) {
-        addOpt(L('♪ Скачать аудио', '♪ Download audio'), activeTarget.ext || 'AUDIO', 3, true);
+        addOpt(L('♪ Скачать этот трек', '♪ Download this track'), activeTarget.ext || 'AUDIO', 3, true);
       }
-      addOpt(L('♪ Аудио · MP3 (320k)', '♪ Audio · MP3 (best)'), 'MP3', 4, false);
-      addOpt(L('♪ Аудио · M4A', '♪ Audio · M4A'), 'M4A', 2, false);
+      addOpt(L('♪ Сохранить в MP3', '♪ Save as MP3'), 'MP3', 4, false);
+      addOpt(L('♪ Сохранить в M4A', '♪ Save as M4A'), 'M4A', 2, false);
     } else {
       if (activeTarget.direct) {
         addOpt(L('↓ Скачать это видео', '↓ Download this video'), 'MP4', 3, true);
@@ -368,7 +520,7 @@
       hideNow();
       return;
     }
-    const isAudio = activeMedia.tagName === 'AUDIO';
+    const isAudio = activeIsCustomCard || activeMedia.tagName === 'AUDIO';
     const r = activeMedia.getBoundingClientRect();
     const minW = isAudio ? 90 : 150;
     const minH = isAudio ? 24 : 85;
@@ -378,8 +530,10 @@
       return;
     }
     ensureMounted();
-    const rightPx = Math.max(8, Math.min(window.innerWidth - 40, window.innerWidth - r.right + (isAudio ? 6 : 10)));
-    const topTarget = isAudio && r.height <= 72 ? r.top + Math.round((r.height - 28) / 2) : r.top + 10;
+    const rightPx = Math.max(8, Math.min(window.innerWidth - 40, window.innerWidth - r.right + (isAudio ? 8 : 10)));
+    const topTarget = (isAudio && !activeIsCustomCard && r.height <= 72)
+      ? r.top + Math.round((r.height - 28) / 2)
+      : r.top + (activeIsCustomCard ? 6 : 10);
     const topPx = Math.min(window.innerHeight - 40, Math.max(8, topTarget));
     host.style.right = Math.round(rightPx) + 'px';
     host.style.top = Math.round(topPx) + 'px';
@@ -402,6 +556,7 @@
     wrap.classList.remove('vis', 'open');
     host.style.display = 'none';
     activeMedia = null;
+    activeIsCustomCard = false;
   }
 
   function isPointOccluded(mediaEl, px, py) {
@@ -465,7 +620,7 @@
     e.stopPropagation();
     e.preventDefault();
     if (!activeMedia) return;
-    activeTarget = resolveMediaTarget(activeMedia);
+    if (!activeIsCustomCard) activeTarget = resolveMediaTarget(activeMedia);
     menuOpen = !menuOpen;
     if (menuOpen) {
       clearTimeout(idleTimer);
@@ -494,7 +649,7 @@
 
   let moveRaf = 0, lastX = 0, lastY = 0, prevMoveX = -999, prevMoveY = -999;
   const onMove = (e) => {
-    if (mutedSite || (!document.getElementsByTagName('video').length && !document.getElementsByTagName('audio').length)) return;
+    if (mutedSite || (!caughtMedia.length && !document.getElementsByTagName('video').length && !document.getElementsByTagName('audio').length)) return;
     // Ignore sub-pixel jitter so idle auto-fade stays stable while watching
     if (Math.abs(e.clientX - prevMoveX) < 3 && Math.abs(e.clientY - prevMoveY) < 3) return;
     prevMoveX = e.clientX; prevMoveY = e.clientY;
@@ -506,18 +661,28 @@
       const m = findMediaAtPoint(lastX, lastY);
       if (m) {
         clearTimeout(hideTimer);
-        if (m !== activeMedia) {
+        if (m !== activeMedia || activeIsCustomCard) {
           activeMedia = m;
+          activeIsCustomCard = false;
           activeTarget = resolveMediaTarget(m);
         }
         positionOverlay();
-      } else if (activeMedia && !hoverPill && statusState !== 'downloading') {
-        clearTimeout(idleTimer);
-        clearTimeout(hideTimer);
-        wrap.classList.remove('vis');
-        hideTimer = setTimeout(() => {
-          if (!menuOpen && !hoverPill && statusState !== 'downloading') hideNow();
-        }, 260);
+      } else {
+        const cardHit = findCustomAudioCardAtPoint(lastX, lastY);
+        if (cardHit) {
+          clearTimeout(hideTimer);
+          activeMedia = cardHit.el;
+          activeIsCustomCard = true;
+          activeTarget = cardHit.target;
+          positionOverlay();
+        } else if (activeMedia && !hoverPill && statusState !== 'downloading') {
+          clearTimeout(idleTimer);
+          clearTimeout(hideTimer);
+          wrap.classList.remove('vis');
+          hideTimer = setTimeout(() => {
+            if (!menuOpen && !hoverPill && statusState !== 'downloading') hideNow();
+          }, 260);
+        }
       }
     });
   };
@@ -535,6 +700,18 @@
   document.addEventListener('click', onDocClick, true);
   window.addEventListener('scroll', onScroll, { passive: true, capture: true });
   window.addEventListener('resize', onScroll, { passive: true });
+
+  globalThis.__krMediaFeed = (items) => {
+    if (!Array.isArray(items)) return;
+    caughtMedia = items
+      .filter(it => it && isHttpUrl(it.url))
+      .map(it => ({
+        url: it.url,
+        mime: String(it.mime || ''),
+        stream: String(it.stream || ''),
+        tokens: extractMediaTokens(it.url)
+      }));
+  };
 
   globalThis.__krMediaOverlayStatus = (st, msg) => {
     statusState = st || 'idle';

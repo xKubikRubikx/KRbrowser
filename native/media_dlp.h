@@ -25,7 +25,12 @@ class KrDlp final : public content::WebContentsObserver,
  public:
   inline static constexpr int kUserDataKey = 0;
   explicit KrDlp(content::WebContents* tab)
-      : content::WebContentsObserver(tab), content::WebContentsUserData<KrDlp>(*tab) {}
+      : content::WebContentsObserver(tab), content::WebContentsUserData<KrDlp>(*tab) {
+    if (auto* media = KrMedia::GetOrCreateForWebContents(tab)) {
+      media_sub_ = media->Subscribe(
+          base::BindRepeating(&KrDlp::OnKrMediaChanged, weak_.GetWeakPtr()));
+    }
+  }
   ~KrDlp() override { Cancel(); }
 
   base::CallbackListSubscription Subscribe(base::RepeatingClosure cb) {
@@ -404,6 +409,41 @@ class KrDlp final : public content::WebContentsObserver,
         ISOLATED_WORLD_ID_CHROME_INTERNAL);
   }
 
+  void OnKrMediaChanged() {
+    if (!web_contents()) return;
+    auto* frame = web_contents()->GetPrimaryMainFrame();
+    if (!frame || !frame->IsActive() ||
+        !frame->GetLastCommittedURL().SchemeIsHTTPOrHTTPS()) {
+      return;
+    }
+    auto* media = KrMedia::FromWebContents(web_contents());
+    if (!media || media->items().empty()) return;
+    InjectOverlay(frame);
+    PushMediaFeed(frame);
+  }
+
+  void PushMediaFeed(content::RenderFrameHost* frame) {
+    if (!frame || !frame->IsActive() || !web_contents()) return;
+    auto* media = KrMedia::FromWebContents(web_contents());
+    if (!media) return;
+    base::ListValue arr;
+    int count = 0;
+    for (const auto& item : media->items()) {
+      if (++count > 24) break;
+      base::DictValue o;
+      o.Set("url", item.url.spec());
+      o.Set("mime", item.mime);
+      o.Set("stream", item.stream);
+      arr.Append(std::move(o));
+    }
+    auto json = base::WriteJson(arr);
+    if (!json) return;
+    std::string script = "globalThis.__krMediaFeed&&globalThis.__krMediaFeed(" + *json + ")";
+    frame->ExecuteJavaScriptInIsolatedWorld(
+        base::UTF8ToUTF16(script), base::NullCallback(),
+        ISOLATED_WORLD_ID_CHROME_INTERNAL);
+  }
+
   void InjectOverlay(content::RenderFrameHost* frame) {
     if (!frame || !frame->IsActive()) return;
     if (overlay_nonce_.empty()) {
@@ -420,6 +460,7 @@ class KrDlp final : public content::WebContentsObserver,
     frame->ExecuteJavaScriptInIsolatedWorld(
         base::UTF8ToUTF16(script), base::NullCallback(),
         ISOLATED_WORLD_ID_CHROME_INTERNAL);
+    PushMediaFeed(frame);
   }
 
   void NotifyOverlay(const std::string& st, const std::string& msg) {
@@ -442,6 +483,7 @@ class KrDlp final : public content::WebContentsObserver,
   bool last_audio_ = false;
   base::FilePath last_dir_;
   scoped_refptr<SharedState> active_state_;
+  base::CallbackListSubscription media_sub_;
   base::RepeatingClosureList callbacks_;
   base::WeakPtrFactory<KrDlp> weak_{this};
 };
