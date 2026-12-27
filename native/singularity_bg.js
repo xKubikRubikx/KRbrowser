@@ -434,30 +434,32 @@
   vec2 c=preview>1.5?vec2(0.72,0.54)
         :preview>0.5?vec2(0.78,0.50)
         :narrow?vec2(0.68,0.24)
-        :vec2(0.80,0.44);
+        :vec2(0.812,0.48);
   c+=m*vec2(0.013,0.009)*(1.0-step(0.5,preview));
-  float R=preview>1.5?0.43:preview>0.5?0.41:narrow?0.33:0.41;
+  float R=preview>1.5?0.43:preview>0.5?0.41:narrow?0.33:0.435;
   vec2 p=(uv-c)*vec2(aspect,1.0);
 
   vec3 col=mix(vec3(0.015,0.019,0.032),vec3(0.026,0.032,0.048),uv.y*0.6);
   vec2 starUv=(uv-0.5)*vec2(aspect,1.0)+m*0.011*(1.0-step(0.5,preview));
   col+=starLayer(starUv,13.0,3.7,t)*0.72+starLayer(starUv+vec2(0.19,-0.22),25.0,8.1,t)*0.42;
 
-  float tiltZ=-0.36;
+  float tiltZ=-0.295;
   float cz=cos(tiltZ),sz=sin(tiltZ);
   vec2 pr=mat2(cz,-sz,sz,cz)*p;
 
   // Oblate gas giant factor (Saturn is ~10% wider at equator than poles!)
   vec2 oblateP=vec2(pr.x,pr.y*1.08);
-  float ringTilt=0.31;
+  float ringTilt=0.255;
   vec2 rp=vec2(pr.x,pr.y/ringTilt);
   float rr=length(rp);
-  float rInner=R*1.24,rOuter=R*2.46;
+  float rInner=R*1.24,rOuter=R*2.36;
   bool inRing=(rr>rInner && rr<rOuter);
   bool frontRing=(pr.y<0.0);
 
-  vec3 sunDir=normalize(vec3(-0.68,0.34,0.65));
-
+  // Light in the axis-aligned frame. The projected direction
+  // places the key light at the upper left of the visible limb.
+  vec3 sunDir=normalize(vec3(-0.86,0.48,0.12));
+  vec3 amber=vec3(1.0,0.69,0.38);
   vec3 ringCol=vec3(0.0);
   float ringAlpha=0.0;
   if(inRing){
@@ -477,12 +479,15 @@
     rDens=bands*mix(0.10,1.0,cassiniGap);
    }
    float fadeIn=smoothstep(0.0,0.04,rn);
-   float fadeOut=smoothstep(1.0,0.94,rn);
+   float fadeOut=1.0-smoothstep(0.976,1.0,rn);
+   float gap=smoothstep(0.012,0.021,abs(rn-0.636));
+   rBase*=mix(0.08,1.0,gap)*vec3(1.68,1.46,1.25);
+   rBase+=vec3(0.28,0.215,0.15)*exp(-abs(rn-0.615)*320.0);
    // Accurate cylindrical planet shadow cast onto back-right rings
    vec2 shadowDir=normalize(vec2(0.72,0.38));
    float along=dot(rp,shadowDir);
    float perp=abs(dot(rp,vec2(-shadowDir.y,shadowDir.x)));
-   float inPlanetShadow=smoothstep(0.0,R*0.25,along)*smoothstep(R*1.03,R*0.92,perp);
+   float inPlanetShadow=smoothstep(0.0,R*0.25,along)*(1.0-smoothstep(R*0.92,R*1.03,perp));
    float ringShadow=mix(1.0,0.10,inPlanetShadow);
    // Subtle specular phase brightening on sunlit front arc
    float phase=0.86+0.18*smoothstep(-R*2.0,R*1.6,-rp.x);
@@ -497,39 +502,54 @@
 
   // Saturn oblate sphere
   float r=length(oblateP);
-  float atmo=exp(-max(r-R,0.0)*28.0)*0.24;
-  col+=vec3(0.86,0.75,0.55)*atmo*intensity;
+  float edge=max(0.0,(r-R)/R);
+  float glow=pow(max(0.0,dot(oblateP/max(r,0.0001),sunDir.xy)),5.0);
+  col+=amber*glow*intensity*(0.26*exp(-edge*13.0)+0.85*exp(-edge*105.0));
   if(r<R){
    float z=sqrt(max(0.0,R*R-r*r));
-   vec3 n=normalize(vec3(oblateP.x,oblateP.y,z));
-   float lon=atan(n.x,n.z)+t*0.016;
+   vec3 n=vec3(oblateP,z)/R;
+   float lon=atan(n.x,n.z)+t*0.010;
    float lat=asin(clamp(n.y,-1.0,1.0));
-   vec2 eqUv=vec2(fract(lon/TAU+0.5),clamp(0.5-lat/PI,0.002,0.998));
-
-   vec3 surf;
-   if(u_hasTex>0.5){
-    surf=pow(texture2D(u_tex0,eqUv).rgb,vec3(1.26));
-   }else{
-    float b1=sin(n.y*22.0)*0.5+0.5;
-    surf=mix(vec3(0.68,0.56,0.40),vec3(0.90,0.82,0.66),b1);
+   // Differential rotation, with extra turbulent detail only at higher tiers.
+   float jet=lon+0.024*sin(lat*27.0+t*0.045);
+   vec2 wind=vec2(sin(jet)*9.0,lat*38.0);
+   float warp=noise(wind)-0.5;
+   if(intensity>0.9 && preview<0.5){
+    warp+=0.52*(fbm3(wind*2.8+vec2(warp*2.0,0.0))-0.45);
    }
-   // Realistic multi-band ring shadow projected across Saturn's northern/equatorial cloud tops
-   float shBand=exp(-pow((n.y+0.11)/0.070,2.0))*0.42+exp(-pow((n.y+0.21)/0.028,2.0))*0.22;
-   float eqShadow=1.0-shBand*smoothstep(-0.35,0.45,n.z);
-
+   float belt=lat+0.026*warp;
+   vec2 eqUv=vec2(fract(lon/TAU+0.5),clamp(0.5-belt/PI,0.002,0.998));
+   vec3 surf=vec3(0.87,0.73,0.54);
+   if(u_hasTex>0.5)surf=texture2D(u_tex0,eqUv).rgb;
+   float bands=sin(belt*56.0)+0.52*sin(belt*145.0)+0.26*sin(belt*286.0);
+   surf=surf*vec3(1.19,1.025,0.86)*(1.0+0.057*bands+0.17*warp);
+   // Intersect the light ray with the inclined ring plane for the cast shadow.
+   vec3 axis=vec3(0.0,sqrt(1.0-ringTilt*ringTilt),ringTilt);
+   float hit=-dot(n,axis)/dot(sunDir,axis);
+   float sr=length(n+sunDir*hit);
+   float shadow=step(0.0,hit)*smoothstep(1.24,1.31,sr)*(1.0-smoothstep(2.28,2.36,sr));
    float ndl=dot(n,sunDir);
-   float day=smoothstep(-0.16,0.48,ndl);
-   vec3 sphere=surf*eqShadow*(0.04+1.04*day);
-   // Subtle warm atmospheric limb scattering
-   float fres=pow(1.0-max(n.z,0.0),3.2);
-   sphere+=vec3(0.92,0.82,0.62)*fres*(0.12+0.48*day)*0.58;
-   col=mix(col,sphere,smoothstep(R,R-0.005,r));
+   float day=smoothstep(-0.22,0.88,ndl);
+   vec3 sphere=surf*(1.0-0.59*shadow)*(0.025+1.17*day);
+   float rim=pow(1.0-clamp(n.z,0.0,1.0),4.0);
+   sphere+=amber*rim*(0.085+1.55*glow);
+   sphere+=vec3(0.018,0.024,0.038)*(1.0-day);
+   col=mix(col,sphere,1.0-smoothstep(R-0.0018,R,r));
   }
 
   // Front half of rings in front of Saturn
   if(inRing && frontRing){
    col=mix(col,ringCol,ringAlpha);
   }
+  vec2 moon=p+vec2(2.17,-0.48)*R;
+  float mr=length(moon)/(R*0.030);
+  if(mr<1.0){
+   vec2 xy=moon/(R*0.030);
+   vec3 mn=vec3(xy,sqrt(max(0.0,1.0-dot(xy,xy))));
+   float ml=max(0.0,dot(mn,normalize(vec3(0.78,0.38,-0.53))));
+   col=mix(col,vec3(0.013)+amber*ml*1.7,1.0-smoothstep(0.84,1.0,mr));
+  }
+
   return col;
  }
 
