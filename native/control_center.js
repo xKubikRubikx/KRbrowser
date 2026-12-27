@@ -315,9 +315,9 @@
     if(!cfg.noAnim&&cfg.mode!=='minimal')heroRaf=requestAnimationFrame(paintHero)
    }
 
-   // 2. Primary 5-card Scene Thumbnail Strip (Earth, Mars, Saturn, Eclipse, + Custom)
+   // 2. Primary 6-card Scene Thumbnail Strip (Earth, Mars, Saturn, Eclipse, Singularity, + Custom)
    const strip=makeEl('div',wrap,'kr-pers-strip')
-   const primaryWorlds=['earth','mars','saturn','eclipse']
+   const primaryWorlds=['earth','mars','saturn','eclipse','singularity']
    const thumbItems=[]
    async function selectWorld(id){
     if(customBgUrl){
@@ -348,10 +348,10 @@
    makeEl('span',plusItem,'kr-pers-thumb-label',L('Свой фон','Custom'))
    plusItem.onclick=()=>bgInput.click()
 
-   // Extra existing worlds strip (Singularity, Sun, Frozen, Deep, Minimal)
+   // Extra existing worlds strip (Sun, Frozen, Deep, Minimal)
    const extraRow=makeEl('div',wrap,'kr-pers-extra-worlds')
    makeEl('span',extraRow,'kr-pers-extra-lbl',L('Также:','More:'))
-   for(const id of ['singularity','sun','frozen','deep','minimal']){
+   for(const id of ['sun','frozen','deep','minimal']){
     const ch=makeEl('button',extraRow,'kr-pers-chip'+(!customBgUrl&&cfg.mode===id?' active':''),worldNames[id])
     ch.type='button'
     ch.onclick=()=>selectWorld(id)

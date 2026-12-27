@@ -149,10 +149,10 @@ html.kr-cc-open .kr-horizon{display:none !important}
  transform:translateY(-1px);
 }
 
-/* 5-card Scene Thumbnail Strip */
+/* 6-card Scene Thumbnail Strip (Earth, Mars, Saturn, Eclipse, Singularity, + Custom) */
 .kr-pers-strip{
- display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
- gap:12px;margin-bottom:18px;
+ display:grid;grid-template-columns:repeat(6,minmax(0,1fr));
+ gap:10px;margin-bottom:18px;
 }
 .kr-pers-thumb-item{
  display:flex;flex-direction:column;align-items:center;gap:8px;
