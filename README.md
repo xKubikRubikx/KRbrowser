@@ -6,12 +6,12 @@
 
 **Твой интернет. Твои правила.** · **Your Internet. Your Rules.**
 
-[![Version](https://img.shields.io/badge/Version-3.2.1-5BB6F5?style=for-the-badge)](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
+[![Version](https://img.shields.io/badge/Version-3.2.2-5BB6F5?style=for-the-badge)](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
 [![Chromium](https://img.shields.io/badge/Chromium-159.0.8154.107-1A2738?style=for-the-badge)](https://www.chromium.org/)
 [![Platform](https://img.shields.io/badge/Windows-x64-0D1520?style=for-the-badge)](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
 [![License](https://img.shields.io/badge/License-MIT-3AAFA1?style=for-the-badge)](LICENSE)
 
-[**🇷🇺 Русский**](#-русский) · [**🇬🇧 English**](#-english) · [**⬇ Скачать / Download v3.2.1**](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
+[**🇷🇺 Русский**](#-русский) · [**🇬🇧 English**](#-english) · [**⬇ Скачать / Download v3.2.2**](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
 
 <br />
 
@@ -29,13 +29,13 @@
 
 ### ⬇ Быстрая установка
 
-Перейди в [**Releases → v3.2.1**](https://github.com/xKubikRubikx/KRbrowser/releases/latest) и выбери нужный вариант:
-- **`KRbrowser-Setup-3.2.1-x64.exe`** *(рекомендуется)* — однофайловый установщик Windows x64:
+Перейди в [**Releases → v3.2.2**](https://github.com/xKubikRubikx/KRbrowser/releases/latest) и выбери нужный вариант:
+- **`KRbrowser-Setup-3.2.2-x64.exe`** *(рекомендуется)* — однофайловый установщик Windows x64:
   - не требует прав администратора;
   - сохраняет все данные (`Data`), закладки, табло, авторизации и VPN при обновлении поверх старой версии;
   - не меняет браузер по умолчанию без твоего согласия;
   - поддерживает выбор папки и чистое удаление через Windows.
-- **`KRbrowser-Portable-3.2.1-x64.zip`** — портативная версия (профиль хранится в папке `Data` рядом с `KRbrowser.exe`).
+- **`KRbrowser-Portable-3.2.2-x64.zip`** — портативная версия (профиль хранится в папке `Data` рядом с `KRbrowser.exe`).
 
 > [!NOTE]
 > При первом запуске Windows SmartScreen может показать «Неизвестный издатель», так как сборка не подписана платным коммерческим EV-сертификатом Windows (самоподписанные сертификаты в систему намеренно не ставятся). Нажми **«Подробнее» → «Выполнить в любом случае»**. Проверить подлинность файлов всегда можно по [SHA256.txt](https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/SHA256.txt).
@@ -110,7 +110,7 @@
 - **Независимость от сервисов Google:** вырезаны телеметрия, «Я и Google», «ИИ в Chrome», промо синхронизации, кнопка AI Mode и фоновые процессы после закрытия. Сохранены Safe Browsing, песочница Chromium, проверка сертификатов (плюс опциональные российские сертификаты НУЦ Минцифры с привязкой к точному домену), Chrome Web Store и полный доступ к YouTube/Google/Gmail.
 
 #### 4. Медиа, перевод и удобство на каждый день
-- **Скачивание видео прямо из лент (Media Hunter):** при наведении на любой `<video>` в ленте в правом верхнем углу ролика появляется плавающая кнопка **`↓ Скачать`** (изолированный Shadow DOM, 0% фоновой нагрузки, выбор качества: прямое видео / MP4 Лучшее / 720p / M4A аудио через встроенные `yt-dlp` + `FFmpeg` с соблюдением VPN/Kill Switch и мгновенной очисткой процессов). Также доступна кнопка `↓ HD` в тулбаре.
+- **Скачивание видео прямо из лент (Media Hunter):** ненавязчивая полупрозрачная мини-иконка **`↓`** (28×28 px) в правом верхнем углу видео, которая сама исчезает через 1.6 с бездействия мыши (не отвлекает от просмотра), плавно раскрывается в **`↓ Скачать`** только при наведении на саму иконку и позволяет скрыть её на выбранном сайте. Выбор качества: прямое видео / MP4 Лучшее / 720p / M4A аудио через встроенные `yt-dlp` + `FFmpeg` с соблюдением VPN/Kill Switch; также всегда доступна кнопка `↓ HD` в тулбаре.
 - **Мгновенный перевод выделения в 1 клик:** выделил текст (до 2000 символов) → нажал **`Перевести`** → сразу получил перевод без лишних окон, с указанием сервиса (`Google Translate` / `MyMemory`), UTF-8-безопасным разбиением длинных текстов без обрезки, копированием и заменой в полях ввода с откатом `Ctrl+Z`.
 - **Закадровый перевод видео (`文A`):** работает «из коробки» на облачном MyMemory для публичных субтитров с озвучкой Windows SAPI, приглушением оригинала и субтитрами + поддержка собственного VOT-сервера.
 - **Умная раскладка клавиатуры (`EN ↔ RU`, новинка 3.2.1):** забыл переключить раскладку (`ghbdtn rfr ltkf`) — KRbrowser сам аккуратно исправит в `привет как дела` на стартовой и в обычных полях на сайтах, не трогая пароли, почту, URL, код и реальные английские слова (`github`, `youtube`, `google` и др.). 3 режима в «Поиск и перевод» (**Автоисправление / Только подсказка Tab / Выключено**), ручное переключение **`Alt+Shift+R`** или **`Pause`**, мгновенная отмена **`Ctrl+Z`**.
@@ -145,9 +145,9 @@ Zero Google telemetry, no forced browser accounts, no ads, and no AI clutter in 
 
 ### ⬇ Quick Download
 
-Head to [**Releases → v3.2.1**](https://github.com/xKubikRubikx/KRbrowser/releases/latest):
-- **`KRbrowser-Setup-3.2.1-x64.exe`** *(recommended)* — single-file Windows x64 installer (no admin rights required, preserves your `Data` profile on upgrades, never hijacks default browser, supports custom install folder and clean uninstall).
-- **`KRbrowser-Portable-3.2.1-x64.zip`** — portable build with self-contained `Data` folder next to `KRbrowser.exe`.
+Head to [**Releases → v3.2.2**](https://github.com/xKubikRubikx/KRbrowser/releases/latest):
+- **`KRbrowser-Setup-3.2.2-x64.exe`** *(recommended)* — single-file Windows x64 installer (no admin rights required, preserves your `Data` profile on upgrades, never hijacks default browser, supports custom install folder and clean uninstall).
+- **`KRbrowser-Portable-3.2.2-x64.zip`** — portable build with self-contained `Data` folder next to `KRbrowser.exe`.
 
 > [!NOTE]
 > Binaries are not signed with a commercial Authenticode EV certificate (self-signed certificates are intentionally never installed into Windows), so Windows SmartScreen may show an "Unknown publisher" prompt on first launch. Always verify downloads against [SHA256.txt](https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/SHA256.txt).

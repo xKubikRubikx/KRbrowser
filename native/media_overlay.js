@@ -5,42 +5,84 @@
     try { globalThis.__krMediaOverlayCleanup(); } catch {}
   }
 
+  const HIDE_KEY = 'kr-media-pill-hidden';
+  try {
+    if (localStorage.getItem(HIDE_KEY) === '1') return;
+  } catch {}
+
   const L = (ru, en) => (isRu ? ru : en);
   let activeVideo = null;
   let activeTarget = null;
   let menuOpen = false;
+  let hoverPill = false;
+  let mutedSite = false;
   let hideTimer = 0;
+  let idleTimer = 0;
   let rafPos = 0;
   let statusState = 'idle'; // 'idle' | 'downloading' | 'done' | 'error'
   let statusText = '';
 
   const host = document.createElement('div');
   host.setAttribute('data-kr-media-pill', '1');
-  host.style.cssText = 'position:fixed;left:0;top:0;z-index:2147483645;pointer-events:none;display:none;';
+  host.style.cssText = 'position:fixed;right:10px;top:10px;z-index:2147483645;pointer-events:none;display:none;';
   const shadow = host.attachShadow({ mode: 'closed' });
 
   const style = document.createElement('style');
   style.textContent = `
     :host{all:initial}
     .wrap{
-      position:relative;pointer-events:auto;
+      position:relative;display:flex;justify-content:flex-end;
+      pointer-events:auto;
       font-family:"Segoe UI Variable","Segoe UI",system-ui,sans-serif;
       user-select:none;
+      opacity:0;
+      transform:translateY(-2px) scale(0.96);
+      transition:opacity .22s ease,transform .22s cubic-bezier(0.22,1,0.36,1);
+    }
+    .wrap.vis{
+      opacity:0.36;
+      transform:none;
+    }
+    .wrap.vis.fs{
+      opacity:0.26;
+    }
+    .wrap.vis:hover,
+    .wrap.vis.open,
+    .wrap.vis.active{
+      opacity:1;
     }
     .pill{
-      display:inline-flex;align-items:center;gap:6px;
-      height:32px;padding:0 12px;border-radius:999px;
-      background:rgba(12,19,30,0.84);
-      border:1px solid rgba(168,223,245,0.28);
-      color:#EEF6FC;font-size:12.5px;font-weight:500;cursor:pointer;
-      backdrop-filter:blur(14px);
-      box-shadow:0 8px 24px rgba(0,0,0,0.48),inset 0 1px 0 rgba(225,245,255,0.20);
-      transition:background .15s,border-color .15s,transform .14s;
+      display:inline-flex;align-items:center;justify-content:center;gap:0;
+      height:28px;min-width:28px;padding:0 7px;border-radius:999px;
+      background:rgba(9,15,24,0.48);
+      border:1px solid rgba(205,232,250,0.16);
+      color:rgba(232,243,252,0.92);font-size:12px;font-weight:500;cursor:pointer;
+      backdrop-filter:blur(10px);
+      box-shadow:0 4px 14px rgba(0,0,0,0.32),inset 0 1px 0 rgba(225,245,255,0.12);
+      transition:background .18s,border-color .18s,padding .2s,gap .2s,box-shadow .18s;
+      overflow:hidden;
     }
-    .pill:hover{
-      background:rgba(20,33,50,0.94);
-      border-color:rgba(91,182,245,0.72);
-      transform:translateY(-1px);
+    .ico{
+      display:inline-flex;align-items:center;justify-content:center;
+      width:14px;height:14px;flex-shrink:0;
+    }
+    .lbl{
+      display:inline-block;max-width:0;opacity:0;white-space:nowrap;overflow:hidden;
+      transition:max-width .22s cubic-bezier(0.22,1,0.36,1),opacity .16s ease;
+    }
+    .wrap:hover .pill,
+    .wrap.open .pill,
+    .wrap.active .pill{
+      gap:6px;padding:0 11px;
+      background:rgba(14,23,36,0.90);
+      border-color:rgba(91,182,245,0.62);
+      color:#F0F7FD;
+      box-shadow:0 8px 24px rgba(0,0,0,0.48),inset 0 1px 0 rgba(225,245,255,0.20);
+    }
+    .wrap:hover .lbl,
+    .wrap.open .lbl,
+    .wrap.active .lbl{
+      max-width:120px;opacity:1;
     }
     .pill.busy{
       border-color:rgba(91,182,245,0.82);
@@ -58,7 +100,7 @@
       color:#FFC4C4;
     }
     .menu{
-      position:absolute;right:0;top:38px;min-width:218px;
+      position:absolute;right:0;top:34px;min-width:222px;
       padding:6px;border-radius:14px;
       background:rgba(11,18,28,0.96);
       border:1px solid rgba(168,223,245,0.22);
@@ -84,6 +126,13 @@
       border-color:rgba(91,182,245,0.34);
       color:#FFFFFF;
     }
+    .item.subtle{
+      margin-top:3px;padding:6px 10px;font-size:11.5px;color:#7F95AB;
+      border-top:1px solid rgba(195,224,248,0.09);border-radius:0 0 10px 10px;
+    }
+    .item.subtle:hover{
+      background:rgba(195,224,248,0.08);border-color:transparent;color:#C4D8EA;
+    }
     .item.danger{color:#FFB8B8}
     .item.danger:hover{background:rgba(235,80,80,0.20);border-color:rgba(255,130,130,0.38)}
     .tag{font-size:10.5px;color:#8EA5BC}
@@ -94,15 +143,26 @@
   const pill = document.createElement('button');
   pill.type = 'button';
   pill.className = 'pill';
-  pill.textContent = L('↓ Скачать', '↓ Download');
+  pill.title = L('Скачать видео', 'Download video');
+
+  const ico = document.createElement('span');
+  ico.className = 'ico';
+  ico.textContent = '↓';
+  const lbl = document.createElement('span');
+  lbl.className = 'lbl';
+  lbl.textContent = L('Скачать', 'Download');
+  pill.append(ico, lbl);
+
   const menu = document.createElement('div');
   menu.className = 'menu';
   wrap.append(pill, menu);
   shadow.append(style, wrap);
 
   function ensureMounted() {
-    if (!host.isConnected && document.documentElement) {
-      document.documentElement.appendChild(host);
+    if (mutedSite) return;
+    const container = document.fullscreenElement || document.documentElement;
+    if (container && host.parentElement !== container) {
+      container.appendChild(host);
     }
   }
 
@@ -111,12 +171,10 @@
   }
 
   function resolveVideoTarget(video) {
-    // 1. Direct non-blob HTML5 video URL
     const directSrc = video.currentSrc || video.src || (video.querySelector('source[src]')?.src) || '';
     if (isHttpUrl(directSrc) && !/\.(m3u8|mpd)(\?|$)/i.test(directSrc)) {
       return { url: directSrc, direct: true, label: L('Прямое видео', 'Direct video') };
     }
-    // 2. Climb feed item / post card ancestors to find THIS specific video's permalink
     const cardSel = [
       'article', '[data-post-id]', '.post', '.wall_item', '.feed_row',
       'ytd-rich-item-renderer', 'ytd-video-renderer', 'ytd-compact-video-renderer',
@@ -130,7 +188,6 @@
     ];
     let container = video.closest(cardSel);
     if (!container) {
-      // Fallback: walk up 5 parents looking for a scoped block with links
       let p = video.parentElement;
       for (let i = 0; i < 5 && p && p !== document.body; i++) {
         if (p.querySelectorAll('video').length === 1 && p.querySelector('a[href]')) {
@@ -150,7 +207,6 @@
         }
       }
     }
-    // 3. Fallback: current page URL (standalone video page)
     return { url: location.href, direct: false, label: (document.title || location.hostname).slice(0, 40) };
   }
 
@@ -161,14 +217,21 @@
 
   function renderPill() {
     pill.className = 'pill' + (statusState === 'downloading' ? ' busy' : statusState === 'done' ? ' done' : statusState === 'error' ? ' err' : '');
+    wrap.classList.toggle('active', statusState !== 'idle');
+    wrap.classList.toggle('open', menuOpen);
+    wrap.classList.toggle('fs', !!document.fullscreenElement);
     if (statusState === 'downloading') {
-      pill.textContent = L('↓ Скачиваю…', '↓ Downloading…');
+      ico.textContent = '↓';
+      lbl.textContent = L('Скачиваю…', 'Downloading…');
     } else if (statusState === 'done') {
-      pill.textContent = L('✓ В Загрузках', '✓ Saved');
+      ico.textContent = '✓';
+      lbl.textContent = L('В Загрузках', 'Saved');
     } else if (statusState === 'error') {
-      pill.textContent = L('! Ошибка', '! Error');
+      ico.textContent = '!';
+      lbl.textContent = L('Ошибка', 'Error');
     } else {
-      pill.textContent = L('↓ Скачать', '↓ Download');
+      ico.textContent = '↓';
+      lbl.textContent = L('Скачать', 'Download');
     }
   }
 
@@ -190,6 +253,7 @@
         sendReq(-1, false, '');
         menuOpen = false;
         menu.classList.remove('open');
+        renderPill();
       };
       menu.appendChild(cancel);
       return;
@@ -220,11 +284,40 @@
     addOpt(L('↓ MP4 · Лучшее качество', '↓ MP4 · Best quality'), 'HD', 0, false);
     addOpt(L('↓ MP4 · до 720p', '↓ MP4 · up to 720p'), '720p', 1, false);
     addOpt(L('♪ Только аудио', '♪ Audio only'), 'M4A', 2, false);
+
+    const muteBtn = document.createElement('button');
+    muteBtn.type = 'button';
+    muteBtn.className = 'item subtle';
+    muteBtn.textContent = L('Скрыть кнопку на этом сайте', 'Hide button on this site');
+    muteBtn.onclick = (e) => {
+      e.stopPropagation();
+      mutedSite = true;
+      try { localStorage.setItem(HIDE_KEY, '1'); } catch {}
+      hideNow();
+    };
+    menu.appendChild(muteBtn);
+  }
+
+  function scheduleIdleFade() {
+    clearTimeout(idleTimer);
+    if (menuOpen || hoverPill || statusState === 'downloading') return;
+    // Fade completely out after 1.6s of mouse stillness so it never distracts while watching
+    idleTimer = setTimeout(() => {
+      if (!menuOpen && !hoverPill && statusState !== 'downloading') {
+        wrap.classList.remove('vis');
+        clearTimeout(hideTimer);
+        hideTimer = setTimeout(() => {
+          if (!wrap.classList.contains('vis') && !menuOpen && statusState !== 'downloading') {
+            host.style.display = 'none';
+          }
+        }, 240);
+      }
+    }, 1600);
   }
 
   function positionOverlay() {
     rafPos = 0;
-    if (!activeVideo || !activeVideo.isConnected) {
+    if (mutedSite || !activeVideo || !activeVideo.isConnected) {
       hideNow();
       return;
     }
@@ -235,11 +328,14 @@
       return;
     }
     ensureMounted();
-    const x = Math.min(window.innerWidth - 128, Math.max(8, r.right - 124));
-    const y = Math.min(window.innerHeight - 44, Math.max(8, r.top + 10));
-    host.style.left = Math.round(x) + 'px';
-    host.style.top = Math.round(y) + 'px';
+    const rightPx = Math.max(8, Math.min(window.innerWidth - 40, window.innerWidth - r.right + 10));
+    const topPx = Math.min(window.innerHeight - 40, Math.max(8, r.top + 10));
+    host.style.right = Math.round(rightPx) + 'px';
+    host.style.top = Math.round(topPx) + 'px';
     host.style.display = 'block';
+    wrap.classList.toggle('fs', !!document.fullscreenElement);
+    requestAnimationFrame(() => wrap.classList.add('vis'));
+    scheduleIdleFade();
   }
 
   function schedulePos() {
@@ -248,16 +344,20 @@
 
   function hideNow() {
     clearTimeout(hideTimer);
+    clearTimeout(idleTimer);
     menuOpen = false;
+    hoverPill = false;
     menu.classList.remove('open');
+    wrap.classList.remove('vis', 'open');
     host.style.display = 'none';
     activeVideo = null;
   }
 
   function findVideoAtPoint(x, y) {
-    const vids = document.querySelectorAll('video');
+    const vids = document.getElementsByTagName('video');
     let best = null, bestArea = Infinity;
-    for (const v of vids) {
+    for (let i = 0; i < vids.length; i++) {
+      const v = vids[i];
       const r = v.getBoundingClientRect();
       if (r.width < 150 || r.height < 85) continue;
       if (x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 8 && y <= r.bottom + 8) {
@@ -275,23 +375,36 @@
     activeTarget = resolveVideoTarget(activeVideo);
     menuOpen = !menuOpen;
     if (menuOpen) {
+      clearTimeout(idleTimer);
+      clearTimeout(hideTimer);
       buildMenu();
       menu.classList.add('open');
     } else {
       menu.classList.remove('open');
+      scheduleIdleFade();
     }
+    renderPill();
   });
 
-  wrap.addEventListener('pointerenter', () => { clearTimeout(hideTimer); });
+  wrap.addEventListener('pointerenter', () => {
+    hoverPill = true;
+    clearTimeout(hideTimer);
+    clearTimeout(idleTimer);
+    wrap.classList.add('vis');
+  });
   wrap.addEventListener('pointerleave', () => {
+    hoverPill = false;
     if (!menuOpen && statusState !== 'downloading') {
-      hideTimer = setTimeout(hideNow, 450);
+      scheduleIdleFade();
     }
   });
 
-  let moveRaf = 0, lastX = 0, lastY = 0;
+  let moveRaf = 0, lastX = 0, lastY = 0, prevMoveX = -999, prevMoveY = -999;
   const onMove = (e) => {
-    if (!document.getElementsByTagName('video').length) return;
+    if (mutedSite || !document.getElementsByTagName('video').length) return;
+    // Ignore sub-pixel jitter so idle auto-fade stays stable while watching
+    if (Math.abs(e.clientX - prevMoveX) < 3 && Math.abs(e.clientY - prevMoveY) < 3) return;
+    prevMoveX = e.clientX; prevMoveY = e.clientY;
     lastX = e.clientX; lastY = e.clientY;
     if (moveRaf) return;
     moveRaf = requestAnimationFrame(() => {
@@ -305,11 +418,13 @@
           activeTarget = resolveVideoTarget(v);
         }
         positionOverlay();
-      } else if (activeVideo && statusState !== 'downloading') {
+      } else if (activeVideo && !hoverPill && statusState !== 'downloading') {
+        clearTimeout(idleTimer);
         clearTimeout(hideTimer);
+        wrap.classList.remove('vis');
         hideTimer = setTimeout(() => {
-          if (!menuOpen && !wrap.matches(':hover')) hideNow();
-        }, 500);
+          if (!menuOpen && !hoverPill && statusState !== 'downloading') hideNow();
+        }, 260);
       }
     });
   };
@@ -317,9 +432,11 @@
     if (menuOpen && e.target !== host) {
       menuOpen = false;
       menu.classList.remove('open');
+      renderPill();
+      scheduleIdleFade();
     }
   };
-  const onScroll = () => { if (activeVideo) schedulePos(); };
+  const onScroll = () => { if (activeVideo && wrap.classList.contains('vis')) schedulePos(); };
 
   document.addEventListener('pointermove', onMove, { passive: true });
   document.addEventListener('click', onDocClick, true);
@@ -337,12 +454,15 @@
           statusState = 'idle';
           statusText = '';
           renderPill();
+          scheduleIdleFade();
         }
-      }, 4500);
+      }, 3200);
     }
   };
 
   globalThis.__krMediaOverlayCleanup = () => {
+    clearTimeout(hideTimer);
+    clearTimeout(idleTimer);
     document.removeEventListener('pointermove', onMove);
     document.removeEventListener('click', onDocClick, true);
     window.removeEventListener('scroll', onScroll, true);

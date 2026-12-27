@@ -43,10 +43,57 @@ edit('components/content_settings/browser/page_specific_content_settings.cc',[
 #include "base/rand_util.h"
 #include "content/public/browser/browser_context.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"`],
- [`      content_settings->kr_privacy = static_cast<uint8_t>(std::clamp(level,0,2));
+ [`      if (auto* sites = ruleset.FindDict("sites")) {
+        auto host = primary_url.host();
+        if (host.ends_with('.')) host.remove_suffix(1);
+        level = sites->FindInt(host).value_or(level);
+      }
+      content_settings->kr_privacy = static_cast<uint8_t>(std::clamp(level,0,2));
     }
   }`,
-  `      const int clamped = std::clamp(level, 0, 2);
+  `      const GURL& frame_url = navigation_handle->GetURL();
+      auto find_site_override = [](const base::DictValue* sites,
+                                   const GURL& u) -> std::optional<int> {
+        if (!sites || !u.SchemeIsHTTPOrHTTPS()) return std::nullopt;
+        std::string h(u.host());
+        while (!h.empty() && h.back() == '.') h.pop_back();
+        while (!h.empty()) {
+          if (auto v = sites->FindInt(h)) return v;
+          const size_t dot = h.find('.');
+          if (dot == std::string::npos || dot + 1 >= h.size()) break;
+          h.erase(0, dot + 1);
+        }
+        return std::nullopt;
+      };
+      if (auto* sites = ruleset.FindDict("sites")) {
+        if (auto ov = find_site_override(sites, primary_url)) {
+          level = *ov;
+        }
+        if (frame_url != primary_url) {
+          if (auto fov = find_site_override(sites, frame_url)) {
+            level = *fov;
+          }
+        }
+      }
+      // Compatibility in Enhanced Privacy (level 1): keep standard browser APIs
+      // intact inside human-verification widget frames so interactive checkboxes
+      // (Cloudflare Turnstile, hCaptcha, reCAPTCHA, Yandex SmartCaptcha) work
+      // reliably for real users while main sites remain protected.
+      if (level == 1 && frame_url.SchemeIsHTTPOrHTTPS()) {
+        const bool is_verify_widget =
+            frame_url.DomainIs("challenges.cloudflare.com") ||
+            frame_url.DomainIs("hcaptcha.com") ||
+            frame_url.DomainIs("recaptcha.net") ||
+            frame_url.DomainIs("smartcaptcha.yandexcloud.net") ||
+            frame_url.DomainIs("captcha-api.yandex.ru") ||
+            (frame_url.DomainIs("google.com") &&
+             frame_url.path().starts_with("/recaptcha")) ||
+            primary_url.path().starts_with("/cdn-cgi/challenge-platform");
+        if (is_verify_widget) {
+          level = 0;
+        }
+      }
+      const int clamped = std::clamp(level, 0, 2);
       content_settings->kr_privacy = static_cast<uint8_t>(clamped);
       const bool gpc_pref = ruleset.FindBool("gpc").value_or(true);
       const bool utc_pref = ruleset.FindBool("utc").value_or(false);
