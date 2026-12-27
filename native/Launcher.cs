@@ -12,8 +12,8 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyTitle("KRbrowser")]
 [assembly: AssemblyProduct("KRbrowser")]
 [assembly: AssemblyCompany("Kubik Rubik")]
-[assembly: AssemblyVersion("3.2.11.0")]
-[assembly: AssemblyFileVersion("3.2.11.0")]
+[assembly: AssemblyVersion("3.2.12.0")]
+[assembly: AssemblyFileVersion("3.2.12.0")]
 
 internal static class Launcher {
     static bool ValidateBookmarkNode(object obj, int depth) {

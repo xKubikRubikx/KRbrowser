@@ -13,6 +13,10 @@ edit('chrome/browser/ui/omnibox/ai_mode_page_action_controller.cc',[
  ['  if (!profile->GetPrefs()->GetBoolean(omnibox::kShowAiModeOmniboxButton)) {',
   '  if (profile->GetPrefs() || !profile->GetPrefs()->GetBoolean(omnibox::kShowAiModeOmniboxButton)) {']
 ])
+edit('components/bookmarks/browser/bookmark_utils.cc',[
+ ['      prefs::kShowBookmarkBar, false,\n      user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);\n  // `BookmarkBarVisibilityState::kOnlyShowOnNtp` is equivalent to\n  // `kShowBookmarkBar` set to false.\n  registry->RegisterIntegerPref(\n      prefs::kBookmarkBarVisibilityState,\n      static_cast<int>(BookmarkBarVisibilityState::kOnlyShowOnNtp),',
+  '      prefs::kShowBookmarkBar, true,\n      user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);\n  // KRbrowser default: keep bookmark bar visible on all tabs unless user hides it (Ctrl+Shift+B).\n  registry->RegisterIntegerPref(\n      prefs::kBookmarkBarVisibilityState,\n      static_cast<int>(BookmarkBarVisibilityState::kAlwaysShow),']
+])
 edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
  ['    bool show_avatar_toolbar_button =\n        AvatarToolbarButtonInterface::CanShowForProfile(browser_->GetProfile());',
   '    bool show_avatar_toolbar_button =\n        browser_->GetProfile()->IsOffTheRecord() &&\n        AvatarToolbarButtonInterface::CanShowForProfile(browser_->GetProfile());'],

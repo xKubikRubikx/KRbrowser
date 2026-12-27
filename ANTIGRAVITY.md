@@ -1,6 +1,8 @@
-# KRbrowser 3.2.11 · Передача проекта
+# KRbrowser 3.2.12 · Передача проекта
 
-Перед работой сверь VERSION, git status, git log -1 и последний релиз на GitHub. История PROGRESS.md и TESTS.md содержит и старые этапы. Для 3.2.11 смотри последние записи. Не откатывай изменения, сделанные после 3.2.8.
+Перед работой сверь VERSION, git status, git log -1 и последний релиз на GitHub. История PROGRESS.md и TESTS.md содержит и старые этапы. Для 3.2.12 смотри последние записи. Не откатывай изменения, сделанные после 3.2.8.
+
+- В 3.2.12 панель закладок (`bookmarks::prefs::kShowBookmarkBar` / `kBookmarkBarVisibilityState` в `components/bookmarks/browser/bookmark_utils.cc` через `native/polish.cjs` и `native/kr_settings.h`) включена **по умолчанию на всех вкладках** (`true` / `kAlwaysShow`), с полным сохранением возможности отключить её в любой момент (`Ctrl+Shift+B`, ПКМ или Центр управления → Оформление).
 
 ## Media Hunter Audio 2.1 (DASH / VK / okcdn.ru) и Suno
 

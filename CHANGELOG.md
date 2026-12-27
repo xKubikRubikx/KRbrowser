@@ -315,3 +315,12 @@
 - **Релизные артефакты (`dist/`)**:
   - `KRbrowser-Setup-3.2.11-x64.exe` (266.9 MiB, `FileVersion 3.2.11.0`, SHA-256 `F586B09A131BD47408FC1EEB1262C9BD14C796BE03ACB38AF757470AF6B61974`)
   - `KRbrowser-Portable-3.2.11-x64.zip` (`FileVersion 3.2.11.0`, SHA-256 `FC52E0A0ACEA311AA782E84A7AE6D27F38237951E9BF657C8058DCC9EC67E776`)
+
+
+# 3.2.12 — Панель закладок на всех вкладках по умолчанию
+- **Панель закладок всегда видна по умолчанию (`components/bookmarks/browser/bookmark_utils.cc`, `native/polish.cjs`, `native/files.json`, `native/kr_settings.h`)**:
+  - Изменено значение по умолчанию для `bookmarks::prefs::kShowBookmarkBar` (`true`) и `bookmarks::prefs::kBookmarkBarVisibilityState` (`kAlwaysShow`) — панель закладок больше не пропадает при переходе с новой вкладки на сайты (YouTube и т.д.).
+  - Отключить её по-прежнему можно в любой момент (`Ctrl + Shift + B`, ПКМ по панели или Центр управления → Оформление → «Всегда показывать панель закладок»), выбор сохраняется в профиле после перезапуска.
+- **Релизные артефакты (`dist/`)**:
+  - `KRbrowser-Setup-3.2.12-x64.exe` (266.9 MiB, `FileVersion 3.2.12.0`, SHA-256 `C03C5338A86EB0C6BCCD5F003A41AAACD6F0A9CE423A19669041ECE3AC15EF1C`)
+  - `KRbrowser-Portable-3.2.12-x64.zip` (`FileVersion 3.2.12.0`, SHA-256 `0F776AE04B465405371E53E68AE37F51C508ABF79AD06500061F1DE6733ED57A`)

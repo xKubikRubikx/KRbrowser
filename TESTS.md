@@ -213,3 +213,18 @@ work/msi070.log проверил 281 файл и 2 ярлыка. MSI SHA256 A7CA
   - `KRbrowser-Setup-3.2.11-x64.exe` (266.9 MiB, `F586B09A131BD47408FC1EEB1262C9BD14C796BE03ACB38AF757470AF6B61974`).
   - `dist/update-manifest.json`: обе подписи ECDSA P-256 (`KRUPDATE1` и `KRSETUP1`) созданы существующим ключом и верифицированы по `native/updater_pubkey.pem` (`okZip: true`, `okSetup: true`) — PASS.
 - **Ограничения проверки**: живая проверка `okcdn.ru` выполнена на реальном публичном VK DASH-потоке (`vkvd674.okcdn.ru`, `20.04 с`); авторизованный раздел «Моя музыка» VK (требующий личную сессию пользователя) в изолированном профиле не открывался, личный профиль `Data` пользователя не затрагивался.
+
+## 3.2.12 · 28.12.2026
+
+- 
+ode native/assemble.cjs: проверено 145 файлов, changes required: 0.
+- Живой тест панели закладок в чистом изолированном профиле:
+  - Значение по умолчанию Всегда показывать панель закладок: 	rue — PASS.
+  - Отключение пользователем + полный перезапуск браузера → сохранено alse — PASS.
+- 
+ode native/smoke.cjs: запуск нативной новой вкладки и сохранение плитки после перезапуска — PASS.
+- Упаковка, аудит и подпись `3.2.12` (чистый `main`):
+  - `KRbrowser-Portable-3.2.12-x64.zip` (`0F776AE04B465405371E53E68AE37F51C508ABF79AD06500061F1DE6733ED57A`).
+  - MSI audit (`5E7826F1C2B1A259F3AE21DC9C90C4238C57813FCA4F4581184A55A26D2289D8`): 280 файлов, user-scope, 2 ярлыка — PASS.
+  - `KRbrowser-Setup-3.2.12-x64.exe` (266.9 MiB, `C03C5338A86EB0C6BCCD5F003A41AAACD6F0A9CE423A19669041ECE3AC15EF1C`).
+  - `dist/update-manifest.json`: обе подписи ECDSA P-256 (`KRUPDATE1` и `KRSETUP1`) созданы существующим ключом и верифицированы по `native/updater_pubkey.pem` (`okZip: true`, `okSetup: true`) — PASS.

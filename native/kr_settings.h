@@ -110,7 +110,7 @@
 
     base::DictValue out;
     out.Set("ok", true);
-    out.Set("bookmarkBar", read_bool(prefs, "bookmark_bar.show_on_all_tabs", false));
+    out.Set("bookmarkBar", read_bool(prefs, "bookmark_bar.show_on_all_tabs", true));
     out.Set("promptDownload", read_bool(prefs, "download.prompt_for_download", false));
     out.Set("downloadDir", read_str(prefs, "download.default_directory", ""));
     out.Set("safeBrowsing", read_bool(prefs, "safebrowsing.enabled", true));

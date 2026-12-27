@@ -104,3 +104,10 @@ MSI 0.6.0 в release и outputs. Следующий этап §12, ограни�
 - `native/media_overlay.js`: переработан приоритет выбора источников (аудио-DASH/HLS > полный прямой файл > видео-DASH > fMP4-фрагмент), добавлен учёт свежести при переключении треков и фильтрация упавших/незагруженных `<audio>`.
 - `native/media_dlp.h`: `TryFallbackAudio()` подбирает парный DASH/HLS-манифест по аффинности хоста/`mid`/`id` без требования `item.is_audio`, а `ParseDashAndDownload()` полностью поддерживает реальный формат `okcdn.ru` (`&amp;` XML-сущности, выбор максимального `bandwidth` среди `<Representation>`, `<SegmentBase>`, `<SegmentTemplate>` с `SegmentTimeline`/`r="-1"`/фиксированным `duration` и `<SegmentList>` с `<Initialization>` и байтовыми диапазонами, с сохранением строгого запрета обхода DRM `<ContentProtection>`).
 - Проверено живым скачиванием реального потока `vkvd674.okcdn.ru` (20.04 с, 636 КБ, декодирование FFmpeg `ok: true`) + 8/8 сценариев `native/audio-hunter-test.cjs` + Suno `--preview` + `smoke.cjs`.
+
+## 3.2.12 · Панель закладок на всех вкладках по умолчанию
+
+Изменено значение по умолчанию для ookmarks::prefs::kShowBookmarkBar (	rue) и ookmarks::prefs::kBookmarkBarVisibilityState (kAlwaysShow) в components/bookmarks/browser/bookmark_utils.cc (через 
+ative/polish.cjs + 
+ative/files.json) и 
+ative/kr_settings.h. Панель закладок теперь остаётся видимой при переходе с новой вкладки на любые сайты (YouTube и т.д.), а пользовательский выбор скрытия (Ctrl+Shift+B, ПКМ или Центр управления → Оформление) полностью сохраняется после перезапуска.
