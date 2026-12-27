@@ -152,9 +152,13 @@
       for (const auto& item:*rows) {
         const auto& row=item.GetDict();
         const int index=*row.FindInt("parent");
-        const Node* parent=index>=0?parents[index]:index== -1?model->bookmark_bar_node():
-            index== -2?model->other_node():model->mobile_node();
-        const auto name=base::UTF8ToUTF16(*row.FindString("title"));
+        const Node* parent=(index>=0 && static_cast<size_t>(index)<parents.size())
+            ? parents[index]
+            : (index==-1?model->bookmark_bar_node():
+               index==-2?model->other_node():model->mobile_node());
+        if (!parent || !parent->is_folder()) parent=model->bookmark_bar_node();
+        const auto* name_str=row.FindString("title");
+        const auto name=base::UTF8ToUTF16(name_str?*name_str:std::string());
         const auto* url=row.FindString("url");
         auto pos=parent->children().size();
         parents.push_back(url?model->AddURL(parent,pos,name,GURL(*url)):

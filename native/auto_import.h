@@ -215,10 +215,11 @@
       sql::Database db(sql::DatabaseOptions().set_exclusive_locking(false),
                        sql::Database::Tag("History"));
       db.set_mmap_disabled();
-      if (db.Open(tmp)) {
+      db.set_error_callback(base::BindRepeating([](int, sql::Statement*) {}));
+      if (db.Open(tmp) && db.DoesTableExist("top_sites")) {
         sql::Statement st(db.GetUniqueStatement(
             "SELECT url, title FROM top_sites ORDER BY url_rank ASC LIMIT 24"));
-        while (st.Step() && tiles.size() < 48) {
+        while (st.is_valid() && st.Step() && tiles.size() < 48) {
           GURL gurl(st.ColumnString(0));
           if (!PortableUrl(gurl) || !seen.insert(gurl.spec()).second) continue;
           std::string name = SanitizeUtf8(st.ColumnString(1), 72);
@@ -240,12 +241,13 @@
       sql::Database db(sql::DatabaseOptions().set_exclusive_locking(false),
                        sql::Database::Tag("History"));
       db.set_mmap_disabled();
-      if (db.Open(tmp)) {
+      db.set_error_callback(base::BindRepeating([](int, sql::Statement*) {}));
+      if (db.Open(tmp) && db.DoesTableExist("urls")) {
         sql::Statement st(db.GetUniqueStatement(
             "SELECT url, title, visit_count, typed_count, last_visit_time "
             "FROM urls WHERE hidden = 0 AND last_visit_time > 0 "
             "ORDER BY last_visit_time DESC LIMIT 3000"));
-        while (st.Step() && visits.size() < 3000) {
+        while (st.is_valid() && st.Step() && visits.size() < 3000) {
           GURL gurl(st.ColumnString(0));
           if (!PortableUrl(gurl) || !seen.insert(gurl.spec()).second) continue;
           ImportedVisit v;
@@ -357,7 +359,7 @@
     int urls = 0;
     for (const char* key : {"bookmark_bar", "other", "synced"}) {
       if (const auto* r = roots->FindDict(key)) {
-        CollectJsonBookmarks(*r, 0, 1, target, urls, seen_urls);
+        CollectJsonBookmarks(*r, -1, 1, target, urls, seen_urls);
       }
     }
     return urls;
@@ -515,19 +517,33 @@
             model->bookmark_bar_node()->children().size(),
             base::UTF8ToUTF16(std::string("Импорт · ") + loaded.name_ru));
         std::vector<const Node*> nodes;
-        nodes.push_back(root_folder);
+        nodes.reserve(loaded.rows.size());
         for (const auto& item : loaded.rows) {
+          if (!item.is_dict()) {
+            nodes.push_back(nullptr);
+            continue;
+          }
           const auto& row = item.GetDict();
-          int p_idx = row.FindInt("parent").value_or(0);
-          const Node* p_node =
-              (p_idx >= 0 && static_cast<size_t>(p_idx) < nodes.size())
-                  ? nodes[p_idx]
-                  : root_folder;
-          const auto title = base::UTF8ToUTF16(*row.FindString("title"));
+          const int p_idx = row.FindInt("parent").value_or(-1);
+          const Node* p_node = root_folder;
+          if (p_idx >= 0 && static_cast<size_t>(p_idx) < nodes.size() &&
+              nodes[p_idx] && nodes[p_idx]->is_folder()) {
+            p_node = nodes[p_idx];
+          }
+          const auto* raw_title = row.FindString("title");
+          std::string clean_title = raw_title ? *raw_title : std::string();
+          std::replace(clean_title.begin(), clean_title.end(), '\r', ' ');
+          std::replace(clean_title.begin(), clean_title.end(), '\n', ' ');
+          const auto title = base::UTF8ToUTF16(clean_title);
           if (const auto* u = row.FindString("url")) {
-            nodes.push_back(model->AddURL(p_node, p_node->children().size(),
-                                          title, GURL(*u)));
-            ++imported_bm;
+            GURL g(*u);
+            if (g.is_valid()) {
+              nodes.push_back(model->AddURL(p_node, p_node->children().size(),
+                                            title, g));
+              ++imported_bm;
+            } else {
+              nodes.push_back(nullptr);
+            }
           } else {
             nodes.push_back(
                 model->AddFolder(p_node, p_node->children().size(), title));

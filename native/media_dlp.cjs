@@ -81,7 +81,7 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
   if (dlp && (dlp->SupportsPage() || dlp->busy() || !dlp->state().empty())) {
     auto* hdr = list->AddChildView(std::make_unique<views::Label>(
         !dlp->message().empty() ? dlp->message()
-                                : (ru ? u"Скачать видео со страницы (MP4)" : u"Download page video (MP4)")));
+                                : (ru ? u"Скачать видео или аудио" : u"Download video or audio")));
     hdr->SetMultiLine(true);
     hdr->SetMaximumWidth(272);
     hdr->SetHorizontalAlignment(gfx::ALIGN_LEFT);
@@ -116,9 +116,10 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
       }
       struct Preset { int mode; const char16_t* ru; const char16_t* en; };
       constexpr Preset presets[] = {
-          {0, u"↓ Видео MP4 (Лучшее качество)", u"↓ Video MP4 (Best quality)"},
+          {0, u"↓ Видео MP4 (Лучшее · до 4K/8K)", u"↓ Video MP4 (Best · up to 4K/8K)"},
           {1, u"↓ Видео MP4 (до 720p)", u"↓ Video MP4 (up to 720p)"},
-          {2, u"↓ Только аудио (M4A)", u"↓ Audio only (M4A)"},
+          {4, u"♪ Аудио MP3 (Лучшее качество)", u"♪ Audio MP3 (Best quality)"},
+          {2, u"♪ Аудио M4A", u"♪ Audio M4A"},
       };
       for (const auto& pr : presets) {
         auto* btn = list->AddChildView(std::make_unique<views::LabelButton>(

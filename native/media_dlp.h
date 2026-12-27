@@ -39,9 +39,12 @@ class KrDlp final : public content::WebContentsObserver,
   static bool IsSupportedHost(const GURL& url) {
     if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS()) return false;
     static constexpr const char* kHosts[] = {
-        "youtube.com", "youtu.be", "rutube.ru", "vk.com", "vk.ru",
-        "vkvideo.ru", "twitch.tv", "dzen.ru", "ok.ru", "vimeo.com",
-        "dailymotion.com", "tiktok.com", "coub.com", "bilibili.com", "kick.com"
+        "youtube.com", "youtu.be", "music.youtube.com", "rutube.ru", "vk.com",
+        "vk.ru", "vkvideo.ru", "twitch.tv", "dzen.ru", "ok.ru", "vimeo.com",
+        "dailymotion.com", "tiktok.com", "coub.com", "bilibili.com", "kick.com",
+        "soundcloud.com", "bandcamp.com", "mixcloud.com", "suno.com",
+        "udio.com", "promodj.com", "audiomack.com", "hearthis.at",
+        "jamendo.com", "freesound.org"
     };
     for (const char* host : kHosts) {
       if (url.DomainIs(host)) return true;
@@ -84,7 +87,7 @@ class KrDlp final : public content::WebContentsObserver,
   }
 
   void MediaStartedPlaying(const MediaPlayerInfo& info, const content::MediaPlayerId&) override {
-    if (info.has_video && web_contents()) {
+    if ((info.has_video || info.has_audio) && web_contents()) {
       auto* frame = web_contents()->GetPrimaryMainFrame();
       if (frame && frame->GetLastCommittedURL().SchemeIsHTTPOrHTTPS()) {
         InjectOverlay(frame);
@@ -165,7 +168,7 @@ class KrDlp final : public content::WebContentsObserver,
                             platform_util::OpenOperationCallback());
   }
 
-  // mode: 0 = best MP4, 1 = 720p MP4, 2 = audio M4A
+  // mode: 0 = best MP4, 1 = 720p MP4, 2 = audio M4A, 4 = audio MP3
   void Start(int mode) {
     if (!web_contents()) return;
     StartUrl(web_contents()->GetLastCommittedURL(), mode);
@@ -215,9 +218,17 @@ class KrDlp final : public content::WebContentsObserver,
       cmd.AppendArg("--proxy");
       cmd.AppendArg(proxy_arg);
     }
-    if (mode == 2) {
+    if (mode == 4) {
       cmd.AppendArg("-f");
-      cmd.AppendArg("ba[ext=m4a]/ba");
+      cmd.AppendArg("ba/b");
+      cmd.AppendArg("-x");
+      cmd.AppendArg("--audio-format");
+      cmd.AppendArg("mp3");
+      cmd.AppendArg("--audio-quality");
+      cmd.AppendArg("0");
+    } else if (mode == 2) {
+      cmd.AppendArg("-f");
+      cmd.AppendArg("ba[ext=m4a]/ba/b");
       cmd.AppendArg("-x");
       cmd.AppendArg("--audio-format");
       cmd.AppendArg("m4a");
@@ -227,8 +238,12 @@ class KrDlp final : public content::WebContentsObserver,
       cmd.AppendArg("--merge-output-format");
       cmd.AppendArg("mp4");
     } else {
+      // Prioritize highest available resolution (4K/8K/1440p/1080p + 60fps),
+      // preferring MP4/M4A at the same resolution so 4K VP9/AV1 is never downgraded to 1080p H.264.
       cmd.AppendArg("-f");
-      cmd.AppendArg("bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b");
+      cmd.AppendArg("bv*+ba[ext=m4a]/bv*+ba/b");
+      cmd.AppendArg("-S");
+      cmd.AppendArg("res,fps,vcodec:av01,vcodec:vp9,ext:mp4:m4a");
       cmd.AppendArg("--merge-output-format");
       cmd.AppendArg("mp4");
     }
@@ -241,8 +256,11 @@ class KrDlp final : public content::WebContentsObserver,
 
     auto shared = base::MakeRefCounted<SharedState>();
     active_state_ = shared;
+    last_audio_ = (mode == 2 || mode == 4);
     state_ = "downloading";
-    message_ = ru ? u"Скачиваю видео (yt-dlp + FFmpeg)…" : u"Downloading video (yt-dlp + FFmpeg)…";
+    message_ = last_audio_
+                   ? (ru ? u"Скачиваю аудио (yt-dlp + FFmpeg)…" : u"Downloading audio (yt-dlp + FFmpeg)…")
+                   : (ru ? u"Скачиваю видео (yt-dlp + FFmpeg)…" : u"Downloading video (yt-dlp + FFmpeg)…");
     NotifyOverlay("downloading", base::UTF16ToUTF8(message_));
     callbacks_.Notify();
 
@@ -340,7 +358,9 @@ class KrDlp final : public content::WebContentsObserver,
     const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
     if (exit_code == 0) {
       state_ = "done";
-      message_ = ru ? u"Готово! Видео сохранено в Загрузки." : u"Done! Video saved to Downloads.";
+      message_ = last_audio_
+                     ? (ru ? u"Готово! Аудио сохранено в Загрузки." : u"Done! Audio saved to Downloads.")
+                     : (ru ? u"Готово! Видео сохранено в Загрузки." : u"Done! Video saved to Downloads.");
       NotifyOverlay("done", base::UTF16ToUTF8(message_));
     } else if (exit_code == -2) {
       state_.clear();
@@ -352,7 +372,7 @@ class KrDlp final : public content::WebContentsObserver,
       NotifyOverlay("error", base::UTF16ToUTF8(message_));
     } else {
       state_ = "error";
-      message_ = ru ? u"Не удалось скачать (код " + base::NumberToString16(exit_code) + u"). Проверь доступность видео."
+      message_ = ru ? u"Не удалось скачать (код " + base::NumberToString16(exit_code) + u"). Проверь доступность медиа."
                     : u"Download failed (exit " + base::NumberToString16(exit_code) + u").";
       NotifyOverlay("error", base::UTF16ToUTF8(message_));
     }
@@ -419,6 +439,7 @@ class KrDlp final : public content::WebContentsObserver,
   std::string overlay_nonce_;
   std::string state_;
   std::u16string message_;
+  bool last_audio_ = false;
   base::FilePath last_dir_;
   scoped_refptr<SharedState> active_state_;
   base::RepeatingClosureList callbacks_;

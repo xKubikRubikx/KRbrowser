@@ -22,7 +22,7 @@ $csc="$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
   "/resource:$verFile,version.txt" `
   "/resource:$root\logo.ico,KR.ico" `
   "/resource:$root\app\kr\128.png,logo.png" `
-  /r:System.Drawing.dll /r:System.Windows.Forms.dll `
+  /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll `
   "$PSScriptRoot\Setup.cs"
 if($LASTEXITCODE -ne 0){ throw "Setup.cs compile failed ($LASTEXITCODE)" }
 # Visual smoke test: render setup window screenshot without installing

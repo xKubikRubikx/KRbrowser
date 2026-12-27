@@ -56,18 +56,54 @@ void KrMedia::ResourceLoadComplete(content::RenderFrameHost* frame,
   } else if (mime == "application/dash+xml" || suffix.ends_with(".mpd")) {
     stream = "DASH";
   }
+  std::string resolved_mime = mime;
+  bool is_video = (mime == "video/mp4" || mime == "video/webm" ||
+                   mime == "video/ogg" || mime == "video/quicktime");
+  bool is_audio = (mime == "audio/mpeg" || mime == "audio/mp3" ||
+                   mime == "audio/mp4" || mime == "audio/x-m4a" ||
+                   mime == "audio/m4a" || mime == "audio/ogg" ||
+                   mime == "audio/opus" || mime == "audio/wav" ||
+                   mime == "audio/x-wav" || mime == "audio/wave" ||
+                   mime == "audio/flac" || mime == "audio/x-flac" ||
+                   mime == "audio/aac" || mime == "audio/x-aac" ||
+                   mime == "audio/webm");
+  if (stream.empty() && !is_video && !is_audio &&
+      (mime.empty() || mime == "application/octet-stream" ||
+       mime == "binary/octet-stream")) {
+    if (suffix.ends_with(".mp3")) {
+      resolved_mime = "audio/mpeg";
+      is_audio = true;
+    } else if (suffix.ends_with(".m4a")) {
+      resolved_mime = "audio/x-m4a";
+      is_audio = true;
+    } else if (suffix.ends_with(".ogg") || suffix.ends_with(".opus")) {
+      resolved_mime = "audio/ogg";
+      is_audio = true;
+    } else if (suffix.ends_with(".wav")) {
+      resolved_mime = "audio/wav";
+      is_audio = true;
+    } else if (suffix.ends_with(".flac")) {
+      resolved_mime = "audio/flac";
+      is_audio = true;
+    } else if (suffix.ends_with(".aac")) {
+      resolved_mime = "audio/aac";
+      is_audio = true;
+    }
+  }
+  const uint64_t raw_bytes = info.raw_body_bytes.InBytes();
   if (!frame || !frame->IsActive() || !frame->GetPage().IsPrimary() ||
       !url.is_valid() || !url.SchemeIsHTTPOrHTTPS() || url.has_username() ||
       url.has_password() || url.spec().size() > 16384 ||
       info.method != "GET" || info.net_error != 0 ||
       (info.http_status_code != 200 && info.http_status_code != 206) ||
       suffix.ends_with(".m4s") ||
-      (stream.empty() && mime != "video/mp4" && mime != "video/webm" &&
-       mime != "video/ogg" && mime != "video/quicktime")) {
+      (stream.empty() && !is_video && !is_audio) ||
+      (stream.empty() && is_audio && info.http_status_code == 200 &&
+       raw_bytes > 0 && raw_bytes < 24576)) {
     return;
   }
   const uint64_t bytes = stream.empty() && info.http_status_code == 200
-                             ? info.raw_body_bytes.InBytes()
+                             ? raw_bytes
                              : 0;
   std::erase_if(items_, [](const Item& item) {
     return !item.source.AsRenderFrameHostIfValid();
@@ -85,7 +121,7 @@ void KrMedia::ResourceLoadComplete(content::RenderFrameHost* frame,
   if (items_.size() >= 64) {
     return;
   }
-  items_.push_back({url, mime, frame->GetWeakDocumentPtr(), bytes, stream});
+  items_.push_back({url, resolved_mime, frame->GetWeakDocumentPtr(), bytes, stream});
   changed_.Notify();
 }
 

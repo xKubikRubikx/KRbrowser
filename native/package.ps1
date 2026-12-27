@@ -29,7 +29,7 @@ foreach($file in @('yt-dlp.exe','ffmpeg.exe','LICENSE-ffmpeg.txt')){
 Copy-Item -LiteralPath "$PSScriptRoot\filters\README.md","$from\licenses\KRShield\attribution.json" -Destination "$dir\licenses\KRShield"
 Copy-Item "$PSScriptRoot\src\LICENSE" "$to\LICENSE-Chromium.txt"
 Copy-Item "$PSScriptRoot\preview.txt" "$to\README.txt"
-& "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/out:$to\KRbrowser.exe" "/win32icon:$root\logo.ico" "$PSScriptRoot\Launcher.cs"
+& "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /r:System.Web.Extensions.dll "/out:$to\KRbrowser.exe" "/win32icon:$root\logo.ico" "$PSScriptRoot\Launcher.cs"
 if($LASTEXITCODE){throw 'Launcher compile failed'}
 $manifest=foreach($item in Get-ChildItem $to -Recurse -File){
  $hash=(Get-FileHash -LiteralPath $item.FullName).Hash

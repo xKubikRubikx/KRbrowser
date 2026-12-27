@@ -11,7 +11,7 @@
   } catch {}
 
   const L = (ru, en) => (isRu ? ru : en);
-  let activeVideo = null;
+  let activeMedia = null;
   let activeTarget = null;
   let menuOpen = false;
   let hoverPill = false;
@@ -170,27 +170,63 @@
     return typeof s === 'string' && /^https?:\/\//i.test(s) && s.length <= 2048;
   }
 
-  function resolveVideoTarget(video) {
-    const directSrc = video.currentSrc || video.src || (video.querySelector('source[src]')?.src) || '';
+  function detectAudioExt(url) {
+    try {
+      const p = new URL(url).pathname.toLowerCase();
+      if (p.endsWith('.mp3')) return 'MP3';
+      if (p.endsWith('.m4a')) return 'M4A';
+      if (p.endsWith('.wav')) return 'WAV';
+      if (p.endsWith('.ogg') || p.endsWith('.opus')) return 'OGG';
+      if (p.endsWith('.flac')) return 'FLAC';
+      if (p.endsWith('.aac')) return 'AAC';
+      if (p.endsWith('.webm')) return 'WEBM';
+    } catch {}
+    return 'AUDIO';
+  }
+
+  function niceFileLabel(url, fallback) {
+    try {
+      const seg = decodeURIComponent(new URL(url).pathname.split('/').pop() || '').trim();
+      if (seg && seg.includes('.') && seg.length >= 4) return seg.slice(0, 40);
+    } catch {}
+    return fallback;
+  }
+
+  function resolveMediaTarget(el) {
+    const isAudio = el && el.tagName === 'AUDIO';
+    const directSrc = el.currentSrc || el.src || (el.querySelector('source[src]')?.src) || '';
     if (isHttpUrl(directSrc) && !/\.(m3u8|mpd)(\?|$)/i.test(directSrc)) {
-      return { url: directSrc, direct: true, label: L('Прямое видео', 'Direct video') };
+      if (isAudio) {
+        return {
+          kind: 'audio',
+          url: directSrc,
+          direct: true,
+          ext: detectAudioExt(directSrc),
+          label: niceFileLabel(directSrc, L('Прямое аудио', 'Direct audio'))
+        };
+      }
+      return { kind: 'video', url: directSrc, direct: true, ext: 'MP4', label: L('Прямое видео', 'Direct video') };
     }
     const cardSel = [
       'article', '[data-post-id]', '.post', '.wall_item', '.feed_row',
       'ytd-rich-item-renderer', 'ytd-video-renderer', 'ytd-compact-video-renderer',
       'ytd-reel-video-renderer', '[data-testid="tweet"]', 'shreddit-post',
-      '.video_item', '[class*="VideoCard"]', '[class*="video-card"]', '[class*="Post"]'
+      '.video_item', '[class*="VideoCard"]', '[class*="video-card"]', '[class*="Post"]',
+      '[class*="track"]', '[class*="Track"]', '[class*="audio"]', '[class*="Audio"]'
     ].join(',');
-    const linkPatterns = [
-      /\/watch\?v=/i, /\/shorts\//i, /\/video[-_0-9/]/i, /\/clip[-_0-9/]/i,
-      /\/status\/\d+/i, /\/reel\//i, /\/wall[-0-9_]+/i, /\/comments\//i,
-      /youtu\.be\//i, /rutube\.ru\/video\//i, /vkvideo\.ru\/video/i
-    ];
-    let container = video.closest(cardSel);
+    const linkPatterns = isAudio
+      ? [/\/track\//i, /\/song\//i, /\/audio/i, /\/music/i, /soundcloud\.com\//i, /bandcamp\.com\//i, /suno\.com\//i, /\/watch\?v=/i]
+      : [
+          /\/watch\?v=/i, /\/shorts\//i, /\/video[-_0-9/]/i, /\/clip[-_0-9/]/i,
+          /\/status\/\d+/i, /\/reel\//i, /\/wall[-0-9_]+/i, /\/comments\//i,
+          /youtu\.be\//i, /rutube\.ru\/video\//i, /vkvideo\.ru\/video/i
+        ];
+    let container = el.closest(cardSel);
     if (!container) {
-      let p = video.parentElement;
+      let p = el.parentElement;
+      const tag = isAudio ? 'audio' : 'video';
       for (let i = 0; i < 5 && p && p !== document.body; i++) {
-        if (p.querySelectorAll('video').length === 1 && p.querySelector('a[href]')) {
+        if (p.querySelectorAll(tag).length === 1 && p.querySelector('a[href]')) {
           container = p;
           break;
         }
@@ -203,11 +239,11 @@
         const hit = links.find(a => isHttpUrl(a.href) && pat.test(a.href));
         if (hit) {
           const title = (hit.textContent || hit.getAttribute('title') || hit.getAttribute('aria-label') || '').trim().slice(0, 42);
-          return { url: hit.href, direct: false, label: title || new URL(hit.href).pathname.slice(0, 36) };
+          return { kind: isAudio ? 'audio' : 'video', url: hit.href, direct: false, label: title || new URL(hit.href).pathname.slice(0, 36) };
         }
       }
     }
-    return { url: location.href, direct: false, label: (document.title || location.hostname).slice(0, 40) };
+    return { kind: isAudio ? 'audio' : 'video', url: location.href, direct: false, label: (document.title || location.hostname).slice(0, 40) };
   }
 
   function sendReq(mode, direct, url) {
@@ -216,12 +252,14 @@
   }
 
   function renderPill() {
+    const isAudio = activeMedia && activeMedia.tagName === 'AUDIO';
     pill.className = 'pill' + (statusState === 'downloading' ? ' busy' : statusState === 'done' ? ' done' : statusState === 'error' ? ' err' : '');
+    pill.title = isAudio ? L('Скачать аудио', 'Download audio') : L('Скачать видео', 'Download video');
     wrap.classList.toggle('active', statusState !== 'idle');
     wrap.classList.toggle('open', menuOpen);
     wrap.classList.toggle('fs', !!document.fullscreenElement);
     if (statusState === 'downloading') {
-      ico.textContent = '↓';
+      ico.textContent = isAudio ? '♪' : '↓';
       lbl.textContent = L('Скачиваю…', 'Downloading…');
     } else if (statusState === 'done') {
       ico.textContent = '✓';
@@ -230,8 +268,8 @@
       ico.textContent = '!';
       lbl.textContent = L('Ошибка', 'Error');
     } else {
-      ico.textContent = '↓';
-      lbl.textContent = L('Скачать', 'Download');
+      ico.textContent = isAudio ? '♪' : '↓';
+      lbl.textContent = isAudio ? L('Аудио', 'Audio') : L('Скачать', 'Download');
     }
   }
 
@@ -278,12 +316,21 @@
       menu.appendChild(b);
     };
 
-    if (activeTarget.direct) {
-      addOpt(L('↓ Скачать это видео', '↓ Download this video'), 'MP4', 3, true);
+    if (activeTarget.kind === 'audio') {
+      if (activeTarget.direct) {
+        addOpt(L('♪ Скачать аудио', '♪ Download audio'), activeTarget.ext || 'AUDIO', 3, true);
+      }
+      addOpt(L('♪ Аудио · MP3 (320k)', '♪ Audio · MP3 (best)'), 'MP3', 4, false);
+      addOpt(L('♪ Аудио · M4A', '♪ Audio · M4A'), 'M4A', 2, false);
+    } else {
+      if (activeTarget.direct) {
+        addOpt(L('↓ Скачать это видео', '↓ Download this video'), 'MP4', 3, true);
+      }
+      addOpt(L('↓ MP4 · Лучшее (до 4K/8K)', '↓ MP4 · Best (up to 4K/8K)'), 'MAX', 0, false);
+      addOpt(L('↓ MP4 · до 720p', '↓ MP4 · up to 720p'), '720p', 1, false);
+      addOpt(L('♪ Только аудио · MP3', '♪ Audio only · MP3'), 'MP3', 4, false);
+      addOpt(L('♪ Только аудио · M4A', '♪ Audio only · M4A'), 'M4A', 2, false);
     }
-    addOpt(L('↓ MP4 · Лучшее качество', '↓ MP4 · Best quality'), 'HD', 0, false);
-    addOpt(L('↓ MP4 · до 720p', '↓ MP4 · up to 720p'), '720p', 1, false);
-    addOpt(L('♪ Только аудио', '♪ Audio only'), 'M4A', 2, false);
 
     const muteBtn = document.createElement('button');
     muteBtn.type = 'button';
@@ -317,23 +364,27 @@
 
   function positionOverlay() {
     rafPos = 0;
-    if (mutedSite || !activeVideo || !activeVideo.isConnected) {
+    if (mutedSite || !activeMedia || !activeMedia.isConnected) {
       hideNow();
       return;
     }
-    const r = activeVideo.getBoundingClientRect();
-    if (r.width < 150 || r.height < 85 || r.bottom < 10 || r.top > window.innerHeight - 10 ||
+    const isAudio = activeMedia.tagName === 'AUDIO';
+    const r = activeMedia.getBoundingClientRect();
+    const minW = isAudio ? 90 : 150;
+    const minH = isAudio ? 24 : 85;
+    if (r.width < minW || r.height < minH || r.bottom < 10 || r.top > window.innerHeight - 10 ||
         r.right < 10 || r.left > window.innerWidth - 10) {
       if (!menuOpen && statusState !== 'downloading') hideNow();
       return;
     }
     ensureMounted();
-    const rightPx = Math.max(8, Math.min(window.innerWidth - 40, window.innerWidth - r.right + 10));
-    const topPx = Math.min(window.innerHeight - 40, Math.max(8, r.top + 10));
+    const rightPx = Math.max(8, Math.min(window.innerWidth - 40, window.innerWidth - r.right + (isAudio ? 6 : 10)));
+    const topTarget = isAudio && r.height <= 72 ? r.top + Math.round((r.height - 28) / 2) : r.top + 10;
+    const topPx = Math.min(window.innerHeight - 40, Math.max(8, topTarget));
     host.style.right = Math.round(rightPx) + 'px';
     host.style.top = Math.round(topPx) + 'px';
     host.style.display = 'block';
-    wrap.classList.toggle('fs', !!document.fullscreenElement);
+    renderPill();
     requestAnimationFrame(() => wrap.classList.add('vis'));
     scheduleIdleFade();
   }
@@ -350,29 +401,30 @@
     menu.classList.remove('open');
     wrap.classList.remove('vis', 'open');
     host.style.display = 'none';
-    activeVideo = null;
+    activeMedia = null;
   }
 
-  function isPointOccluded(video, px, py) {
+  function isPointOccluded(mediaEl, px, py) {
     if (px < 0 || py < 0 || px > window.innerWidth || py > window.innerHeight) return true;
     const stack = document.elementsFromPoint(px, py);
     if (!stack || !stack.length) return false;
-    // Climb up to a small player wrapper (up to 4 levels, while it only wraps this single video)
-    let playerRoot = video.parentElement;
+    const tag = mediaEl.tagName.toLowerCase();
+    // Climb up to a small player wrapper (up to 4 levels, while it only wraps this single media)
+    let playerRoot = mediaEl.parentElement;
     for (let i = 0; i < 4 && playerRoot && playerRoot !== document.body; i++) {
-      if (playerRoot.getElementsByTagName('video').length > 1) break;
+      if (playerRoot.getElementsByTagName(tag).length > 1) break;
       const pr = playerRoot.getBoundingClientRect();
-      const vr = video.getBoundingClientRect();
+      const vr = mediaEl.getBoundingClientRect();
       if (pr.width > vr.width * 1.4 + 120 || pr.height > vr.height * 1.4 + 120) break;
       playerRoot = playerRoot.parentElement;
     }
     for (let i = 0; i < stack.length; i++) {
       const el = stack[i];
-      if (el === video) return false;
+      if (el === mediaEl) return false;
       if (el === host) continue;
-      if (el.contains(video)) continue; // ancestor of video
+      if (el.contains(mediaEl)) continue; // ancestor of media
       if (playerRoot && playerRoot !== document.body && playerRoot.contains(el)) continue; // own player controls
-      // Foreign element sitting above the video (modal dialog, roulette popup, sticky header, etc.)
+      // Foreign element sitting above the media (modal dialog, roulette popup, sticky header, etc.)
       if (el.closest('dialog,[role="dialog"],[aria-modal="true"]')) return true;
       try {
         const cs = getComputedStyle(el);
@@ -387,30 +439,33 @@
     return false;
   }
 
-  function findVideoAtPoint(x, y) {
-    const vids = document.getElementsByTagName('video');
+  function findMediaAtPoint(x, y) {
     let best = null, bestArea = Infinity;
-    for (let i = 0; i < vids.length; i++) {
-      const v = vids[i];
-      const r = v.getBoundingClientRect();
-      if (r.width < 150 || r.height < 85) continue;
-      if (x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 8 && y <= r.bottom + 8) {
-        if (isPointOccluded(v, x, y)) continue;
-        const btnX = Math.max(8, Math.min(window.innerWidth - 20, r.right - 22));
-        const btnY = Math.max(8, Math.min(window.innerHeight - 20, r.top + 22));
-        if (isPointOccluded(v, btnX, btnY)) continue;
-        const area = r.width * r.height;
-        if (area < bestArea) { best = v; bestArea = area; }
+    const scan = (nodes, minW, minH, isAudio) => {
+      for (let i = 0; i < nodes.length; i++) {
+        const m = nodes[i];
+        const r = m.getBoundingClientRect();
+        if (r.width < minW || r.height < minH) continue;
+        if (x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 8 && y <= r.bottom + 8) {
+          if (isPointOccluded(m, x, y)) continue;
+          const btnX = Math.max(8, Math.min(window.innerWidth - 20, r.right - 20));
+          const btnY = Math.max(8, Math.min(window.innerHeight - 20, isAudio && r.height <= 72 ? r.top + r.height / 2 : r.top + 22));
+          if (isPointOccluded(m, btnX, btnY)) continue;
+          const area = r.width * r.height;
+          if (area < bestArea) { best = m; bestArea = area; }
+        }
       }
-    }
+    };
+    scan(document.getElementsByTagName('video'), 150, 85, false);
+    scan(document.getElementsByTagName('audio'), 90, 24, true);
     return best;
   }
 
   pill.addEventListener('click', (e) => {
     e.stopPropagation();
     e.preventDefault();
-    if (!activeVideo) return;
-    activeTarget = resolveVideoTarget(activeVideo);
+    if (!activeMedia) return;
+    activeTarget = resolveMediaTarget(activeMedia);
     menuOpen = !menuOpen;
     if (menuOpen) {
       clearTimeout(idleTimer);
@@ -439,7 +494,7 @@
 
   let moveRaf = 0, lastX = 0, lastY = 0, prevMoveX = -999, prevMoveY = -999;
   const onMove = (e) => {
-    if (mutedSite || !document.getElementsByTagName('video').length) return;
+    if (mutedSite || (!document.getElementsByTagName('video').length && !document.getElementsByTagName('audio').length)) return;
     // Ignore sub-pixel jitter so idle auto-fade stays stable while watching
     if (Math.abs(e.clientX - prevMoveX) < 3 && Math.abs(e.clientY - prevMoveY) < 3) return;
     prevMoveX = e.clientX; prevMoveY = e.clientY;
@@ -448,15 +503,15 @@
     moveRaf = requestAnimationFrame(() => {
       moveRaf = 0;
       if (menuOpen) return;
-      const v = findVideoAtPoint(lastX, lastY);
-      if (v) {
+      const m = findMediaAtPoint(lastX, lastY);
+      if (m) {
         clearTimeout(hideTimer);
-        if (v !== activeVideo) {
-          activeVideo = v;
-          activeTarget = resolveVideoTarget(v);
+        if (m !== activeMedia) {
+          activeMedia = m;
+          activeTarget = resolveMediaTarget(m);
         }
         positionOverlay();
-      } else if (activeVideo && !hoverPill && statusState !== 'downloading') {
+      } else if (activeMedia && !hoverPill && statusState !== 'downloading') {
         clearTimeout(idleTimer);
         clearTimeout(hideTimer);
         wrap.classList.remove('vis');
@@ -474,7 +529,7 @@
       scheduleIdleFade();
     }
   };
-  const onScroll = () => { if (activeVideo && wrap.classList.contains('vis')) schedulePos(); };
+  const onScroll = () => { if (activeMedia && wrap.classList.contains('vis')) schedulePos(); };
 
   document.addEventListener('pointermove', onMove, { passive: true });
   document.addEventListener('click', onDocClick, true);

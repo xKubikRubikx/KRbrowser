@@ -1,4 +1,6 @@
 using System;
+using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -6,13 +8,88 @@ using System.Windows.Forms;
 using System.Diagnostics;
 using System.Reflection;
 using System.Text;
+using System.Web.Script.Serialization;
 [assembly: AssemblyTitle("KRbrowser")]
 [assembly: AssemblyProduct("KRbrowser")]
 [assembly: AssemblyCompany("Kubik Rubik")]
-[assembly: AssemblyVersion("3.2.5.0")]
-[assembly: AssemblyFileVersion("3.2.5.0")]
+[assembly: AssemblyVersion("3.2.6.0")]
+[assembly: AssemblyFileVersion("3.2.6.0")]
 
 internal static class Launcher {
+    static bool ValidateBookmarkNode(object obj, int depth) {
+        if (depth > 96) return false;
+        var dict = obj as Dictionary<string, object>;
+        if (dict == null) return false;
+        object typeObj;
+        if (!dict.TryGetValue("type", out typeObj)) return false;
+        string t = typeObj as string;
+        if (t == "url") {
+            if (dict.ContainsKey("children")) return false;
+            object urlObj;
+            if (!dict.TryGetValue("url", out urlObj) || string.IsNullOrEmpty(urlObj as string)) return false;
+            return true;
+        }
+        if (t == "folder") {
+            object chObj;
+            if (dict.TryGetValue("children", out chObj) && chObj != null) {
+                var arr = chObj as IEnumerable;
+                if (arr == null || chObj is string) return false;
+                foreach (var child in arr) {
+                    if (!ValidateBookmarkNode(child, depth + 1)) return false;
+                }
+            }
+            return true;
+        }
+        return false;
+    }
+
+    static bool IsBookmarksFileHealthy(string filePath) {
+        try {
+            if (!File.Exists(filePath)) return true;
+            var fi = new FileInfo(filePath);
+            if (fi.Length == 0 || fi.Length > 32L * 1024 * 1024) return false;
+            string text = File.ReadAllText(filePath, Encoding.UTF8);
+            var ser = new JavaScriptSerializer { MaxJsonLength = 32 * 1024 * 1024, RecursionLimit = 128 };
+            var root = ser.Deserialize<Dictionary<string, object>>(text);
+            if (root == null) return false;
+            object rootsObj;
+            if (!root.TryGetValue("roots", out rootsObj)) return false;
+            var roots = rootsObj as Dictionary<string, object>;
+            if (roots == null || !roots.ContainsKey("bookmark_bar")) return false;
+            foreach (string key in new[] { "bookmark_bar", "other", "synced" }) {
+                object nodeObj;
+                if (roots.TryGetValue(key, out nodeObj) && nodeObj != null) {
+                    if (!ValidateBookmarkNode(nodeObj, 0)) return false;
+                }
+            }
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
+    static void RepairBrokenBookmarksIfNeeded(string dataDir) {
+        try {
+            string profileDir = Path.Combine(dataDir, "Default");
+            if (!Directory.Exists(profileDir)) return;
+            string bm = Path.Combine(profileDir, "Bookmarks");
+            string bak = Path.Combine(profileDir, "Bookmarks.bak");
+            string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            if (File.Exists(bm) && !IsBookmarksFileHealthy(bm)) {
+                File.Move(bm, Path.Combine(profileDir, "Bookmarks.corrupt-" + stamp + ".bak"));
+                if (File.Exists(bak)) {
+                    if (IsBookmarksFileHealthy(bak)) {
+                        File.Copy(bak, bm, false);
+                    } else {
+                        File.Move(bak, Path.Combine(profileDir, "Bookmarks.bak.corrupt-" + stamp + ".bak"));
+                    }
+                }
+            } else if (!File.Exists(bm) && File.Exists(bak) && !IsBookmarksFileHealthy(bak)) {
+                File.Move(bak, Path.Combine(profileDir, "Bookmarks.bak.corrupt-" + stamp + ".bak"));
+            }
+        } catch { }
+    }
+
     [STAThread]
     static int Main(string[] args) {
         try {
@@ -52,6 +129,7 @@ internal static class Launcher {
                 using(var file=new FileStream(localState,FileMode.CreateNew,FileAccess.Write,FileShare.None))
                 using(var writer=new StreamWriter(file,new UTF8Encoding(false)))writer.Write(initialLocal);
             }
+            RepairBrokenBookmarksIfNeeded(data);
             string flags="--user-data-dir=\""+data+"\" --no-first-run --no-default-browser-check --lang=ru --force-dark-mode --disable-quic";
             if(args.Length>0){
                 Uri url;

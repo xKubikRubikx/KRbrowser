@@ -103,16 +103,41 @@ void ToolbarView::PopulateKrMedia(views::View* list) {
     return;
   }
     auto* videos = list;
+    auto format_tag = [](const KrMedia::Item& item) -> std::string {
+      if (!item.stream.empty()) return item.stream;
+      if (item.mime == "audio/mpeg" || item.mime == "audio/mp3") return "MP3";
+      if (item.mime == "audio/mp4" || item.mime == "audio/x-m4a" || item.mime == "audio/m4a") return "M4A";
+      if (item.mime == "audio/ogg" || item.mime == "audio/opus") return "OGG";
+      if (item.mime == "audio/wav" || item.mime == "audio/x-wav" || item.mime == "audio/wave") return "WAV";
+      if (item.mime == "audio/flac" || item.mime == "audio/x-flac") return "FLAC";
+      if (item.mime == "audio/aac" || item.mime == "audio/x-aac") return "AAC";
+      if (item.mime == "audio/webm") return "WEBM";
+      if (item.mime == "video/quicktime") return "MOV";
+      const auto slash = item.mime.find('/');
+      return base::ToUpperASCII(slash == std::string::npos ? item.mime : item.mime.substr(slash + 1));
+    };
     int number = 0;
     for (const auto& item : media->items()) {
+      const bool is_audio = item.stream.empty() && item.mime.starts_with("audio/");
       const auto host = base::UTF8ToUTF16(item.url.host());
-      auto label = u"↓ " + base::NumberToString16(++number) + u"  " +
-                   base::UTF8ToUTF16(item.stream.empty() ? item.mime.substr(6) : item.stream);
-      if (item.body_bytes) {
+      std::string fname = item.url.ExtractFileName();
+      if (fname.size() > 24) fname = fname.substr(0, 21) + "...";
+      const auto title_part = (!fname.empty() && fname.find('.') != std::string::npos)
+                                  ? base::UTF8ToUTF16(fname)
+                                  : host;
+      auto label = std::u16string(is_audio ? u"♪ " : u"↓ ") +
+                   base::NumberToString16(++number) + u"  " +
+                   base::UTF8ToUTF16(format_tag(item));
+      if (item.body_bytes >= 1024 * 1024) {
+        const uint64_t tenths = (item.body_bytes * 10) / (1024 * 1024);
+        label += u"  " + base::NumberToString16(tenths / 10) + u"." +
+                 base::NumberToString16(tenths % 10) +
+                 (ru ? u" МБ" : u" MB");
+      } else if (item.body_bytes) {
         label += u"  " + base::NumberToString16(item.body_bytes / 1024) +
-                 (ru ? u" КиБ" : u" KiB");
+                 (ru ? u" КБ" : u" KB");
       }
-      label += u"  " + host;
+      label += u"  " + title_part;
       auto* entry = videos->AddChildView(std::make_unique<views::LabelButton>(
           base::BindRepeating(
               [](base::WeakPtr<ToolbarView> owner, const KrMedia::Item& file) {

@@ -1,5 +1,8 @@
 using System;
+using System.Collections;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Web.Script.Serialization;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
@@ -71,6 +74,98 @@ internal static class Program {
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "KRbrowser");
     }
 
+    internal static void StopRunningIn(string dir) {
+        try {
+            string appPrefix = Path.Combine(dir, "Application").TrimEnd('\\').ToLowerInvariant() + "\\";
+            foreach (string procName in new[] { "chrome", "KRNet", "sing-box" }) {
+                foreach (var proc in Process.GetProcessesByName(procName)) {
+                    try {
+                        string p = proc.MainModule != null ? proc.MainModule.FileName : null;
+                        if (p != null && p.ToLowerInvariant().StartsWith(appPrefix)) {
+                            proc.Kill();
+                            proc.WaitForExit(3000);
+                        }
+                    } catch { }
+                }
+            }
+        } catch { }
+    }
+
+    private static bool ValidateBookmarkNode(object obj, int depth) {
+        if (depth > 96) return false;
+        var dict = obj as Dictionary<string, object>;
+        if (dict == null) return false;
+        object typeObj;
+        if (!dict.TryGetValue("type", out typeObj)) return false;
+        string t = typeObj as string;
+        if (t == "url") {
+            if (dict.ContainsKey("children")) return false;
+            object urlObj;
+            if (!dict.TryGetValue("url", out urlObj) || string.IsNullOrEmpty(urlObj as string)) return false;
+            return true;
+        }
+        if (t == "folder") {
+            object chObj;
+            if (dict.TryGetValue("children", out chObj) && chObj != null) {
+                var arr = chObj as IEnumerable;
+                if (arr == null || chObj is string) return false;
+                foreach (var child in arr) {
+                    if (!ValidateBookmarkNode(child, depth + 1)) return false;
+                }
+            }
+            return true;
+        }
+        return false;
+    }
+
+    internal static bool IsBookmarksFileHealthy(string filePath) {
+        try {
+            if (!File.Exists(filePath)) return true;
+            var fi = new FileInfo(filePath);
+            if (fi.Length == 0 || fi.Length > 32L * 1024 * 1024) return false;
+            string text = File.ReadAllText(filePath, Encoding.UTF8);
+            var ser = new JavaScriptSerializer { MaxJsonLength = 32 * 1024 * 1024, RecursionLimit = 128 };
+            var root = ser.Deserialize<Dictionary<string, object>>(text);
+            if (root == null) return false;
+            object rootsObj;
+            if (!root.TryGetValue("roots", out rootsObj)) return false;
+            var roots = rootsObj as Dictionary<string, object>;
+            if (roots == null || !roots.ContainsKey("bookmark_bar")) return false;
+            foreach (string key in new[] { "bookmark_bar", "other", "synced" }) {
+                object nodeObj;
+                if (roots.TryGetValue(key, out nodeObj) && nodeObj != null) {
+                    if (!ValidateBookmarkNode(nodeObj, 0)) return false;
+                }
+            }
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
+    internal static void RepairBrokenBookmarksIfNeeded(string targetDir) {
+        try {
+            string profileDir = Path.Combine(targetDir, "Data", "Default");
+            if (!Directory.Exists(profileDir)) return;
+            string bm = Path.Combine(profileDir, "Bookmarks");
+            string bak = Path.Combine(profileDir, "Bookmarks.bak");
+            string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            if (File.Exists(bm) && !IsBookmarksFileHealthy(bm)) {
+                string backupName = Path.Combine(profileDir, "Bookmarks.corrupt-" + stamp + ".bak");
+                File.Move(bm, backupName);
+                if (File.Exists(bak)) {
+                    if (IsBookmarksFileHealthy(bak)) {
+                        File.Copy(bak, bm, false);
+                    } else {
+                        File.Move(bak, Path.Combine(profileDir, "Bookmarks.bak.corrupt-" + stamp + ".bak"));
+                    }
+                }
+            } else if (!File.Exists(bm) && File.Exists(bak) && !IsBookmarksFileHealthy(bak)) {
+                File.Move(bak, Path.Combine(profileDir, "Bookmarks.bak.corrupt-" + stamp + ".bak"));
+            }
+        } catch { }
+    }
+
     internal static void EnsureRuntimePermissionsAndData(string targetDir) {
         try {
             string app = Path.Combine(targetDir, "Application");
@@ -104,6 +199,7 @@ internal static class Program {
                 Directory.CreateDirectory(data);
                 File.WriteAllText(localState, "{\"background_mode\":{\"enabled\":false}}", new UTF8Encoding(false));
             }
+            RepairBrokenBookmarksIfNeeded(targetDir);
             ApplyShortcutAppUserModelIds();
         } catch { }
     }
@@ -282,9 +378,13 @@ internal sealed class SilentUpdateForm : Form {
         string msiPath = Path.Combine(tempDir, "KRbrowser-" + ver + "-x64.msi");
         string logPath = Path.Combine(tempDir, "update.log");
         try {
-            // Wait up to 15s for KRbrowser processes in targetDir to finish clean exit
-            for (int i = 0; i < 60 && AnyBrowserRunningIn(targetDir); i++) {
+            // Wait up to 10s for KRbrowser processes in targetDir to finish clean exit, then force-close any hung ones
+            for (int i = 0; i < 40 && AnyBrowserRunningIn(targetDir); i++) {
                 await Task.Delay(250);
+            }
+            if (AnyBrowserRunningIn(targetDir)) {
+                Program.StopRunningIn(targetDir);
+                await Task.Delay(400);
             }
             Directory.CreateDirectory(tempDir);
             lbl.Text = "Проверка целостности пакета (SHA-256)…";
@@ -694,6 +794,7 @@ internal sealed class SetupForm : Form {
 
             statusLabel.Text = "Установка KRbrowser в " + targetDir + "…";
             progress.Value = 45;
+            Program.StopRunningIn(targetDir);
 
             string features = chkDesktop.Checked ? "Core,Desktop" : "Core";
             string msiArgs = string.Format(
