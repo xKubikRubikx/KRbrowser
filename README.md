@@ -6,12 +6,12 @@
 
 **Твой интернет. Твои правила.** · **Your Internet. Your Rules.**
 
-[![Version](https://img.shields.io/badge/Version-3.2.8-5BB6F5?style=for-the-badge)](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
+[![Version](https://img.shields.io/badge/Version-3.2.9-5BB6F5?style=for-the-badge)](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
 [![Chromium](https://img.shields.io/badge/Chromium-159.0.8154.107-1A2738?style=for-the-badge)](https://www.chromium.org/)
 [![Platform](https://img.shields.io/badge/Windows-x64-0D1520?style=for-the-badge)](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
 [![License](https://img.shields.io/badge/License-MIT-3AAFA1?style=for-the-badge)](LICENSE)
 
-[**🇷🇺 Русский**](#-русский) · [**🇬🇧 English**](#-english) · [**⬇ Скачать / Download v3.2.8**](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
+[**🇷🇺 Русский**](#-русский) · [**🇬🇧 English**](#-english) · [**⬇ Скачать / Download v3.2.9**](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
 
 <br />
 
@@ -29,13 +29,13 @@
 
 ### ⬇ Быстрая установка
 
-Перейди в [**Releases → v3.2.8**](https://github.com/xKubikRubikx/KRbrowser/releases/latest) и выбери нужный вариант:
-- **`KRbrowser-Setup-3.2.8-x64.exe`** *(рекомендуется)* — однофайловый установщик Windows x64:
+Перейди в [**Releases → v3.2.9**](https://github.com/xKubikRubikx/KRbrowser/releases/latest) и выбери нужный вариант:
+- **`KRbrowser-Setup-3.2.9-x64.exe`** *(рекомендуется)* — однофайловый установщик Windows x64:
   - не требует прав администратора;
   - сохраняет все данные (`Data`), закладки, табло, авторизации и VPN при обновлении поверх старой версии;
   - не меняет браузер по умолчанию без твоего согласия;
   - поддерживает выбор папки и чистое удаление через Windows.
-- **`KRbrowser-Portable-3.2.8-x64.zip`** — портативная версия (профиль хранится в папке `Data` рядом с `KRbrowser.exe`).
+- **`KRbrowser-Portable-3.2.9-x64.zip`** — портативная версия (профиль хранится в папке `Data` рядом с `KRbrowser.exe`).
 
 > [!NOTE]
 > При первом запуске Windows SmartScreen может показать «Неизвестный издатель», так как сборка не подписана платным коммерческим EV-сертификатом Windows (самоподписанные сертификаты в систему намеренно не ставятся). Нажми **«Подробнее» → «Выполнить в любом случае»**. Проверить подлинность файлов всегда можно по [SHA256.txt](https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/SHA256.txt).
@@ -110,6 +110,7 @@
 - **Независимость от сервисов Google:** вырезаны телеметрия, «Я и Google», «ИИ в Chrome», промо синхронизации, кнопка AI Mode и фоновые процессы после закрытия. Сохранены Safe Browsing, песочница Chromium, проверка сертификатов (плюс опциональные российские сертификаты НУЦ Минцифры с привязкой к точному домену), Chrome Web Store и полный доступ к YouTube/Google/Gmail.
 
 #### 4. Медиа, перевод и удобство на каждый день
+- **Suno.** Наведи курсор на песню или нижний плеер и выбери **♪ Аудио → Скачать MP3 · yadown.ru**. После клика сервис получит публичную ссылку на песню без параметров и cookies Suno. Используй для своих треков и музыки, которую разрешено скачивать.
 - **Скачивание видео прямо из лент (Media Hunter):** ненавязчивая полупрозрачная мини-иконка **`↓`** (28×28 px) в правом верхнем углу видео, которая сама исчезает через 1.6 с бездействия мыши (не отвлекает от просмотра), плавно раскрывается в **`↓ Скачать`** только при наведении на саму иконку и позволяет скрыть её на выбранном сайте. Выбор качества: прямое видео / MP4 Лучшее / 720p / M4A аудио через встроенные `yt-dlp` + `FFmpeg` с соблюдением VPN/Kill Switch; также всегда доступна кнопка `↓ HD` в тулбаре.
 - **Мгновенный перевод выделения в 1 клик:** выделил текст (до 2000 символов) → нажал **`Перевести`** → сразу получил перевод без лишних окон, с указанием сервиса (`Google Translate` / `MyMemory`), UTF-8-безопасным разбиением длинных текстов без обрезки, копированием и заменой в полях ввода с откатом `Ctrl+Z`.
 - **Закадровый перевод видео (`文A`):** работает «из коробки» на облачном MyMemory для публичных субтитров с озвучкой Windows SAPI, приглушением оригинала и субтитрами + поддержка собственного VOT-сервера.
@@ -145,9 +146,9 @@ Zero Google telemetry, no forced browser accounts, no ads, and no AI clutter in 
 
 ### ⬇ Quick Download
 
-Head to [**Releases → v3.2.8**](https://github.com/xKubikRubikx/KRbrowser/releases/latest):
-- **`KRbrowser-Setup-3.2.8-x64.exe`** *(recommended)* — single-file Windows x64 installer (no admin rights required, preserves your `Data` profile on upgrades, never hijacks default browser, supports custom install folder and clean uninstall).
-- **`KRbrowser-Portable-3.2.8-x64.zip`** — portable build with self-contained `Data` folder next to `KRbrowser.exe`.
+Head to [**Releases → v3.2.9**](https://github.com/xKubikRubikx/KRbrowser/releases/latest):
+- **`KRbrowser-Setup-3.2.9-x64.exe`** *(recommended)* — single-file Windows x64 installer (no admin rights required, preserves your `Data` profile on upgrades, never hijacks default browser, supports custom install folder and clean uninstall).
+- **`KRbrowser-Portable-3.2.9-x64.zip`** — portable build with self-contained `Data` folder next to `KRbrowser.exe`.
 
 > [!NOTE]
 > Binaries are not signed with a commercial Authenticode EV certificate (self-signed certificates are intentionally never installed into Windows), so Windows SmartScreen may show an "Unknown publisher" prompt on first launch. Always verify downloads against [SHA256.txt](https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/SHA256.txt).
@@ -159,6 +160,7 @@ Head to [**Releases → v3.2.8**](https://github.com/xKubikRubikx/KRbrowser/rele
 - **Unlimited Speed Dial Board:** Groups, folders, drag-and-drop, custom icons, clean 2-line wrapping for long titles, auto-compact dense layout tested up to 100+ tiles across 100%, 125%, and 150% Windows DPI scaling.
 - **Built-in VPN `KRNet` (`sing-box 1.14.9`):** Self-contained single-file engine (no `.NET Runtime` needed), toolbar dropdown panel, V2Ray/Base64, Sing-box JSON & Clash/Mihomo YAML subscriptions, VLESS Reality, Hysteria2 (including `mport` hopping), Trojan, Shadowsocks, VMess, real tunnel ping, split routing, Fail-Closed Kill Switch, encrypted DoH DNS, WebRTC leak protection, and Windows DPAPI encrypted key storage.
 - **Native Privacy & Ad Blocking:** **KR Privacy Shield** directly in Blink/Chromium (3 tiers + per-site exceptions, deterministic per-site Canvas/Audio/WebGL farbling keeping GPU & WebRTC calls working, hardware/font standardization, `Sec-GPC: 1`) + **KRShield** native network blocker (97,073 EasyList/EasyPrivacy domains + Blink cosmetics). Google telemetry, browser sign-in, Chrome AI, and post-exit background processes are disabled while keeping Chromium sandbox, Safe Browsing, TLS checks, and full access to Google sites & Chrome Web Store.
+- **Suno.** Hover over a song or the bottom player and select **Audio → Download MP3 · yadown.ru**. Clicking sends the public song link without query parameters or Suno cookies to yadown.ru. Use only for music you have permission to download.
 - **Media Hunter & Translators:** Floating **`↓ Скачать`** Glass pill on every `<video>` in social feeds (closed Shadow DOM, per-document 128-bit nonce, direct MP4/WebM or `yt-dlp` + `FFmpeg` with Job Object cleanup & VPN routing) + toolbar `↓ HD`; **instant 1-click text selection translation** (up to 2000 chars, UTF-8-safe chunking without truncation on fallback, service indicator, toggleable MyMemory fallback, editable replacement with `Ctrl+Z`); and built-in **video voice-over translation (`文A`)**.
 - **Encrypted Backups (`KRBOARD2`) & Auto-Import:** AES-256-GCM + PBKDF2 (600,000 iterations) covering Speed Dial, bookmarks, tabs, history (up to 60,000 entries), rules, audio/theme/privacy settings with explicit opt-in guards for custom CA roots and translation providers; privacy-safe per-profile import from Yandex Browser, Chrome, Edge, Brave, and Opera.
 - **Smart Keyboard Layout Fixer (`EN ↔ RU`, new in 3.2.1):** Automatically fixes mistyped Russian/English layout (`ghbdtn rfr ltkf` → `привет как дела`) on the New Tab search box and regular web forms while strictly skipping passwords, emails, URLs, code editors, and real English words. Configurable (`Auto / Suggestion Pill (Tab) / Off`), manual flip via `Alt+Shift+R` or `Pause`, instant `Ctrl+Z` undo.

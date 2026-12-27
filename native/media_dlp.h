@@ -146,6 +146,11 @@ class KrDlp final : public content::WebContentsObserver,
         target.has_username() || target.has_password() || target.spec().size() > 2048) {
       return;
     }
+    if (mode == 6 && IsSuno() && source_frame->HasTransientUserActivation()) {
+      StartSuno(target);
+      return;
+    }
+    if (mode == 6) return;
     if (direct && mode == 3) {
       web_contents()->SaveFrameWithHeaders(target, content::Referrer(),
                                            std::string(), std::u16string(),
@@ -233,6 +238,7 @@ class KrDlp final : public content::WebContentsObserver,
   void Start(int mode) {
     if (!web_contents()) return;
     const GURL& page_url = web_contents()->GetLastCommittedURL();
+    if (mode == 4 && IsSuno()) return StartSuno(page_url);
     // On list/dashboard pages (e.g. Suno /create, AI music lists) where KrMedia already
     // caught a direct audio/video file, convert the top caught file directly via Chromium + FFmpeg.
     if (mode == 4 && !IsSingleMediaPage(page_url)) {
@@ -247,6 +253,103 @@ class KrDlp final : public content::WebContentsObserver,
     }
     StartUrl(page_url, mode);
   }
+
+  bool IsSuno() const {
+    if (!web_contents()) return false;
+    const auto& page = web_contents()->GetLastCommittedURL();
+    return page.SchemeIs("https") && (page.host() == "suno.com" ||
+                                      page.host() == "www.suno.com");
+  }
+
+  void SunoError() {
+    direct_loader_.reset();
+    state_ = "error";
+    message_ = base::i18n::GetConfiguredLocale().starts_with("ru")
+        ? u"Открой публичный трек Suno. Если сервис недоступен, попробуй позже."
+        : u"Open a public Suno song. If the service is unavailable, try later.";
+    NotifyOverlay("error", base::UTF16ToUTF8(message_));
+    callbacks_.Notify();
+  }
+
+  void StartSuno(const GURL& song) {
+    if (busy() || !IsSuno()) return;
+    std::string path(song.path());
+    if (path.ends_with("/")) path.pop_back();
+    if (!song.SchemeIs("https") || !song.DomainIs("suno.com") ||
+        !path.starts_with("/song/") ||
+        !base::Uuid::ParseCaseInsensitive(path.substr(6)).is_valid()) {
+      SunoError();
+      return;
+    }
+    // Rebuild a canonical public link. Never send share parameters or credentials.
+    const std::string link = "https://suno.com" + path;
+    last_dir_ = DownloadPrefs::FromBrowserContext(web_contents()->GetBrowserContext())->DownloadPath();
+    last_audio_ = true;
+    state_ = "downloading";
+    message_ = base::i18n::GetConfiguredLocale().starts_with("ru")
+        ? u"Получаю MP3 через yadown.ru…" : u"Getting MP3 via yadown.ru…";
+    NotifyOverlay(state_, base::UTF16ToUTF8(message_));
+    callbacks_.Notify();
+    SunoRequest(link, "", "");
+  }
+
+  void SunoRequest(const std::string& link, const std::string& title,
+                   const std::string& token) {
+    const bool resolve = title.empty();
+    auto req = std::make_unique<network::ResourceRequest>();
+    req->url = GURL("https://yadown.ru/api/" +
+        (token.empty() ? std::string(resolve ? "resolve?lang=ru" : "prepare?lang=ru")
+                       : "file/" + token));
+    req->credentials_mode = network::mojom::CredentialsMode::kOmit;
+    req->redirect_mode = network::mojom::RedirectMode::kError;
+    req->method = token.empty() ? "POST" : "GET";
+    static constexpr auto tag = net::DefineNetworkTrafficAnnotation("kr_suno_export", R"(
+      semantics {
+        sender: "KRbrowser Media Hunter"
+        description: "Requests an MP3 of a selected public song from yadown.ru."
+        trigger: "The user clicks MP3 via yadown.ru."
+        data: "Canonical public song URL and temporary download identifier."
+        destination: WEBSITE
+      }
+      policy {
+        cookies_allowed: NO
+        setting: "Only by explicit user action."
+        policy_exception_justification: "User requested file."
+      })");
+    direct_loader_ = network::SimpleURLLoader::Create(std::move(req), tag);
+    direct_loader_->SetTimeoutDuration(base::Minutes(3));
+    auto factory = web_contents()->GetBrowserContext()->GetDefaultStoragePartition()
+                       ->GetURLLoaderFactoryForBrowserProcess();
+    if (!token.empty()) {
+      direct_loader_->DownloadToTempFile(factory.get(),
+          base::BindOnce(&KrDlp::OnDirectMp3Downloaded, weak_.GetWeakPtr(),
+                         last_dir_, SanitizeTrackFilename(title, GURL(link)), false, true),
+          256 * 1024 * 1024);
+      return;
+    }
+    base::DictValue payload;
+    payload.Set("url", link);
+    if (!resolve) payload.Set("format", "mp3");
+    direct_loader_->AttachStringForUpload(base::WriteJson(payload).value(), "application/json");
+    direct_loader_->DownloadToString(factory.get(),
+        base::BindOnce(&KrDlp::SunoReply, weak_.GetWeakPtr(), link, title), 65536);
+  }
+
+  void SunoReply(std::string link, std::string title, std::optional<std::string> body) {
+    auto data = body ? base::JSONReader::ReadDict(*body, base::JSON_PARSE_RFC) : std::nullopt;
+    if (!data) return SunoError();
+    if (title.empty()) {
+      const auto* page = data->FindString("pageUrl");
+      const auto* name = data->FindString("title");
+      if (!page || *page != link) return SunoError();
+      SunoRequest(link, name && !name->empty() ? *name : "Suno", "");
+    } else {
+      const auto* token = data->FindString("token");
+      if (!token || !base::Uuid::ParseCaseInsensitive(*token).is_valid()) return SunoError();
+      SunoRequest(link, title, *token);
+    }
+  }
+
 
   void StartDirectMp3(const GURL& target, const std::string& title_utf8) {
     if (busy() || !web_contents()) return;
@@ -299,13 +402,14 @@ class KrDlp final : public content::WebContentsObserver,
     direct_loader_->DownloadToTempFile(
         factory.get(),
         base::BindOnce(&KrDlp::OnDirectMp3Downloaded, weak_.GetWeakPtr(),
-                       last_dir_, safe_name, already_mp3),
+                       last_dir_, safe_name, already_mp3, false),
         256 * 1024 * 1024);
   }
 
   void OnDirectMp3Downloaded(base::FilePath out_dir,
                              std::u16string safe_name,
                              bool already_mp3,
+                             bool verify_mp3,
                              base::FilePath temp_path) {
     direct_loader_.reset();
     if (state_ != "downloading") {
@@ -341,7 +445,7 @@ class KrDlp final : public content::WebContentsObserver,
         {base::MayBlock(), base::WithBaseSyncPrimitives(), base::TaskPriority::USER_VISIBLE},
         base::BindOnce(&KrDlp::ConvertTempToMp3Worker, weak_.GetWeakPtr(), ui_runner,
                        std::move(ffmpeg), std::move(temp_path), std::move(out_dir),
-                       std::move(safe_name), already_mp3, std::move(shared)));
+                       std::move(safe_name), already_mp3, verify_mp3, std::move(shared)));
   }
 
   static void ConvertTempToMp3Worker(
@@ -352,11 +456,19 @@ class KrDlp final : public content::WebContentsObserver,
       base::FilePath out_dir,
       std::u16string safe_name,
       bool already_mp3,
+      bool verify_mp3,
       scoped_refptr<SharedState> state) {
+    if (!base::CreateDirectory(out_dir)) {
+      base::DeleteFile(temp_path);
+      ui_runner->PostTask(FROM_HERE, base::BindOnce(&KrDlp::OnFinished, self, state, -1));
+      return;
+    }
     base::FilePath dest = base::GetUniquePath(
         out_dir.Append(base::AsWString(safe_name) + L".mp3"));
     if (dest.empty()) {
-      dest = out_dir.Append(L"audio.mp3");
+      base::DeleteFile(temp_path);
+      ui_runner->PostTask(FROM_HERE, base::BindOnce(&KrDlp::OnFinished, self, state, -1));
+      return;
     }
     if (already_mp3) {
       bool moved = base::Move(temp_path, dest);
@@ -370,7 +482,14 @@ class KrDlp final : public content::WebContentsObserver,
     }
     if (!base::PathExists(ffmpeg_exe)) {
       base::DeleteFile(temp_path);
-      ui_runner->PostTask(FROM_HERE, base::BindOnce(&KrDlp::OnFinished, self, state, -3));
+      ui_runner->PostTask(FROM_HERE, base::BindOnce(&KrDlp::OnFinished, self, state, -4));
+      return;
+    }
+    // Only expose the final MP3 once FFmpeg completes. Never overwrite a competing download.
+    const auto final_path = dest;
+    if (!base::CreateTemporaryFileInDir(out_dir, &dest)) {
+      base::DeleteFile(temp_path);
+      ui_runner->PostTask(FROM_HERE, base::BindOnce(&KrDlp::OnFinished, self, state, -1));
       return;
     }
     base::CommandLine cmd(ffmpeg_exe);
@@ -378,13 +497,25 @@ class KrDlp final : public content::WebContentsObserver,
     cmd.AppendArg("-loglevel");
     cmd.AppendArg("error");
     cmd.AppendArg("-y");
+    if (verify_mp3) {
+      cmd.AppendArg("-f");
+      cmd.AppendArg("mp3");
+      cmd.AppendArg("-protocol_whitelist");
+      cmd.AppendArg("file");
+    }
     cmd.AppendArg("-i");
     cmd.AppendArgPath(temp_path);
     cmd.AppendArg("-vn");
     cmd.AppendArg("-c:a");
-    cmd.AppendArg("libmp3lame");
-    cmd.AppendArg("-q:a");
-    cmd.AppendArg("0");
+    if (verify_mp3) {
+      cmd.AppendArg("copy");
+    } else {
+      cmd.AppendArg("libmp3lame");
+      cmd.AppendArg("-q:a");
+      cmd.AppendArg("0");
+    }
+    cmd.AppendArg("-f");
+    cmd.AppendArg("mp3");
     cmd.AppendArgPath(dest);
 
     base::win::ScopedHandle job(::CreateJobObjectW(nullptr, nullptr));
@@ -425,6 +556,9 @@ class KrDlp final : public content::WebContentsObserver,
       }
     }
     base::DeleteFile(temp_path);
+    if (exit_code == 0 && !::MoveFileW(dest.value().c_str(), final_path.value().c_str())) {
+      exit_code = -1;
+    }
     if (exit_code != 0) base::DeleteFile(dest);
     ui_runner->PostTask(FROM_HERE, base::BindOnce(&KrDlp::OnFinished, self, state, exit_code));
   }
@@ -625,6 +759,10 @@ class KrDlp final : public content::WebContentsObserver,
       state_.clear();
       message_.clear();
       NotifyOverlay("idle", "");
+    } else if (exit_code == -4) {
+      state_ = "error";
+      message_ = ru ? u"Не найден Media\\ffmpeg.exe" : u"Missing Media\\ffmpeg.exe";
+      NotifyOverlay("error", base::UTF16ToUTF8(message_));
     } else if (exit_code == -3) {
       state_ = "error";
       message_ = ru ? u"Не найден модуль Media\\yt-dlp.exe" : u"Missing Media\\yt-dlp.exe";

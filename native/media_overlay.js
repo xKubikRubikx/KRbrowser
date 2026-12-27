@@ -257,6 +257,7 @@
     // Check if it looks like a track row or player bar
     const cls = (typeof el.className === 'string' ? el.className : '').toLowerCase();
     const role = (el.getAttribute('role') || '').toLowerCase();
+    if (isSuno && el.querySelector('a[href*="/song/"]') && el.querySelector('button')) return true;
     if (cls.includes('player') || cls.includes('track') || cls.includes('song') || cls.includes('audio') || role === 'listitem') return true;
     const hasImg = !!el.querySelector('img[src]');
     const hasBtn = !!el.querySelector('button,[role="button"]');
@@ -265,9 +266,30 @@
     return false;
   }
 
+  const isSuno = location.origin === 'https://suno.com' || location.origin === 'https://www.suno.com';
+  function sunoTarget(card) {
+    const ids = new Set();
+    const songId = url => /^\/song\/([a-f0-9-]{36})\/?$/i.exec(url.pathname)?.[1];
+    for (const a of card.querySelectorAll('a[href*="/song/"]')) {
+      const u = new URL(a.href);
+      if (u.origin === location.origin && songId(u)) ids.add(songId(u));
+    }
+    if (!ids.size) {
+      for (const img of card.querySelectorAll('img[src]')) {
+        const id = /image_(?:large_)?([a-f0-9-]{36})\./i.exec(img.src)?.[1];
+        if (id) ids.add(id);
+      }
+    }
+    if (ids.size > 1) return null;
+    const id = [...ids][0];
+    if (!id) return null;
+    return {kind:'audio', suno:true, url:'https://suno.com/song/' + id,
+            label:getCardTitle(card) || getMediaSessionTitle() || document.title};
+  }
+
   function findCustomAudioCardAtPoint(x, y) {
     const playingSrc = getPlayingAudioSrc();
-    if (!caughtMedia.length && !playingSrc) return null;
+    if (!isSuno && !caughtMedia.length && !playingSrc) return null;
     const start = document.elementFromPoint(x, y);
     if (!start || start === host) return null;
     const msTitle = getMediaSessionTitle().toLowerCase();
@@ -281,6 +303,11 @@
       const btnY = Math.max(8, Math.min(window.innerHeight - 20, r.top + 18));
       if (isPointOccluded(cur, btnX, btnY)) continue;
 
+      if (isSuno) {
+        const song = sunoTarget(cur);
+        if (song) return {el: cur, target: song};
+        continue;
+      }
       // 1. Exact ID/UUID match between this card's cover/link and a caught audio URL!
       const hit = matchCaughtItemForElement(cur);
       if (hit) {
@@ -346,6 +373,10 @@
 
   function resolveMediaTarget(el) {
     const isAudio = el && el.tagName === 'AUDIO';
+    if (isAudio && isSuno) {
+      const song = sunoTarget(el.parentElement || el);
+      if (song) return song;
+    }
     const directSrc = el.currentSrc || el.src || (el.querySelector('source[src]')?.src) || '';
     if (isHttpUrl(directSrc) && !/\.(m3u8|mpd)(\?|$)/i.test(directSrc)) {
       if (isAudio) {
@@ -432,6 +463,8 @@
     const meta = document.createElement('div');
     meta.className = 'meta';
     meta.textContent = statusText || activeTarget.label;
+    meta.title = meta.textContent;
+    if (statusText) meta.style.whiteSpace = "normal";
     menu.appendChild(meta);
 
     if (statusState === 'downloading') {
@@ -458,6 +491,7 @@
       const s2 = document.createElement('span'); s2.className = 'tag'; s2.textContent = tag;
       b.append(s1, s2);
       b.onclick = (e) => {
+        if (!e.isTrusted) return;
         e.stopPropagation();
         menuOpen = false;
         menu.classList.remove('open');
@@ -470,7 +504,9 @@
     };
 
     if (activeTarget.kind === 'audio') {
-      if (activeTarget.direct) {
+      if (activeTarget.suno) {
+        addOpt(L('♪ Скачать MP3', '♪ Download MP3'), 'yadown.ru', 6, false);
+      } else if (activeTarget.direct) {
         addOpt(L('♪ Скачать MP3', '♪ Download MP3'), 'MP3', 5, true);
         addOpt(L('♪ Скачать оригинал', '♪ Download original'), activeTarget.ext || 'AUDIO', 3, true);
       } else {
@@ -630,6 +666,9 @@
       clearTimeout(hideTimer);
       buildMenu();
       menu.classList.add('open');
+      const above = pill.getBoundingClientRect().bottom + menu.offsetHeight + 12 > innerHeight;
+      menu.style.top = above ? 'auto' : '34px';
+      menu.style.bottom = above ? '34px' : 'auto';
     } else {
       menu.classList.remove('open');
       scheduleIdleFade();
@@ -652,7 +691,7 @@
 
   let moveRaf = 0, lastX = 0, lastY = 0, prevMoveX = -999, prevMoveY = -999;
   const onMove = (e) => {
-    if (mutedSite || (!caughtMedia.length && !document.getElementsByTagName('video').length && !document.getElementsByTagName('audio').length)) return;
+    if (mutedSite || (!isSuno && !caughtMedia.length && !document.getElementsByTagName('video').length && !document.getElementsByTagName('audio').length)) return;
     // Ignore sub-pixel jitter so idle auto-fade stays stable while watching
     if (Math.abs(e.clientX - prevMoveX) < 3 && Math.abs(e.clientY - prevMoveY) < 3) return;
     prevMoveX = e.clientX; prevMoveY = e.clientY;

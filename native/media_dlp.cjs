@@ -128,7 +128,7 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
               if (auto* t = owner->GetWebContents())
                 if (auto* d = KrDlp::FromWebContents(t)) d->Start(m);
             }, kr_weak_.GetWeakPtr(), pr.mode),
-            ru ? pr.ru : pr.en));
+            pr.mode == 4 && dlp->IsSuno() ? u"♪ MP3 · yadown.ru" : (ru ? pr.ru : pr.en)));
         btn->SetMinSize(gfx::Size(260, 34));
         btn->SetHorizontalAlignment(gfx::ALIGN_CENTER);
         btn->SetEnabledTextColors(pr.mode == 0 ? SkColorSetRGB(16, 18, 22) : SkColorSetRGB(210, 232, 245));
