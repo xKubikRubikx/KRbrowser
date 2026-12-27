@@ -128,6 +128,7 @@
     "chrome/browser/resources/kr/home.html",
     "chrome/browser/resources/kr/home.js",
     "chrome/browser/resources/kr/ui.css",
+    "chrome/browser/resources/kr/planets.bin",
     "chrome/browser/ui/tabs/kr_media.cc",
     "chrome/browser/ui/tabs/kr_media.h",
     "chrome/browser/ui/webui/new_tab_page_third_party/kr_network.cc",

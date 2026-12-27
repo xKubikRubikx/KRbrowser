@@ -1,0 +1,6 @@
+Planetary textures bundled in KRbrowser 3.2.0 (app/kr/textures/*.webp):
+- earth_day.webp, earth_night.webp, earth_clouds.webp, mars.webp, saturn.webp, saturn_ring.webp, sun.webp:
+  Solar System Scope 2K Textures (derived from NASA Visible Earth / Viking / MOLA / Cassini / SDO datasets),
+  licensed under Creative Commons Attribution 4.0 International (CC BY 4.0), https://www.solarsystemscope.com/textures/
+- earth_spec.webp:
+  NASA Visible Earth / three.js examples planetary specular map (Public Domain / MIT).

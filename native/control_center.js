@@ -357,15 +357,26 @@
     ch.onclick=()=>selectWorld(id)
    }
 
-   // 3. Controls Card matching 02-Personalization.png: Accent Color, Opacity, Background Animation
+   // 3. Controls Card: Auto-Accent, Accent Swatches, Graphics Quality, Opacity, Animation
    const cCtrl=card(wrap)
-   // Row 1: Accent color swatches
+   toggleRow(cCtrl,
+    L('Автоподбор акцента под планету','Auto-match accent color to planet'),
+    L('Интерфейс мягко подстраивает акцент под выбранный мир. Ручной выбор цвета ниже переопределяет этот режим.','Automatically harmonizes UI accent with the active world. Picking a swatch below overrides manually.'),
+    cfg.autoAccent!==false,
+    v=>{
+     atmo&&atmo.setAutoAccent(v)
+     setStatus(v?L('✓ Авто-акцент под планету включён','✓ Planet auto-accent enabled'):L('✓ Ручной цвет акцента','✓ Manual accent mode'))
+     render()
+    }
+   )
+   // Row: Accent color swatches
    const rAcc=makeEl('div',cCtrl,'kr-cc-row')
    makeEl('div',makeEl('div',rAcc,'kr-cc-row-info'),'kr-cc-row-title',L('Цвет акцента','Accent color'))
    const swWrap=makeEl('div',rAcc,'kr-swatches')
    const accents=(atmo&&atmo.ACCENTS)||[
     {hex:'#5BB6F5',ru:'Орбитальный лёд',en:'Orbital Ice'},
     {hex:'#6E7AF2',ru:'Космический индиго',en:'Cosmic Indigo'},
+    {hex:'#D97A54',ru:'Марсианская охра',en:'Martian Ochre'},
     {hex:'#B86C86',ru:'Туманная роза',en:'Rose Nebula'},
     {hex:'#3AAFA1',ru:'Полярная бирюза',en:'Aurora Teal'},
     {hex:'#D8A95A',ru:'Солнечное золото',en:'Solar Gold'}
@@ -375,9 +386,25 @@
     sw.type='button';sw.style.background=a.hex;sw.title=L(a.ru,a.en);sw.setAttribute('aria-label',L(a.ru,a.en))
     sw.onclick=()=>{
      atmo&&atmo.setAccent(a.hex)
-     swWrap.querySelectorAll('.kr-swatch').forEach(x=>x.classList.remove('active'))
-     sw.classList.add('active')
-     setStatus(L('✓ Акцент: ','✓ Accent: ')+L(a.ru,a.en))
+     setStatus(L('✓ Ручной акцент: ','✓ Manual accent: ')+L(a.ru,a.en))
+     render()
+    }
+   }
+
+   // Row: Graphics Quality (Экономичное / Сбалансированное / Ультра)
+   const rQual=makeEl('div',cCtrl,'kr-cc-row')
+   const qInfo=makeEl('div',rQual,'kr-cc-row-info')
+   makeEl('div',qInfo,'kr-cc-row-title',L('Качество графики 3D-миров','3D World Graphics Quality'))
+   makeEl('div',qInfo,'kr-cc-row-desc',L('Скрытые вкладки всегда на паузе (0% GPU).','Hidden tabs always pause rendering (0% GPU).'))
+   const qBtns=makeEl('div',rQual,'kr-pers-extra-worlds')
+   qBtns.style.margin='0'
+   for(const [qid,qru,qen] of [['eco','Экономичное','Eco'],['balanced','Сбалансированное','Balanced'],['high','Ультра','Ultra']]){
+    const qb=makeEl('button',qBtns,'kr-pers-chip'+((cfg.intensity||'balanced')===qid?' active':''),L(qru,qen))
+    qb.type='button'
+    qb.onclick=()=>{
+     atmo&&atmo.setIntensity(qid)
+     setStatus(L('✓ Качество: ','✓ Quality: ')+L(qru,qen))
+     render()
     }
    }
 
@@ -649,6 +676,12 @@
     state.translate,
     v=>savePref({translate:v})
    )
+   toggleRow(c1,
+    L('Резервный перевод выделения через MyMemory','Fallback selected-text translation via MyMemory'),
+    L('Используется при недоступности Google Translate. Длинный текст разбивается безопасно по UTF-8 без обрезки.','Used when Google Translate is unavailable. Long text is chunked safely in UTF-8 without truncation.'),
+    state.translateFallback!==false,
+    v=>savePref({translateFallback:v})
+   )
    buttonRow(c1,
     L('Закадровый перевод видео (VOT / Яндекс)','Video Voice-Over Translate (VOT)'),
     L('Перевод YouTube, Twitch и других видео на русский язык голосом.','Real-time voice-over translation for videos.'),
@@ -791,7 +824,7 @@
   if(catId==='about'){
    const ver=(updState&&updState.current)||'__KR_VERSION__'
    const chrVer=(updState&&updState.chromium)||'159.0.8154.107'
-   const c1=card(wrap,L('KRbrowser · Singularity Design','KRbrowser · Singularity Design'))
+   const c1=card(wrap,L('KRbrowser · Orbital Glass Final','KRbrowser · Orbital Glass Final'))
    const r1=makeEl('div',c1,'kr-cc-row')
    const i1=makeEl('div',r1,'kr-cc-row-info')
    makeEl('div',i1,'kr-cc-row-title','KRbrowser '+ver+' · Windows x64')
@@ -897,6 +930,11 @@
 
  function ensureUi(){
   if(root)return
+  if(window.krAtmosphere&&window.krAtmosphere.onTextureReady){
+   window.krAtmosphere.onTextureReady(()=>{
+    if(root&&!root.hidden&&activeCat==='appearance')render()
+   })
+  }
   root=makeEl('div',document.body)
   root.id='krControlCenter';root.hidden=true
   const side=makeEl('aside',root,'kr-cc-side')

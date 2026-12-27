@@ -278,60 +278,82 @@ html.kr-dense-board .line{
 
 #board .grid{
  display:grid !important;
- grid-template-columns:repeat(auto-fill,minmax(88px,96px)) !important;
+ grid-template-columns:repeat(auto-fill,minmax(104px,112px)) !important;
  gap:14px !important;
  justify-content:start !important;
 }
-html.kr-compact #board .grid{
- grid-template-columns:repeat(auto-fill,minmax(78px,86px)) !important;
- gap:10px !important;
+html.kr-compact #board .grid,
+html.kr-dense-board #board .grid{
+ grid-template-columns:repeat(auto-fill,minmax(92px,100px)) !important;
+ gap:11px !important;
 }
 .tile{
- background:rgba(17,26,38,var(--kr-glass-alpha)) !important;
- border:1px solid rgba(195,224,248,0.15) !important;
+ background:linear-gradient(160deg,rgba(22,34,50,var(--kr-glass-alpha)),rgba(13,20,31,var(--kr-glass-alpha-hi))) !important;
+ border:1px solid rgba(195,224,248,0.16) !important;
  border-radius:18px !important;
  backdrop-filter:blur(var(--kr-glass-blur)) !important;
  box-shadow:
-  inset 0 1px 0 rgba(225,245,255,0.14),
-  0 10px 24px rgba(0,0,0,0.36) !important;
+  inset 0 1px 0 rgba(228,246,255,0.16),
+  0 10px 24px rgba(0,0,0,0.38) !important;
  transition:transform .18s var(--ease),border-color .18s ease,box-shadow .2s ease,background .2s ease !important;
 }
 .tile a,.tile>button:first-child{
- height:92px !important;
- gap:9px !important;
- padding:10px 6px !important;
+ height:98px !important;
+ gap:8px !important;
+ padding:10px 8px !important;
 }
 html.kr-compact .tile a,
-html.kr-compact .tile>button:first-child{
- height:78px !important;
+html.kr-compact .tile>button:first-child,
+html.kr-dense-board .tile a,
+html.kr-dense-board .tile>button:first-child{
+ height:86px !important;
  gap:6px !important;
+ padding:8px 6px !important;
 }
 .tile img{
- width:30px !important;height:30px !important;
- border-radius:8px !important;
+ width:32px !important;height:32px !important;
+ border-radius:9px !important;
+ flex-shrink:0;
 }
 .tile span{
  font-size:12px !important;
- color:#DCE8F4 !important;
+ color:#E4EFF8 !important;
  font-weight:450 !important;
+ max-width:94% !important;
+ line-height:1.26 !important;
+ white-space:normal !important;
+ display:-webkit-box !important;
+ -webkit-line-clamp:2 !important;
+ -webkit-box-orient:vertical !important;
+ overflow:hidden !important;
+ text-overflow:ellipsis !important;
+ text-align:center !important;
+ overflow-wrap:anywhere !important;
 }
 .tile:hover{
  transform:translateY(-3px) !important;
- border-color:rgba(var(--kr-accent-rgb),0.52) !important;
- background:radial-gradient(120px circle at var(--mx,50%) var(--my,50%),rgba(var(--kr-accent-rgb),0.18),rgba(20,31,45,var(--kr-glass-alpha-hi))) !important;
+ border-color:rgba(var(--kr-accent-rgb),0.54) !important;
+ background:radial-gradient(130px circle at var(--mx,50%) var(--my,50%),rgba(var(--kr-accent-rgb),0.19),rgba(20,31,45,var(--kr-glass-alpha-hi))) !important;
  box-shadow:
   inset 0 1px 0 rgba(235,250,255,0.28),
-  0 0 20px rgba(var(--kr-accent-rgb),0.14),
+  0 0 20px rgba(var(--kr-accent-rgb),0.16),
   0 14px 32px rgba(0,0,0,0.48) !important;
 }
 .tile.empty{
- border:1px solid rgba(195,224,248,0.18) !important;
- background:rgba(16,25,37,0.48) !important;
+ border:1px dashed rgba(195,224,248,0.24) !important;
+ background:rgba(16,25,38,0.52) !important;
 }
 .tile.empty b{
  font-size:24px !important;
  font-weight:300 !important;
- color:#A8C0D6 !important;
+ line-height:1 !important;
+ color:var(--kr-accent-hi,#A8DFF5) !important;
+}
+.tile.empty span{
+ white-space:nowrap !important;
+ -webkit-line-clamp:1 !important;
+ font-size:12px !important;
+ color:#CFE0F0 !important;
 }
 /* Group/section headers inside multi-group board */
 #board h3,#board .row{

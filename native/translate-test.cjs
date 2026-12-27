@@ -20,8 +20,9 @@ let c
  }
  const edit=p.locator('textarea')
  await edit.click();await p.keyboard.press('Control+a')
+ await p.waitForTimeout(600)
  const invoke=action=>run('pwsh.exe',['-NoProfile','-NonInteractive','-File',path.resolve('native/panel-uia.ps1'),'-Profile',profile,'-Marker','KR-phrase','-Action',action],{windowsHide:true,timeout:22000})
- for(const action of ['translate','confirmTranslation','replaceText']){
+ for(const action of ['translate','replaceText']){
   await invoke(action)
   console.log(action)
  }

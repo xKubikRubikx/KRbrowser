@@ -12,8 +12,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("KRbrowser Setup")]
 [assembly: AssemblyProduct("KRbrowser")]
 [assembly: AssemblyCompany("Kubik Rubik")]
-[assembly: AssemblyVersion("3.1.1.0")]
-[assembly: AssemblyFileVersion("3.1.1.0")]
+[assembly: AssemblyVersion("3.2.0.0")]
+[assembly: AssemblyFileVersion("3.2.0.0")]
 
 internal static class Program {
     [DllImport("user32.dll")]
@@ -101,12 +101,12 @@ internal sealed class DarkProgressBar : Control {
 }
 
 internal sealed class SetupForm : Form {
-    private static readonly Color BgMain = Color.FromArgb(7, 11, 18);
-    private static readonly Color BgCard = Color.FromArgb(20, 32, 45);
-    private static readonly Color BorderCol = Color.FromArgb(44, 68, 88);
-    private static readonly Color TextMain = Color.FromArgb(231, 240, 247);
-    private static readonly Color TextMuted = Color.FromArgb(130, 150, 170);
-    private static readonly Color Ice = Color.FromArgb(168, 223, 245);
+    private static readonly Color BgMain = Color.FromArgb(8, 13, 21);
+    private static readonly Color BgCard = Color.FromArgb(15, 24, 36);
+    private static readonly Color BorderCol = Color.FromArgb(46, 72, 98);
+    private static readonly Color TextMain = Color.FromArgb(238, 244, 250);
+    private static readonly Color TextMuted = Color.FromArgb(134, 155, 176);
+    private static readonly Color Ice = Color.FromArgb(91, 182, 245);
 
     private readonly TextBox pathBox;
     private readonly RoundButton browseBtn;
@@ -193,17 +193,17 @@ internal sealed class SetupForm : Form {
         Controls.Add(logoBox);
 
         Controls.Add(new Label {
-            Text = "KRbrowser " + appVersion + " · Singularity",
+            Text = "KRbrowser " + appVersion + " · Orbital Glass",
             Font = new Font("Segoe UI", 18f, FontStyle.Bold),
             ForeColor = TextMain,
-            Bounds = new Rectangle(102, 58, 420, 34),
+            Bounds = new Rectangle(102, 58, 440, 34),
             BackColor = Color.Transparent
         });
         Controls.Add(new Label {
-            Text = "Твой интернет. Твои правила. · Singularity Design",
+            Text = "Твой интернет. Твои правила. · Orbital Glass Final",
             Font = new Font("Segoe UI", 9.5f),
             ForeColor = Ice,
-            Bounds = new Rectangle(104, 94, 420, 22),
+            Bounds = new Rectangle(104, 94, 440, 22),
             BackColor = Color.Transparent
         });
 

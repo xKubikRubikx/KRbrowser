@@ -26,6 +26,7 @@
       write_bool(prefs, "download.prompt_for_download", cmd, "promptDownload");
       write_bool(prefs, "safebrowsing.enabled", cmd, "safeBrowsing");
       write_bool(prefs, "translate.enabled", cmd, "translate");
+      write_bool(prefs, "kr.translate_fallback_enabled", cmd, "translateFallback");
       write_bool(prefs, "signin.allowed", cmd, "signinAllowed");
       write_bool(prefs, "alternate_error_pages.enabled", cmd, "alternateErrorPages");
       write_bool(prefs, "url_keyed_anonymized_data_collection.enabled", cmd, "urlMetrics");
@@ -100,6 +101,7 @@
     out.Set("downloadDir", read_str(prefs, "download.default_directory", ""));
     out.Set("safeBrowsing", read_bool(prefs, "safebrowsing.enabled", true));
     out.Set("translate", read_bool(prefs, "translate.enabled", false));
+    out.Set("translateFallback", read_bool(prefs, "kr.translate_fallback_enabled", true));
     out.Set("signinAllowed", read_bool(prefs, "signin.allowed", false));
     out.Set("alternateErrorPages", read_bool(prefs, "alternate_error_pages.enabled", false));
     out.Set("urlMetrics", read_bool(prefs, "url_keyed_anonymized_data_collection.enabled", false));

@@ -13,4 +13,5 @@ edit(toolbar,'class KrBoardRequest final',code.replace('KR_SELECTION_SCRIPT',()=
 edit(toolbar,'    auto* media = KrMedia::GetOrCreateForWebContents(tab);',`    KrTranslate::CreateForWebContents(tab);
     auto* media = KrMedia::GetOrCreateForWebContents(tab);`)
 edit('chrome/browser/net/profile_network_context_service.cc','  registry->RegisterDictionaryPref("kr.audio_sites");',`  registry->RegisterDictionaryPref("kr.audio_sites");
-  registry->RegisterStringPref("kr.target_language", "");`)
+  registry->RegisterStringPref("kr.target_language", "");
+  registry->RegisterBooleanPref("kr.translate_fallback_enabled", true);`)

@@ -84,7 +84,7 @@ public static class KrFixtureDrag {
 }
 if($Action -eq 'translate'){Invoke-KrPanelButton '^\s*Перевести\s*$';return}
 if($Action -eq 'confirmTranslation'){Invoke-KrPanelButton '^Отправить выделение в MyMemory$';return}
-if($Action -eq 'replaceText'){Invoke-KrPanelButton '^Заменить выделение$';return}
+if($Action -eq 'replaceText'){Invoke-KrPanelButton '^Заменить(?: выделение)?$';return}
 if($Action -eq 'sitePin'){
  Invoke-KrPanelButton 'Закрепить сайт в закладках|Pin site to bookmarks'
  return

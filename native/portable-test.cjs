@@ -50,8 +50,15 @@ async function submit(){
  await p.bringToFront()
  await p.waitForTimeout(650)
  await p.evaluate(origin=>window.krPortable({op:'portable-restore',data:{prefs:{sound:{[origin]:85},theme:{mode:1},folders:8,language:'en'}}}),origin)
- await p.click('#settings')
- await p.getByRole('button',{name:/Создать копию|Back up/}).click()
+ // Test opening via chrome://new-tab-page-third-party/#kr-settings/import (verifies kr:// reverse-rewrite history export fix!)
+ if(history){
+  await p.goto('chrome://new-tab-page-third-party/#kr-settings/import')
+  await p.waitForSelector('#krControlCenter.open')
+  await p.locator('#krControlCenter button', {hasText:/Создать копию|Create Backup/}).click()
+ }else{
+  await p.click('#settings')
+  await p.getByRole('button',{name:/Создать копию|Back up/}).click()
+ }
  for(const id of ['bookmarks','tabs','rules','prefs'])await p.check('#krCopy-'+id)
  if(history)await p.check('#krCopy-history')
  await p.fill('#krPassword',pass);await p.fill('#krRepeat',pass)
@@ -64,8 +71,9 @@ async function submit(){
  await c.close();c=null
  await launch('target')
  await w.evaluate(()=>chrome.bookmarks.create({title:'Existing folder'}))
- await p.click('#settings')
- await p.getByRole('button',{name:/^Восстановить$|^Restore$/}).click()
+ await p.goto('chrome://new-tab-page-third-party/#kr-settings/import')
+ await p.waitForSelector('#krControlCenter.open')
+ await p.locator('#krControlCenter button', {hasText:/Восстановить копию|Restore Backup/}).click()
  await p.setInputFiles('#krFile',file);await p.fill('#krPassword',pass);await submit()
  assert(!await p.isChecked('#krRestore-tabs'));assert(!await p.isChecked('#krRestore-rules'))
  if(history){

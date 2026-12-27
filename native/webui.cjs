@@ -22,13 +22,23 @@ if(js.includes('chrome.'))throw Error('Extension dependency')
 fs.writeFileSync(dir+'home.js',fs.readFileSync(__dirname+'/storage.js','utf8')+'\n'+js+'\n;'+fs.readFileSync(__dirname+'/backup.js','utf8')+'\n'+fs.readFileSync(__dirname+'/import.js','utf8'))
 const resources=['home.html','home.js','ui.css','32.png']
 const ids=['IDR_KR_HOME_HTML','IDR_KR_HOME_JS','IDR_KR_UI_CSS','IDR_KR_CUBE_PNG']
+// Pack all 8 NASA/SolarSystemScope 2K WebP textures into a single binary bundle (zero base64 overhead, 1 resource ID at end of .grd)
+const texKeys=['earth_day','earth_night','earth_clouds','earth_spec','mars','saturn','saturn_ring','sun']
+const texBufs=texKeys.map(k=>fs.readFileSync(base+'textures/'+k+'.webp'))
+let off=0
+const meta=texKeys.map((k,i)=>{const e={k,o:off,l:texBufs[i].length};off+=e.l;return e})
+const metaBuf=Buffer.from(JSON.stringify(meta),'utf8')
+const lenBuf=Buffer.alloc(4);lenBuf.writeUInt32LE(metaBuf.length,0)
+fs.writeFileSync(dir+'planets.bin',Buffer.concat([lenBuf,metaBuf,...texBufs]))
 inject('browser_resources.grd','    <includes>','    <includes>\n'+resources.map((f,i)=>'      <include name="'+ids[i]+'" file="resources/kr/'+f+'" type="BINDATA" />').join('\n'))
+inject('browser_resources.grd','    </includes>','      <include name="IDR_KR_PLANETS_BIN" file="resources/kr/planets.bin" type="BINDATA" />\n    </includes>')
+resources.push('planets.bin');ids.push('IDR_KR_PLANETS_BIN')
 for(const name of ['new_tab_page','new_tab_page_third_party']){
  const prefix='ui/webui/'+name+'/',file=prefix+name+'_ui.cc'
  const old='IDR_'+name.toUpperCase()+'_'+name.toUpperCase()+'_HTML);'
- inject(file,old,ids[0]+');\n'+resources.slice(1).map((f,i)=>'  source->AddResourcePath("'+f+'", '+ids[i+1]+');').join('\n'))
+ inject(file,old,ids[0]+');\n'+resources.slice(1).map((f,i)=>'  source->AddResourcePath("'+f+'", '+ids[i+1]+');').join('\n')+'\n  source->OverrideContentSecurityPolicy(network::mojom::CSPDirectiveName::ConnectSrc, "connect-src \'self\';");')
  const include='#include "chrome/grit/theme_resources.h"'
- inject(file,include,'#include "chrome/grit/browser_resources.h"\n'+include)
+ inject(file,include,'#include "chrome/grit/browser_resources.h"\n#include "services/network/public/mojom/content_security_policy.mojom.h"\n'+include)
  const target='    "//chrome/browser/resources/'+name+':resources",'
  inject(prefix+'BUILD.gn',target,'    "//chrome/browser:resources",\n'+target)
 }

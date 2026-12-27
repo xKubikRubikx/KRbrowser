@@ -126,7 +126,9 @@ const boardBackup=(()=>{
    if(go.disabled)return
    go.disabled=true
    try{
+    status.style.color='#9ecae8'
     if(restore){
+     status.textContent=pending?tr('Восстанавливаю выбранные разделы…','Restoring selected sections…'):tr('Проверяю и расшифровываю файл…','Checking and decrypting backup…')
      const result=pending||await unseal(pass.value,file.files[0])
      if(!sheet.open)return
      const sections=[]
@@ -198,8 +200,13 @@ const boardBackup=(()=>{
      if(pass.value!==repeat.value)throw Error(tr('Пароли не совпадают','Passwords do not match'))
      if(pass.value.length<12)throw Error(tr('Минимум 12 символов','At least 12 characters'))
      const options=Object.fromEntries(Object.entries(choices).map(([k,v])=>[k,v.checked]))
-     const snapshot=Object.values(options).some(Boolean)?await window.krPortable({op:'portable-read',...options}):null
+     const wantProfile=Object.values(options).some(Boolean)
+     if(wantProfile){
+      status.textContent=options.history?tr('Собираю данные профиля и историю посещений…','Collecting profile data and browsing history…'):tr('Собираю данные профиля…','Collecting profile data…')
+     }
+     const snapshot=wantProfile?await window.krPortable({op:'portable-read',...options}):null
      if(snapshot?.skipped&&!confirm(tr('Пропущено служебных или неподдерживаемых адресов: ','Skipped internal or unsupported URLs: ')+snapshot.skipped))return
+     status.textContent=tr('Шифрую резервную копию (AES-256-GCM)…','Encrypting backup (AES-256-GCM)…')
      const file=await seal(pass.value,tiles.checked,style.checked,snapshot?.data)
      if(!sheet.open)return
      const blobUrl=URL.createObjectURL(file)
@@ -216,7 +223,7 @@ const boardBackup=(()=>{
      await new Promise(r=>setTimeout(r,350))
     }
     sheet.close()
-   }catch(err){status.textContent=err.message}
+   }catch(err){status.style.color='#ffbbab';status.textContent=err.message||tr('Ошибка операции','Operation failed')}
    finally{go.disabled=false}
   }
   sheet.showModal()

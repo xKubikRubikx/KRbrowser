@@ -3,7 +3,8 @@ param(
   [Parameter(Mandatory=$true)][string]$ZipPath,
   [string]$ExpectedSha256='',
   [string]$ManifestPath='',
-  [switch]$AllowUnsigned
+  [switch]$AllowUnsigned,
+  [switch]$AllowDowngrade
 )
 $ErrorActionPreference='Stop'
 $target=(Resolve-Path -LiteralPath $InstallDir).Path
@@ -11,6 +12,35 @@ $archive=(Resolve-Path -LiteralPath $ZipPath).Path
 
 $pubPemPath=Join-Path $PSScriptRoot 'updater_pubkey.pem'
 $verifiedSigned=$false
+$manifestVersion=''
+
+function Parse-KrVersion([string]$raw){
+  if(!$raw){ return $null }
+  $clean=($raw.Trim() -replace '-.*$','')
+  if($clean -match '^(\d+)\.(\d+)(?:\.(\d+))?(?:\.(\d+))?$'){
+    $a=[int]$Matches[1]; $b=[int]$Matches[2]
+    $c=if($Matches[3]){[int]$Matches[3]}else{0}
+    $d=if($Matches[4]){[int]$Matches[4]}else{0}
+    return [version]::new($a,$b,$c,$d)
+  }
+  return $null
+}
+
+function Get-InstallVersion([string]$dir){
+  $exe=Join-Path $dir 'KRbrowser.exe'
+  if(Test-Path -LiteralPath $exe){
+    try{
+      $fv=(Get-Item -LiteralPath $exe).VersionInfo.FileVersion
+      $v=Parse-KrVersion $fv
+      if($v){ return $v }
+    }catch{}
+  }
+  $verFile=Join-Path $dir 'VERSION'
+  if(Test-Path -LiteralPath $verFile){
+    try{ return Parse-KrVersion (Get-Content -LiteralPath $verFile -Raw) }catch{}
+  }
+  return $null
+}
 
 if($ManifestPath){
   $mPath=(Resolve-Path -LiteralPath $ManifestPath).Path
@@ -32,6 +62,7 @@ if($ManifestPath){
     if(!$sigOk){ throw 'Manifest ECDSA P-256 signature verification FAILED' }
   }finally{ $ec.Dispose() }
   $ExpectedSha256=$m.sha256.ToUpperInvariant()
+  $manifestVersion=[string]$m.version
   $verifiedSigned=$true
 }elseif($ExpectedSha256){
   if(!$AllowUnsigned){
@@ -79,26 +110,74 @@ try{
     if($rel -ne 'SHA256SUMS.txt' -and !$listed.ContainsKey($rel)){ throw "Unlisted update file: $rel" }
   }
 
-  # Snapshot current installation (excluding Data) for atomic rollback
-  New-Item -ItemType Directory -Path $backup -Force | Out-Null
-  foreach($item in Get-ChildItem -LiteralPath $target -Force){
-    if($item.Name -eq 'Data'){ continue }
-    Move-Item -LiteralPath $item.FullName -Destination $backup
+  # Prevent accidental downgrade unless -AllowDowngrade is explicitly set
+  $curVer=Get-InstallVersion $target
+  $newVer=if($manifestVersion){ Parse-KrVersion $manifestVersion }else{ $null }
+  if(!$newVer){ $newVer=Get-InstallVersion $src }
+  if(!$AllowDowngrade -and $curVer -and $newVer -and ($newVer -lt $curVer)){
+    throw "Refusing downgrade from $curVer to $newVer (pass -AllowDowngrade to override)"
   }
+
+  # Collect ONLY KRbrowser-managed top-level entries (never touch Data or user files)
+  $managed=[System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+  foreach($name in @('Application','KRbrowser.exe','LICENSE-Chromium.txt','README.txt','SHA256SUMS.txt')){
+    [void]$managed.Add($name)
+  }
+  foreach($item in Get-ChildItem -LiteralPath $src -Force){
+    if($item.Name -ne 'Data'){ [void]$managed.Add($item.Name) }
+  }
+  $oldSums=Join-Path $target 'SHA256SUMS.txt'
+  if(Test-Path -LiteralPath $oldSums){
+    foreach($line in Get-Content -LiteralPath $oldSums){
+      if($line -match '^[0-9a-fA-F]{64}  ([^\\/:]+)(?:[\\/].*)?$'){
+        $top=$Matches[1]
+        if($top -ne 'Data' -and !$top.Contains('..')){ [void]$managed.Add($top) }
+      }
+    }
+  }
+
+  # Atomic two-stage swap: BOTH backup-move and install-move are protected by full rollback!
+  New-Item -ItemType Directory -Path $backup -Force | Out-Null
+  $movedToBackup=[System.Collections.Generic.List[string]]::new()
+  $movedToTarget=[System.Collections.Generic.List[string]]::new()
+
   try{
+    # Stage 1: move existing KRbrowser-managed entries to rollback directory
+    foreach($name in $managed){
+      if($name -eq 'Data'){ continue }
+      $existing=Join-Path $target $name
+      if(Test-Path -LiteralPath $existing){
+        Move-Item -LiteralPath $existing -Destination (Join-Path $backup $name)
+        [void]$movedToBackup.Add($name)
+      }
+    }
+    # Stage 2: move verified new release entries into install directory
     foreach($item in Get-ChildItem -LiteralPath $src -Force){
-      Move-Item -LiteralPath $item.FullName -Destination $target
+      if($item.Name -eq 'Data'){ continue }
+      Move-Item -LiteralPath $item.FullName -Destination (Join-Path $target $item.Name)
+      [void]$movedToTarget.Add($item.Name)
     }
   }catch{
-    # Rollback on failure without touching Data
-    foreach($item in Get-ChildItem -LiteralPath $target -Force){
-      if($item.Name -eq 'Data'){ continue }
-      Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction SilentlyContinue
+    $origErr=$_.Exception.Message
+    # Rollback Stage 2: remove only newly placed items (never touch Data or user files)
+    foreach($name in $movedToTarget){
+      $p=Join-Path $target $name
+      if(Test-Path -LiteralPath $p){
+        Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue
+      }
     }
-    foreach($item in Get-ChildItem -LiteralPath $backup -Force){
-      Move-Item -LiteralPath $item.FullName -Destination $target
+    # Rollback Stage 1: restore every moved original item back to install directory
+    foreach($name in $movedToBackup){
+      $srcBak=Join-Path $backup $name
+      $dstOrig=Join-Path $target $name
+      if(Test-Path -LiteralPath $srcBak){
+        Move-Item -LiteralPath $srcBak -Destination $dstOrig -Force
+      }
     }
-    throw "Update failed and rolled back cleanly: $($_.Exception.Message)"
+    if(Test-Path -LiteralPath $backup){
+      Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    throw "Update failed and rolled back cleanly: $origErr"
   }
   Remove-Item -LiteralPath $backup -Recurse -Force
   if($verifiedSigned){

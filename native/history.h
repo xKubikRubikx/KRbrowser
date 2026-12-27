@@ -9,8 +9,16 @@
   }
   void HistoryReady(int token, base::DictValue data, int skipped,
                     history::QueryResults results) {
-    if (!IsJavascriptAllowed() || !web_ui()->GetWebContents()->GetLastCommittedURL()
-        .EqualsIgnoringRef(GURL(chrome::kChromeUINewTabPageThirdPartyURL))) return;
+    auto* contents = web_ui() ? web_ui()->GetWebContents() : nullptr;
+    if (!IsJavascriptAllowed() || !contents) return;
+    const GURL& tab_url = contents->GetLastCommittedURL();
+    const bool is_kr_ntp =
+        contents->GetPrimaryMainFrame()->GetLastCommittedOrigin().IsSameOriginWith(
+            url::Origin::Create(GURL(chrome::kChromeUINewTabPageThirdPartyURL))) &&
+        (tab_url.EqualsIgnoringRef(GURL(chrome::kChromeUINewTabPageThirdPartyURL)) ||
+         tab_url.EqualsIgnoringRef(GURL(chrome::kChromeUINewTabURL)) ||
+         tab_url.SchemeIs("kr"));
+    if (!is_kr_ntp) return Reply(token, Error("untrusted"));
     if (results.has_more_results() || results.size()>60000)
       return Reply(token,Error("limit"));
     base::ListValue visits;

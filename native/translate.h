@@ -1,5 +1,6 @@
 #include "base/json/json_reader.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "base/json/json_writer.h"
@@ -40,7 +41,83 @@ class KrTranslate final : public content::WebContentsObserver,
   }
 
  private:
+  struct Chunk {
+    std::string text;
+    std::string sep;
+  };
+
   static constexpr char kScript[] = R"KRJS(KR_SELECTION_SCRIPT)KRJS";
+
+  static std::vector<Chunk> SplitUtf8Chunks(const std::string& input,
+                                            size_t max_bytes = 420) {
+    std::vector<Chunk> out;
+    size_t line_start = 0;
+    while (line_start <= input.size()) {
+      const size_t nl = input.find('\n', line_start);
+      const bool has_nl = (nl != std::string::npos);
+      std::string line = has_nl ? input.substr(line_start, nl - line_start)
+                                : input.substr(line_start);
+      if (line.size() <= max_bytes) {
+        out.push_back({std::move(line), has_nl ? "\n" : ""});
+      } else {
+        size_t pos = 0;
+        while (pos < line.size()) {
+          size_t rem = line.size() - pos;
+          if (rem <= max_bytes) {
+            out.push_back({line.substr(pos), has_nl ? "\n" : ""});
+            break;
+          }
+          size_t limit = pos + max_bytes;
+          // Back up to valid UTF-8 codepoint boundary (never split multibyte char)
+          while (limit > pos && (static_cast<unsigned char>(line[limit]) & 0xC0) == 0x80) {
+            --limit;
+          }
+          // Prefer sentence boundary (. ! ? ;) followed by space
+          size_t cut = std::string::npos;
+          for (size_t i = limit; i > pos + max_bytes / 3; --i) {
+            const char c = line[i - 1];
+            if ((c == '.' || c == '!' || c == '?' || c == ';') &&
+                (i < line.size() && (line[i] == ' ' || line[i] == '\t'))) {
+              cut = i;
+              break;
+            }
+          }
+          // Fallback to whitespace boundary
+          if (cut == std::string::npos) {
+            for (size_t i = limit; i > pos + max_bytes / 4; --i) {
+              if (line[i - 1] == ' ' || line[i - 1] == '\t') {
+                cut = i - 1;
+                break;
+              }
+            }
+          }
+          std::string sep;
+          size_t next_pos = limit;
+          if (cut != std::string::npos && cut > pos) {
+            if (cut < line.size() && (line[cut] == ' ' || line[cut] == '\t')) {
+              sep = " ";
+              next_pos = cut + 1;
+            } else {
+              next_pos = cut;
+            }
+            out.push_back({line.substr(pos, cut - pos), sep});
+          } else {
+            if (limit == pos) limit = std::min(pos + 1, line.size());
+            out.push_back({line.substr(pos, limit - pos), ""});
+            next_pos = limit;
+          }
+          pos = next_pos;
+          if (pos >= line.size() && has_nl && !out.empty()) {
+            out.back().sep = "\n";
+          }
+        }
+      }
+      if (!has_nl) break;
+      line_start = nl + 1;
+    }
+    return out;
+  }
+
   bool Valid() {
     auto* tab = web_contents();
     return tab && !tab->IsBeingDestroyed() && tab->GetVisibility() == content::Visibility::VISIBLE &&
@@ -50,6 +127,11 @@ class KrTranslate final : public content::WebContentsObserver,
     keep_open_while_loading_ = false;
     close_.InvalidateWeakPtrs();
     error_.clear();
+    status_.clear();
+    provider_.clear();
+    fallback_chunks_.clear();
+    fallback_built_.clear();
+    fallback_index_ = 0;
     timer_.Stop();
     loader_.reset();
     weak_.InvalidateWeakPtrs();
@@ -75,6 +157,11 @@ class KrTranslate final : public content::WebContentsObserver,
   }
   PrefService* Settings() {
     return Profile::FromBrowserContext(web_contents()->GetBrowserContext())->GetPrefs();
+  }
+  bool FallbackAllowed() {
+    auto* prefs = Settings();
+    if (!prefs || !prefs->FindPreference("kr.translate_fallback_enabled")) return true;
+    return prefs->GetBoolean("kr.translate_fallback_enabled");
   }
   void Present(std::string expected, base::Value response) {
     (void)expected;
@@ -112,7 +199,7 @@ class KrTranslate final : public content::WebContentsObserver,
     bubble_->SetShowCloseButton(detail);
     bubble_->set_close_on_deactivate(!detail || !loader_);
     bubble_->set_corner_radius(16);
-    bubble_->SetBackgroundColor(SkColorSetRGB(13, 21, 33));
+    bubble_->SetBackgroundColor(SkColorSetRGB(12, 19, 30));
     bubble_->set_margins(gfx::Insets(detail ? 14 : 4));
     auto* body = bubble_->SetContentsView(std::make_unique<views::View>());
     body->SetLayoutManager(std::make_unique<views::BoxLayout>(
@@ -124,14 +211,14 @@ class KrTranslate final : public content::WebContentsObserver,
       const bool active = (action == target_) || primary;
       b->SetEnabledTextColors(active ? SkColorSetRGB(7, 12, 20) : SkColorSetRGB(230, 240, 248));
       b->SetBackground(views::CreateRoundedRectBackground(
-          active ? SkColorSetRGB(115, 198, 248) : SkColorSetRGB(25, 38, 54), 12));
+          active ? SkColorSetRGB(91, 182, 245) : SkColorSetRGB(24, 36, 52), 12));
       b->SetMinSize(gfx::Size(58, 30));
     };
     auto label = [&](const std::u16string& value, SkColor color, int max_lines) {
       auto* l = body->AddChildView(std::make_unique<views::Label>(value));
       l->SetMultiLine(true);
       l->SetMaxLines(max_lines);
-      l->SetMaximumWidth(360);
+      l->SetMaximumWidth(370);
       l->SetHorizontalAlignment(gfx::ALIGN_LEFT);
       l->SetAutoColorReadabilityEnabled(false);
       l->SetEnabledColor(color);
@@ -139,7 +226,8 @@ class KrTranslate final : public content::WebContentsObserver,
     if (!detail) {
       button(body, u"  Перевести  ", "open", false);
     } else {
-      bubble_->SetTitle(u"Перевод · " + base::UTF8ToUTF16(source_ + " → " + target_));
+      const std::string title_prefix = provider_.empty() ? "Перевод" : provider_;
+      bubble_->SetTitle(base::UTF8ToUTF16(title_prefix + " · " + source_ + " → " + target_));
       auto* row = body->AddChildView(std::make_unique<views::View>());
       row->SetLayoutManager(std::make_unique<views::BoxLayout>(
           views::BoxLayout::Orientation::kHorizontal, gfx::Insets(), 6));
@@ -147,14 +235,17 @@ class KrTranslate final : public content::WebContentsObserver,
         if (lang != source_) button(row, base::UTF8ToUTF16(lang), lang);
       }
       if (!result_.empty()) {
-        label(base::UTF8ToUTF16(result_), SkColorSetRGB(242, 248, 253), 12);
+        label(base::UTF8ToUTF16(result_), SkColorSetRGB(242, 248, 253), 14);
+        if (!provider_.empty()) {
+          label(u"Сервис: " + base::UTF8ToUTF16(provider_), SkColorSetRGB(130, 152, 174), 1);
+        }
         auto* acts = body->AddChildView(std::make_unique<views::View>());
         acts->SetLayoutManager(std::make_unique<views::BoxLayout>(
             views::BoxLayout::Orientation::kHorizontal, gfx::Insets(), 6));
         button(acts, copied_ ? u"✓ Скопировано" : u"Копировать", "copy", true);
         if (editable_) button(acts, u"Заменить", "replace");
       } else if (loader_) {
-        label(u"Перевожу…", SkColorSetRGB(154, 210, 245), 2);
+        label(status_.empty() ? u"Перевожу…" : status_, SkColorSetRGB(154, 210, 245), 2);
       } else {
         label(base::UTF8ToUTF16(original_), SkColorSetRGB(145, 166, 188), 4);
         if (!error_.empty()) label(error_, SkColorSetRGB(255, 178, 166), 3);
@@ -199,6 +290,10 @@ class KrTranslate final : public content::WebContentsObserver,
     } else {
       copied_ = false;
       result_.clear();
+      provider_.clear();
+      fallback_chunks_.clear();
+      fallback_built_.clear();
+      fallback_index_ = 0;
       loader_.reset();
       target_ = action;
       if (!web_contents()->GetBrowserContext()->IsOffTheRecord())
@@ -209,6 +304,8 @@ class KrTranslate final : public content::WebContentsObserver,
   }
   void SendPrimary() {
     keep_open_while_loading_ = true;
+    provider_.clear();
+    status_ = u"Перевожу…";
     auto request = std::make_unique<network::ResourceRequest>();
     request->url = GURL("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=" +
         target_ + "&dt=t&q=" + base::EscapeQueryParamValue(original_, false));
@@ -253,37 +350,77 @@ class KrTranslate final : public content::WebContentsObserver,
             !parsed->GetList()[2].GetString().empty()) {
           source_ = parsed->GetList()[2].GetString();
         }
-        if (!combined.empty() && combined.size() <= 12000) {
+        if (!combined.empty() && combined.size() <= 18000) {
           keep_open_while_loading_ = false;
+          provider_ = "Google Translate";
           result_ = std::move(combined);
           Render(true);
           return;
         }
       }
     }
-    // Automatic fallback to MyMemory if primary is unavailable
-    SendFallback();
+    // Automatic UTF-8 safe chunked fallback to MyMemory (only if enabled in settings)
+    if (!FallbackAllowed()) {
+      keep_open_while_loading_ = false;
+      error_ = u"Google Translate недоступен, а резервный MyMemory отключён в настройках.";
+      Render(true);
+      return;
+    }
+    fallback_chunks_ = SplitUtf8Chunks(original_, 420);
+    fallback_built_.clear();
+    fallback_index_ = 0;
+    if (fallback_chunks_.empty() || fallback_chunks_.size() > 20) {
+      keep_open_while_loading_ = false;
+      error_ = u"Текст слишком длинный для резервного перевода. Исходный текст не изменён.";
+      Render(true);
+      return;
+    }
+    SendNextFallbackChunk();
   }
-  void SendFallback() {
+  void SendNextFallbackChunk() {
+    while (fallback_index_ < fallback_chunks_.size() &&
+           fallback_chunks_[fallback_index_].text.empty()) {
+      fallback_built_ += fallback_chunks_[fallback_index_].sep;
+      ++fallback_index_;
+    }
+    if (fallback_index_ >= fallback_chunks_.size()) {
+      keep_open_while_loading_ = false;
+      if (!fallback_built_.empty() && fallback_built_.size() <= 18000) {
+        provider_ = "MyMemory";
+        result_ = std::move(fallback_built_);
+      } else {
+        error_ = u"Не удалось перевести текст. Проверь подключение к сети или VPN.";
+      }
+      Render(true);
+      return;
+    }
+    if (fallback_chunks_.size() > 1) {
+      status_ = u"Перевожу через MyMemory (" +
+          base::NumberToString16(fallback_index_ + 1) + u"/" +
+          base::NumberToString16(fallback_chunks_.size()) + u")…";
+      Render(true);
+    } else {
+      status_ = u"Перевожу через MyMemory…";
+    }
     auto request = std::make_unique<network::ResourceRequest>();
-    std::string q = original_.size() > 480 ? original_.substr(0, 480) : original_;
     request->url = GURL("https://api.mymemory.translated.net/get?q=" +
-        base::EscapeQueryParamValue(q, false) + "&langpair=" + source_ + "%7C" + target_);
+        base::EscapeQueryParamValue(fallback_chunks_[fallback_index_].text, false) +
+        "&langpair=" + source_ + "%7C" + target_);
     request->credentials_mode = network::mojom::CredentialsMode::kOmit;
     request->redirect_mode = network::mojom::RedirectMode::kFollow;
     request->load_flags = net::LOAD_DISABLE_CACHE;
     constexpr auto traffic = net::DefineNetworkTrafficAnnotation("kr_selected_text_translation_fb", R"(
       semantics {
         sender: "KRbrowser selected text translator fallback"
-        description: "Fallback translation request to MyMemory when primary is unavailable."
+        description: "Chunked UTF-8 fallback translation request to MyMemory when primary is unavailable."
         trigger: "User explicitly clicked Translate."
-        data: "Selected text and language pair."
+        data: "Selected text chunk and language pair."
         destination: OTHER
         destination_other: "MyMemory by Translated"
       }
       policy {
         cookies_allowed: NO
-        setting: "Explicit user action only."
+        setting: "Explicit user action only; toggleable in Search & Translate settings."
         policy_exception_justification: "No background transmission."
       })");
     loader_ = network::SimpleURLLoader::Create(std::move(request), traffic);
@@ -291,11 +428,10 @@ class KrTranslate final : public content::WebContentsObserver,
     auto factory = web_contents()->GetBrowserContext()->GetDefaultStoragePartition()
                        ->GetURLLoaderFactoryForBrowserProcess();
     loader_->DownloadToString(factory.get(),
-        base::BindOnce(&KrTranslate::ReceiveFallback, weak_.GetWeakPtr()), 256 * 1024);
+        base::BindOnce(&KrTranslate::ReceiveFallbackChunk, weak_.GetWeakPtr()), 256 * 1024);
   }
-  void ReceiveFallback(std::optional<std::string> body) {
+  void ReceiveFallbackChunk(std::optional<std::string> body) {
     loader_.reset();
-    keep_open_while_loading_ = false;
     if (!Valid()) return Reset();
     auto json = body ? base::JSONReader::ReadDict(*body, base::JSON_PARSE_RFC) : std::nullopt;
     bool status_ok = false;
@@ -304,19 +440,30 @@ class KrTranslate final : public content::WebContentsObserver,
       else if (const auto* s = json->FindString("responseStatus"); s && *s == "200") status_ok = true;
     }
     const auto* translated = status_ok ? json->FindStringByDottedPath("responseData.translatedText") : nullptr;
-    if (translated && !translated->empty() && translated->size() <= 6000) {
-      result_ = *translated;
-    } else {
-      error_ = u"Не удалось перевести. Проверь подключение к сети или VPN.";
+    if (!translated || translated->empty() || translated->size() > 6000) {
+      // Never return partial/truncated translation or allow replacing user text with incomplete output!
+      keep_open_while_loading_ = false;
+      result_.clear();
+      fallback_built_.clear();
+      fallback_chunks_.clear();
+      error_ = u"Не удалось полностью перевести текст через MyMemory — исходный текст не изменён.";
+      Render(true);
+      return;
     }
-    Render(true);
+    fallback_built_ += *translated;
+    fallback_built_ += fallback_chunks_[fallback_index_].sep;
+    ++fallback_index_;
+    SendNextFallbackChunk();
   }
 
   base::OneShotTimer timer_;
   content::WeakDocumentPtr doc_;
   gfx::Rect anchor_;
-  std::string original_, result_, source_, target_;
-  std::u16string error_;
+  std::string original_, result_, source_, target_, provider_;
+  std::vector<Chunk> fallback_chunks_;
+  std::string fallback_built_;
+  size_t fallback_index_ = 0;
+  std::u16string error_, status_;
   bool editable_ = false;
   bool copied_ = false;
   bool keep_open_while_loading_ = false;

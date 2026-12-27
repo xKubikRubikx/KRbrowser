@@ -148,3 +148,18 @@ work/msi070.log проверил 281 файл и 2 ярлыка. MSI SHA256 A7CA
   - `KRbrowser-Portable-3.1.1-x64.zip` (326.1 MiB, `807A1A458AB99DD8CC47AB4075E8305BE13A9713FDE3DECEE429CDB8C9A276C0`), `KRbrowser.exe` FileVersion `3.1.1.0`.
   - MSI audit (`AA7028FF6D69B03E807BC58782EFECB43840ED3A75618E1D67F999AAB6D9F1FA`): 280 файлов, все хеши, `perUser`, 2 ярлыка.
   - `dist/KRbrowser-Setup-3.1.1-x64.exe` (265.7 MiB, `2FE9EC6D25B4B6E46385D7E9A42AA7EAC5F605514B71EFEB68EB383D6A94092D`, FileVersion `3.1.1.0`).
+
+
+## 27 декабря 2026 (3.2.0 — KRbrowser · Orbital Glass Final)
+- `node native/assemble.cjs --apply --test`: детерминированная реконструкция 140 файлов (включая `planets.bin` с 8 текстурами 2K NASA / Solar System Scope), 0 расхождений — PASS.
+- `node native/smoke.cjs`: запуск нативного `chrome.exe` (`3.2.0`) и сохранение табло — PASS.
+- `node native/portable-test.cjs --history`: полный цикл создания и восстановления зашифрованной копии `KRBOARD2` **с историей** через `chrome://new-tab-page-third-party/#kr-settings/import` (468 мс вместо 52-секундного зависания, обе записи истории восстановлены с точными метками времени, закладки и закреплённая вкладка сохранены) — PASS.
+- `node native/translate-test.cjs` + живой тест длинного многострочного текста (>650 байт UTF-8): 1-клик перевод без обрезки (`len=532, hasNL=true`, `Сервис: Google Translate`), сохранение абзацев, замена в `<textarea>` и точный откат `Ctrl+Z` — PASS.
+- Тест `native/update-apply.ps1` (4.3): отклон понижения версии (`3.2.0 -> 3.1.0`, `Refusing downgrade`), успешное обновление (`3.2.0 -> 3.3.0`) с полным сохранением `Data` и постороннего пользовательского файла `my-extra-file.txt` — PASS.
+- Масштабирование Windows DPI `100%`, `125%`, `150%`: Новая вкладка, первая плитка «Первый сайт» (`scrollWidth=71 <= clientWidth=71`, 0 обрезки), табло на 100 плиток (`kr-dense-board`, 0 горизонтального скролла) и Центр управления — PASS.
+- 3D-миры и авто-акцент: `planets.bin` (1 117 713 байт) загружен оффлайн через XHR, авто-акцент Марса (`#D97A54`) и Сатурна (`#D8A95A`) подтверждён, 3 уровня качества графики видны в Персонализации, сняты и визуально проверены все 8 скриншотов собранного окна (`Земля`, `Марс`, `Сатурн`, `Чёрная дыра`, `4 вкладки + 100 сайтов`, `Персонализация`, `VPN`, `Меню управления KR`) — PASS.
+- Стабильность и безопасность: `chrome://gpu` (аппаратное ускорение активно), `chrome://sandbox` (песочница активна), 0 остаточных процессов `chrome.exe` после закрытия — PASS.
+- Упаковка и аудит 3.2.0:
+  - `KRbrowser-Portable-3.2.0-x64.zip` (`252E066EE87D1D73BDF776D917F416A6E4B9462327A5A1068A341EAF5B7042EE`), `KRbrowser.exe` FileVersion `3.2.0.0`, `README.txt` актуализирован под `3.2.0 Orbital Glass Final`.
+  - MSI audit (`B39D53C588C86CE7FA2F125AD2AA21FD25B007D93165CE988AF428F460370D25`): 280 файлов, все хеши, `perUser`, 2 ярлыка.
+  - `dist/KRbrowser-Setup-3.2.0-x64.exe` (266.8 MiB, `B57965AE771D9089EDCFD7A076B8D2282061A9899749B68F09A04DA1086A84E9`, FileVersion `3.2.0.0`).

@@ -130,25 +130,28 @@ edit('chrome/browser/ui/color/material_tab_strip_color_mixer.cc',[
     mixer[kColorLocationBarBackgroundHovered] = {SkColorSetRGB(13, 21, 35)};
   }`,
   `  if (dark_mode && !key.custom_theme && !key.user_color && !ShouldApplyHighContrastColors(key)) {
-    // KRbrowser Orbital Glass: unified calm deep graphite surface across Frame, TabStrip, Toolbar & Bookmarks
-    constexpr SkColor kGraphite = SkColorSetRGB(11, 16, 24);         // #0B1018
-    constexpr SkColor kGraphiteToolbar = SkColorSetRGB(12, 18, 27);  // #0C121B
+    // KRbrowser Orbital Glass Final: seamless deep cosmic graphite across Frame, TabStrip, Toolbar & Bookmarks
+    constexpr SkColor kGraphite = SkColorSetRGB(9, 14, 22);          // #090E16
+    constexpr SkColor kGraphiteToolbar = SkColorSetRGB(10, 15, 24);  // #0A0F18
     mixer[ui::kColorFrameActive] = {kGraphite};
-    mixer[ui::kColorFrameInactive] = {SkColorSetRGB(8, 12, 18)};
+    mixer[ui::kColorFrameInactive] = {SkColorSetRGB(7, 11, 17)};
     mixer[kColorToolbar] = {kGraphiteToolbar};
     mixer[kColorBookmarkBarBackground] = {kGraphiteToolbar};
-    mixer[kColorToolbarContentAreaSeparator] = {SkColorSetARGB(26, 170, 215, 245)};
-    // Calm frosted active tab
-    mixer[kColorTabBackgroundActiveFrameActive] = {SkColorSetRGB(22, 33, 47)};
+    mixer[kColorToolbarContentAreaSeparator] = {SkColorSetARGB(22, 175, 218, 248)};
+    // Calm volumetric frosted active tab
+    mixer[kColorTabBackgroundActiveFrameActive] = {SkColorSetRGB(21, 32, 46)};
     mixer[kColorDetachedTabBackgroundActiveFrameActive] = {
         kColorTabBackgroundActiveFrameActive};
-    // Calm inactive tabs dissolve into unified graphite strip
+    // Calm legible inactive tabs dissolve seamlessly into graphite strip
     mixer[kColorTabBackgroundInactiveFrameActive] = {kGraphite};
     mixer[kColorTabBackgroundInactiveHoverFrameActive] = {
-        SkColorSetRGB(18, 26, 38)};
-    // Elongated frosted glass Omnibox capsule
-    mixer[kColorLocationBarBackground] = {SkColorSetRGB(16, 24, 36)};
-    mixer[kColorLocationBarBackgroundHovered] = {SkColorSetRGB(21, 32, 47)};
+        SkColorSetRGB(17, 26, 38)};
+    mixer[kColorTabForegroundActiveFrameActive] = {SkColorSetRGB(238, 246, 252)};
+    mixer[kColorTabForegroundInactiveFrameActive] = {SkColorSetRGB(168, 186, 206)};
+    mixer[kColorTabForegroundInactiveFrameInactive] = {SkColorSetRGB(130, 148, 168)};
+    // Floating frosted glass Omnibox capsule
+    mixer[kColorLocationBarBackground] = {SkColorSetRGB(15, 23, 35)};
+    mixer[kColorLocationBarBackgroundHovered] = {SkColorSetRGB(20, 31, 46)};
   }`],
  [`  // TabDivider colors.
   mixer[kColorTabDividerFrameActive] = {ui::kColorSysOnHeaderDivider};
@@ -215,20 +218,26 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
     return;
   }
   const gfx::Rect full = GetLocalBounds();
-  // KRbrowser Orbital Glass: unified calm graphite toolbar surface without extra button-group outlines
+  // KRbrowser Orbital Glass Final: seamless frosted dark-glass toolbar with top reflection sheen
   const SkPoint axis[] = {{0.f, 0.f}, {0.f, static_cast<float>(full.height())}};
   const SkColor4f bg_stops[] = {
-      {0.052f, 0.076f, 0.112f, 1.f},
-      {0.043f, 0.063f, 0.094f, 1.f}};
-  const SkScalar bg_pos[] = {0.f, 1.f};
+      {0.044f, 0.068f, 0.104f, 1.f},
+      {0.038f, 0.058f, 0.090f, 1.f},
+      {0.035f, 0.052f, 0.082f, 1.f}};
+  const SkScalar bg_pos[] = {0.f, 0.45f, 1.f};
   cc::PaintFlags fill;
   fill.setShader(cc::PaintShader::MakeLinearGradient(
-      axis, bg_stops, bg_pos, 2, SkTileMode::kClamp));
+      axis, bg_stops, bg_pos, 3, SkTileMode::kClamp));
   canvas->DrawRect(full, fill);
 
-  // Subtle top highlight & bottom hairline
+  // Delicate top glass reflection hairline + subtle bottom content hairline
+  cc::PaintFlags top_sheen;
+  top_sheen.setColor(SkColorSetARGB(18, 200, 232, 255));
+  canvas->DrawLine(gfx::PointF(0.f, 0.5f),
+                   gfx::PointF(static_cast<float>(full.width()), 0.5f),
+                   top_sheen);
   cc::PaintFlags line;
-  line.setColor(SkColorSetARGB(24, 175, 218, 248));
+  line.setColor(SkColorSetARGB(22, 175, 218, 248));
   canvas->DrawLine(gfx::PointF(0.f, full.height() - 0.5f),
                    gfx::PointF(static_cast<float>(full.width()), full.height() - 0.5f),
                    line);
@@ -236,7 +245,7 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
 
 void ToolbarView::Layout(PassKey) {`],
  ['  kr_button_->SetEnabledTextColors(SkColorSetRGB(7, 14, 24));\n  kr_button_->SetBackground(\n      views::CreateRoundedRectBackground(SkColorSetRGB(154, 228, 255), 15));',
-  '  kr_button_->SetEnabledTextColors(SkColorSetRGB(190, 214, 234));\n  kr_button_->SetBackground(\n      views::CreateRoundedRectBackground(SK_ColorTRANSPARENT, 14));']
+  '  kr_button_->SetEnabledTextColors(SkColorSetRGB(214, 234, 248));\n  kr_button_->SetBackground(\n      views::CreateRoundedRectBackground(SkColorSetARGB(20, 186, 224, 248), 14));']
 ])
 
 // ============================================================================
@@ -421,9 +430,9 @@ edit('chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc',[
      public:
       void Paint(gfx::Canvas* canvas, views::View* view) const override {
         const gfx::Rect full = view->GetLocalBounds();
-        canvas->FillRect(full, SkColorSetRGB(11, 16, 24));
+        canvas->FillRect(full, SkColorSetRGB(10, 15, 24));
         cc::PaintFlags line;
-        line.setColor(SkColorSetARGB(22, 175, 218, 248));
+        line.setColor(SkColorSetARGB(20, 175, 218, 248));
         canvas->DrawLine(gfx::PointF(0.f, full.height() - 0.5f),
                          gfx::PointF(static_cast<float>(full.width()), full.height() - 0.5f),
                          line);

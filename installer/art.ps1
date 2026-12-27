@@ -12,9 +12,9 @@ $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQuality
 $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::ClearTypeGridFit
 $g.Clear([System.Drawing.Color]::White)
 $gradRect = New-Object System.Drawing.Rectangle(0, 0, 164, 312)
-$grad = New-Object System.Drawing.Drawing2D.LinearGradientBrush($gradRect, [System.Drawing.Color]::FromArgb(16, 18, 22), [System.Drawing.Color]::FromArgb(27, 35, 46), 60.0)
+$grad = New-Object System.Drawing.Drawing2D.LinearGradientBrush($gradRect, [System.Drawing.Color]::FromArgb(8, 13, 21), [System.Drawing.Color]::FromArgb(18, 30, 46), 60.0)
 $g.FillRectangle($grad, $gradRect)
-$accentPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(168, 207, 224), 2)
+$accentPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(91, 182, 245), 2)
 $g.DrawLine($accentPen, 163, 0, 163, 312)
 $logoPath = Join-Path $root 'app\kr\128.png'
 if (Test-Path $logoPath) {
@@ -42,7 +42,7 @@ $gb = [System.Drawing.Graphics]::FromImage($ban)
 $gb.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
 $gb.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
 $gb.Clear([System.Drawing.Color]::White)
-$darkBg = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(20, 25, 32))
+$darkBg = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(10, 16, 26))
 $gb.FillRectangle($darkBg, 434, 0, 59, 57)
 $logo48 = Join-Path $root 'app\kr\48.png'
 if (Test-Path $logo48) {
@@ -50,7 +50,7 @@ if (Test-Path $logo48) {
   $gb.DrawImage($img48, 446, 11, 35, 35)
   $img48.Dispose()
 }
-$divPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(168, 207, 224), 2)
+$divPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(91, 182, 245), 2)
 $gb.DrawLine($divPen, 0, 57, 493, 57)
 $ban.Save((Join-Path $OutDir 'banner.bmp'), [System.Drawing.Imaging.ImageFormat]::Bmp)
 $gb.Dispose(); $ban.Dispose(); $darkBg.Dispose(); $divPen.Dispose()
