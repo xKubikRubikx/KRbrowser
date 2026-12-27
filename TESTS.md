@@ -223,8 +223,11 @@ ode native/assemble.cjs: проверено 145 файлов, changes required: 
   - Отключение пользователем + полный перезапуск браузера → сохранено alse — PASS.
 - 
 ode native/smoke.cjs: запуск нативной новой вкладки и сохранение плитки после перезапуска — PASS.
-- Упаковка, аудит и подпись `3.2.12` (чистый `main`):
-  - `KRbrowser-Portable-3.2.12-x64.zip` (`0F776AE04B465405371E53E68AE37F51C508ABF79AD06500061F1DE6733ED57A`).
-  - MSI audit (`5E7826F1C2B1A259F3AE21DC9C90C4238C57813FCA4F4581184A55A26D2289D8`): 280 файлов, user-scope, 2 ярлыка — PASS.
-  - `KRbrowser-Setup-3.2.12-x64.exe` (266.9 MiB, `C03C5338A86EB0C6BCCD5F003A41AAACD6F0A9CE423A19669041ECE3AC15EF1C`).
+- Живой тест фонового авточекера (`toolbar_update.h`):
+  - `3.2.11` в фоне за 10 с без кликов автоматически обнаружила `3.2.12` (`availVer: '3.2.12'`) — PASS.
+  - `3.2.12` в фоне за 8 с обновила `lastCheck` и не дала ложного срабатывания на саму себя (`availVer: ''`) — PASS.
+- Упаковка, аудит и подпись `3.2.12` (финальная сборка `main`):
+  - `KRbrowser-Portable-3.2.12-x64.zip` (`4C93115C6D8506182F22A53243372A0EDBFBFE02AD1BF5C07C82C5F543D81E9B`).
+  - MSI audit (`45FEFD99C3C2D503FDCCBE33BD224453639FA793FFA81D181AB939433173841D`): 280 файлов, user-scope, 2 ярлыка — PASS.
+  - `KRbrowser-Setup-3.2.12-x64.exe` (266.9 MiB, `8D1314018245EB2ECD73E775286FD3BB6E52186934C2D3C496CA32EEED190572`).
   - `dist/update-manifest.json`: обе подписи ECDSA P-256 (`KRUPDATE1` и `KRSETUP1`) созданы существующим ключом и верифицированы по `native/updater_pubkey.pem` (`okZip: true`, `okSetup: true`) — PASS.

@@ -101,13 +101,13 @@ class KrUpdatePillButton final : public views::LabelButton {
             base::Seconds(4));
       }
 
-      // Quiet signed check 10s after launch and every 30 minutes across all sites
+      // Quiet signed check 8s after launch and every 15 minutes across all sites
       startup_timer_.Start(
-          FROM_HERE, base::Seconds(10),
-          base::BindOnce(&KrUpdatePillButton::MaybeCheckNow, weak_.GetWeakPtr()));
+          FROM_HERE, base::Seconds(8),
+          base::BindOnce(&KrUpdatePillButton::MaybeCheckNow, weak_.GetWeakPtr(), true));
       periodic_timer_.Start(
-          FROM_HERE, base::Minutes(30),
-          base::BindRepeating(&KrUpdatePillButton::MaybeCheckNow, weak_.GetWeakPtr()));
+          FROM_HERE, base::Minutes(15),
+          base::BindRepeating(&KrUpdatePillButton::MaybeCheckNow, weak_.GetWeakPtr(), false));
     }
   }
 
@@ -135,7 +135,7 @@ class KrUpdatePillButton final : public views::LabelButton {
   }
 
   void OnAutoPrefChanged() {
-    MaybeCheckNow();
+    MaybeCheckNow(true);
   }
 
   void ApplyPulseVisual() {
@@ -186,7 +186,7 @@ class KrUpdatePillButton final : public views::LabelButton {
     if (parent()) parent()->InvalidateLayout();
   }
 
-  void MaybeCheckNow() {
+  void MaybeCheckNow(bool is_startup) {
     if (loader_ || !browser_ || !browser_->GetProfile() ||
         !browser_->GetProfile()->GetPrefs()) return;
     auto* prefs = browser_->GetProfile()->GetPrefs();
@@ -198,7 +198,11 @@ class KrUpdatePillButton final : public views::LabelButton {
     const double last_s = prefs->FindPreference("kr.update_last_check")
                               ? prefs->GetDouble("kr.update_last_check")
                               : 0.0;
-    if (last_s > 0.0 && (now_s - last_s) < 30.0 * 60.0) {
+    // Dedupe window strictly shorter than the 15-min periodic timer (14 min) so a
+    // startup check at T+8s never causes the periodic tick at T+15m to be skipped.
+    // On fresh browser startup, re-check if last check was more than 3 minutes ago.
+    const double min_gap_s = is_startup ? (3.0 * 60.0) : (14.0 * 60.0);
+    if (last_s > 0.0 && (now_s - last_s) < min_gap_s) {
       SyncState();
       return;
     }
