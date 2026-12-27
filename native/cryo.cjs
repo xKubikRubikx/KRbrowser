@@ -86,8 +86,8 @@ void ToolbarView::ToggleKrVpnPopup() {
   kr_delegate_->SetShowTitle(false);
   kr_delegate_->set_close_on_deactivate(false);
   kr_delegate_->set_margins(gfx::Insets());
-  kr_delegate_->set_corner_radius(20);
-  kr_delegate_->SetBackgroundColor(SkColorSetRGB(13, 21, 32));
+  kr_delegate_->set_corner_radius(18);
+  kr_delegate_->SetBackgroundColor(SkColorSetRGB(12, 19, 30));
   auto web_view = std::make_unique<KrVpnWebView>(
       browser_->GetProfile(),
       base::BindRepeating(&ToolbarView::CloseKrPanel, kr_weak_.GetWeakPtr()));
@@ -110,22 +110,22 @@ void ToolbarView::RefreshKrVpnButton() {
   if (enabled && !locked_offline) {
     kr_vpn_button_->SetText(u"● VPN");
     kr_vpn_button_->SetTooltipText(ru ? u"VPN подключён" : u"VPN connected");
-    kr_vpn_button_->SetEnabledTextColors(SkColorSetRGB(122, 255, 206));
+    kr_vpn_button_->SetEnabledTextColors(SkColorSetRGB(102, 198, 255));
     kr_vpn_button_->SetBackground(
-        views::CreateRoundedRectBackground(SkColorSetRGB(14, 62, 54), 15));
+        views::CreateRoundedRectBackground(SkColorSetARGB(30, 88, 186, 255), 14));
   } else if (locked_offline) {
     kr_vpn_button_->SetText(u"! VPN");
     kr_vpn_button_->SetTooltipText(
         ru ? u"VPN: трафик заблокирован (переподключись)" : u"VPN locked (reconnect)");
-    kr_vpn_button_->SetEnabledTextColors(SkColorSetRGB(255, 210, 128));
+    kr_vpn_button_->SetEnabledTextColors(SkColorSetRGB(255, 206, 118));
     kr_vpn_button_->SetBackground(
-        views::CreateRoundedRectBackground(SkColorSetRGB(66, 40, 18), 15));
+        views::CreateRoundedRectBackground(SkColorSetARGB(42, 245, 170, 66), 14));
   } else {
     kr_vpn_button_->SetText(u"○ VPN");
     kr_vpn_button_->SetTooltipText(ru ? u"VPN отключён" : u"VPN off");
-    kr_vpn_button_->SetEnabledTextColors(SkColorSetRGB(184, 214, 236));
+    kr_vpn_button_->SetEnabledTextColors(SkColorSetRGB(172, 194, 214));
     kr_vpn_button_->SetBackground(
-        views::CreateRoundedRectBackground(SkColorSetARGB(22, 168, 223, 245), 14));
+        views::CreateRoundedRectBackground(SK_ColorTRANSPARENT, 14));
   }
 }
 

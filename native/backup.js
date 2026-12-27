@@ -231,5 +231,6 @@ const boardBackup=(()=>{
   }
  }
  window.krOpenBackup=open
+ window.krBoardStore=boardStore
  return {seal,unseal,open}
 })()

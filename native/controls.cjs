@@ -47,8 +47,8 @@ insert(c,'void ToolbarView::Init() {',`void ToolbarView::ToggleKrControls(bool m
   }
   kr_delegate_->SetTitle(media_only ? u"Media Hunter" :
                          (ru ? u"Центр управления" : u"Control center"));
-  kr_delegate_->set_corner_radius(22);
-  kr_delegate_->SetBackgroundColor(SkColorSetRGB(27, 32, 40));
+  kr_delegate_->set_corner_radius(18);
+  kr_delegate_->SetBackgroundColor(SkColorSetRGB(12, 19, 30));
   auto* body = kr_delegate_->SetContentsView(std::make_unique<views::ScrollView>());
   body->ClipHeightTo(0, media_only ? 300 : 480);
   auto* list = body->SetContents(std::make_unique<views::View>());
@@ -91,10 +91,10 @@ insert(c,'void ToolbarView::Init() {',`void ToolbarView::ToggleKrControls(bool m
         ru ? action.title_ru : action.title_en));
     item->SetMinSize(gfx::Size(250, 36));
     item->SetHorizontalAlignment(gfx::ALIGN_CENTER);
-    item->SetEnabledTextColors(SkColorSetRGB(231, 240, 246));
-    item->SetTextColor(views::Button::STATE_HOVERED, SkColorSetRGB(168, 207, 224));
+    item->SetEnabledTextColors(SkColorSetRGB(232, 240, 248));
+    item->SetTextColor(views::Button::STATE_HOVERED, SkColorSetRGB(140, 212, 252));
     item->SetBackground(
-        views::CreateRoundedRectBackground(SkColorSetRGB(38, 46, 57), 16));
+        views::CreateRoundedRectBackground(SkColorSetRGB(20, 31, 46), 12));
   }
   ShowKrPanel();
 }

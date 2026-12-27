@@ -284,10 +284,6 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
       u"✦ KR"));`],
  ['  kr_button_->SetMinSize(gfx::Size(42, 30));',
   '  kr_button_->SetMinSize(gfx::Size(54, 30));'],
- ['  kr_button_->SetBackground(\n      views::CreateRoundedRectBackground(SkColorSetARGB(40, 168, 223, 245), 14));',
-  '  kr_button_->SetBackground(\n      views::CreateRoundedRectBackground(SkColorSetARGB(48, 168, 223, 245), 14));'],
- ['  kr_delegate_->set_corner_radius(22);\n  kr_delegate_->SetBackgroundColor(SkColorSetRGB(27, 32, 40));',
-  '  kr_delegate_->set_corner_radius(22);\n  kr_delegate_->SetBackgroundColor(SkColorSetRGB(13, 21, 32));'],
  ['  if (!browser_->GetProfile()->IsOffTheRecord() &&\n      !browser_->GetProfile()->IsChild() &&\n      chrome::IsCommandEnabled(browser_, IDC_NEW_TAB)) {\n    auto* row = list->AddChildView(std::make_unique<views::View>());',
   `  if (!browser_->GetProfile()->IsOffTheRecord() &&
       !browser_->GetProfile()->IsChild() &&
