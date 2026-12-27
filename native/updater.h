@@ -135,7 +135,7 @@
       const double last_s = prefs->FindPreference("kr.update_last_check")
                                 ? prefs->GetDouble("kr.update_last_check")
                                 : 0.0;
-      if (last_s > 0.0 && (now_s - last_s) < 6.0 * 3600.0) {
+      if (last_s > 0.0 && (now_s - last_s) < 30.0 * 60.0) {
         std::string cached_ver = prefs->FindPreference("kr.update_available_version")
                                      ? prefs->GetString("kr.update_available_version")
                                      : std::string();

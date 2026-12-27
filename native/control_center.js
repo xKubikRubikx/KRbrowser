@@ -862,15 +862,15 @@
 
    if(updState){
     toggleRow(c1,
-     L('Автоматически проверять обновления (раз в 6 ч)','Automatically check for signed updates (every 6h)'),
-     L('Тихо проверяет подписанный манифест GitHub Releases и подсвечивает кнопку «✦ KR · ↑» при выходе новой версии.','Quietly checks the signed GitHub Releases manifest and highlights "✦ KR · ↑" when a new release arrives.'),
+     L('Автоматически проверять обновления (каждые 30 мин)','Automatically check for signed updates (every 30 min)'),
+     L('Тихо проверяет подписанный манифест GitHub Releases на любом сайте и включает мигающую кнопку «↑ Обнова» в тулбаре при выходе новой версии.','Quietly checks the signed GitHub Releases manifest on any site and flashes the "↑ Update" toolbar button when a new release arrives.'),
      updState.autoCheck!==false,
      async v=>{
       const r=await netCall({op:'update-set',autoCheck:v})
       if(r&&r.ok){updState=r;setStatus(L('✓ Сохранено','✓ Saved'))}
      }
     )
-    const rU=makeEl('div',c1,'kr-cc-row')
+    const rU=makeEl('div',c1,'kr-cc-row kr-cc-row-stack')
     const iU=makeEl('div',rU,'kr-cc-row-info')
     makeEl('div',iU,'kr-cc-row-title',L('Обновления KRbrowser (подпись ECDSA P-256 + SHA-256)','KRbrowser Updates (ECDSA P-256 + SHA-256)'))
     makeEl('div',iU,'kr-cc-row-desc',L('Все релизы проверяются цифровой подписью ECDSA P-256 без фоновых служб Google Update.','All releases are verified with ECDSA P-256 signatures without Google Update background services.'))

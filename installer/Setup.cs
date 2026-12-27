@@ -16,12 +16,15 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("KRbrowser Setup")]
 [assembly: AssemblyProduct("KRbrowser")]
 [assembly: AssemblyCompany("Kubik Rubik")]
-[assembly: AssemblyVersion("3.2.4.0")]
-[assembly: AssemblyFileVersion("3.2.4.0")]
+[assembly: AssemblyVersion("3.2.5.0")]
+[assembly: AssemblyFileVersion("3.2.5.0")]
 
 internal static class Program {
     [DllImport("user32.dll")]
     private static extern bool SetProcessDPIAware();
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    internal static extern bool MoveFileEx(string lpExistingFileName, string lpNewFileName, int dwFlags);
 
     [STAThread]
     private static void Main(string[] args) {
@@ -321,6 +324,13 @@ internal sealed class SilentUpdateForm : Form {
             MessageBox.Show(this, "Не удалось завершить автообновление: " + ex.Message, "KRbrowser", MessageBoxButtons.OK, MessageBoxIcon.Error);
         } finally {
             try { if (File.Exists(msiPath)) File.Delete(msiPath); } catch { }
+            try {
+                string self = Process.GetCurrentProcess().MainModule.FileName;
+                string tmpRoot = Path.GetTempPath().TrimEnd('\\').ToLowerInvariant();
+                if (!string.IsNullOrEmpty(self) && self.ToLowerInvariant().StartsWith(tmpRoot)) {
+                    Program.MoveFileEx(self, null, 4); // MOVEFILE_DELAY_UNTIL_REBOOT fallback
+                }
+            } catch { }
             Close();
         }
     }

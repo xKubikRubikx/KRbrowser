@@ -6,12 +6,12 @@
 
 **Твой интернет. Твои правила.** · **Your Internet. Your Rules.**
 
-[![Version](https://img.shields.io/badge/Version-3.2.4-5BB6F5?style=for-the-badge)](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
+[![Version](https://img.shields.io/badge/Version-3.2.5-5BB6F5?style=for-the-badge)](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
 [![Chromium](https://img.shields.io/badge/Chromium-159.0.8154.107-1A2738?style=for-the-badge)](https://www.chromium.org/)
 [![Platform](https://img.shields.io/badge/Windows-x64-0D1520?style=for-the-badge)](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
 [![License](https://img.shields.io/badge/License-MIT-3AAFA1?style=for-the-badge)](LICENSE)
 
-[**🇷🇺 Русский**](#-русский) · [**🇬🇧 English**](#-english) · [**⬇ Скачать / Download v3.2.4**](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
+[**🇷🇺 Русский**](#-русский) · [**🇬🇧 English**](#-english) · [**⬇ Скачать / Download v3.2.5**](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
 
 <br />
 
@@ -29,13 +29,13 @@
 
 ### ⬇ Быстрая установка
 
-Перейди в [**Releases → v3.2.4**](https://github.com/xKubikRubikx/KRbrowser/releases/latest) и выбери нужный вариант:
-- **`KRbrowser-Setup-3.2.4-x64.exe`** *(рекомендуется)* — однофайловый установщик Windows x64:
+Перейди в [**Releases → v3.2.5**](https://github.com/xKubikRubikx/KRbrowser/releases/latest) и выбери нужный вариант:
+- **`KRbrowser-Setup-3.2.5-x64.exe`** *(рекомендуется)* — однофайловый установщик Windows x64:
   - не требует прав администратора;
   - сохраняет все данные (`Data`), закладки, табло, авторизации и VPN при обновлении поверх старой версии;
   - не меняет браузер по умолчанию без твоего согласия;
   - поддерживает выбор папки и чистое удаление через Windows.
-- **`KRbrowser-Portable-3.2.4-x64.zip`** — портативная версия (профиль хранится в папке `Data` рядом с `KRbrowser.exe`).
+- **`KRbrowser-Portable-3.2.5-x64.zip`** — портативная версия (профиль хранится в папке `Data` рядом с `KRbrowser.exe`).
 
 > [!NOTE]
 > При первом запуске Windows SmartScreen может показать «Неизвестный издатель», так как сборка не подписана платным коммерческим EV-сертификатом Windows (самоподписанные сертификаты в систему намеренно не ставятся). Нажми **«Подробнее» → «Выполнить в любом случае»**. Проверить подлинность файлов всегда можно по [SHA256.txt](https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/SHA256.txt).
@@ -122,10 +122,10 @@
 
 ### 🔄 Обновления прямо с GitHub (ECDSA P-256 + SHA-256)
 
-KRbrowser никогда не ставит обновления втихую — все релизы защищены криптографической подписью **ECDSA P-256** (BoringSSL) + проверкой **SHA-256**. При выходе новой подписанной версии браузер тихо (раз в 6 часов, отключаемо в «О KRbrowser») проверяет манифест GitHub Releases и красиво подсвечивает обновление: кнопка **`✦ KR · ↑`** в тулбаре, пилюля **`↑ Обнова`** на стартовой и светящаяся точка в «О KRbrowser».
+KRbrowser никогда не ставит обновления втихую — все релизы защищены криптографической подписью **ECDSA P-256** (BoringSSL) + проверкой **SHA-256**. При выходе новой подписанной версии браузер тихо (при запуске и каждые 30 минут на любом сайте, отключаемо в «О KRbrowser») проверяет манифест GitHub Releases и включает **мягко мигающую кнопку `↑ Обнова`** прямо в верхнем тулбаре (видна на любом сайте!).
 
-1. Нажми на **`↑ Обнова`** / **`✦ KR · ↑`** или открой **`kr://settings`** → **«О KRbrowser»**.
-2. Нажми **«↻ Обновить и перезапустить»** — браузер сам скачает установщик с живым прогрессом, проверит цифровую подпись **ECDSA P-256** и **SHA-256**, тихо обновится поверх (сохранив все данные, пароли, закладки, табло и VPN) и откроется обратно автоматически. *(Также всегда доступна кнопка ручного скачивания `.exe`.)*
+1. Нажми на мигающую **`↑ Обнова`** в тулбаре или открой **`kr://settings`** → **«О KRbrowser»**.
+2. Нажми **«↻ Обновить и перезапустить»** — браузер сам скачает установщик в `%TEMP%` с живым прогрессом, проверит цифровую подпись **ECDSA P-256** и **SHA-256**, тихо обновится поверх (сохранив все данные, пароли, закладки, табло и VPN), откроется обратно и сам удалит временные файлы после запуска! *(Также всегда доступна кнопка ручного скачивания `.exe`.)*
 3. Для портативной сборки безопасное атомарное обновление с откатом и сохранением `Data` выполняется командой:
    ```powershell
    pwsh -NoProfile -ExecutionPolicy Bypass -File native\update-apply.ps1 `
@@ -145,9 +145,9 @@ Zero Google telemetry, no forced browser accounts, no ads, and no AI clutter in 
 
 ### ⬇ Quick Download
 
-Head to [**Releases → v3.2.4**](https://github.com/xKubikRubikx/KRbrowser/releases/latest):
-- **`KRbrowser-Setup-3.2.4-x64.exe`** *(recommended)* — single-file Windows x64 installer (no admin rights required, preserves your `Data` profile on upgrades, never hijacks default browser, supports custom install folder and clean uninstall).
-- **`KRbrowser-Portable-3.2.4-x64.zip`** — portable build with self-contained `Data` folder next to `KRbrowser.exe`.
+Head to [**Releases → v3.2.5**](https://github.com/xKubikRubikx/KRbrowser/releases/latest):
+- **`KRbrowser-Setup-3.2.5-x64.exe`** *(recommended)* — single-file Windows x64 installer (no admin rights required, preserves your `Data` profile on upgrades, never hijacks default browser, supports custom install folder and clean uninstall).
+- **`KRbrowser-Portable-3.2.5-x64.zip`** — portable build with self-contained `Data` folder next to `KRbrowser.exe`.
 
 > [!NOTE]
 > Binaries are not signed with a commercial Authenticode EV certificate (self-signed certificates are intentionally never installed into Windows), so Windows SmartScreen may show an "Unknown publisher" prompt on first launch. Always verify downloads against [SHA256.txt](https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/SHA256.txt).

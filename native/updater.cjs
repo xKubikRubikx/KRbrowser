@@ -28,6 +28,26 @@ const updaterCode=fs.readFileSync(path.join(__dirname,'updater.h'),'utf8')
  .replace('// KR_UPDATE_PUBKEY_DATA',()=>pubKeyHeader)
  .replaceAll('__KR_VERSION__',krVersion)
 
+const tbPubKeyHeader=pubKeyHeader.replace('kKrUpdatePubKeyDer','kKrTbUpdatePubKeyDer')
+const tbUpdateCode=fs.readFileSync(path.join(__dirname,'toolbar_update.h'),'utf8')
+ .replaceAll('\r\n','\n')
+ .replace('// KR_TB_UPDATE_PUBKEY_DATA',()=>tbPubKeyHeader)
+ .replaceAll('__KR_VERSION__',krVersion)
+
+edit('chrome/browser/ui/views/toolbar/BUILD.gn',[
+ ['    "//components/apps/link_capturing",\n    "//components/bookmarks/browser",\n    "//components/prefs",',
+  '    "//components/apps/link_capturing",\n    "//components/bookmarks/browser",\n    "//components/prefs",\n    "//crypto",']
+])
+
+edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
+ ['#include "chrome/browser/ui/views/toolbar/toolbar_view.h"',
+  '#include "chrome/browser/ui/views/toolbar/toolbar_view.h"\n#include "base/base64.h"\n#include "base/files/file_enumerator.h"\n#include "base/files/file_util.h"\n#include "crypto/keypair.h"\n#include "crypto/sign.h"'],
+ ['void ToolbarView::RefreshKrMedia() {',
+  tbUpdateCode+'\nvoid ToolbarView::RefreshKrMedia() {'],
+ ['  kr_button_ = AddChildView(std::make_unique<views::LabelButton>(',
+  '  if (!browser_->GetProfile()->IsOffTheRecord() && !browser_->GetProfile()->IsChild()) {\n    AddChildView(std::make_unique<KrUpdatePillButton>(browser_));\n  }\n  kr_button_ = AddChildView(std::make_unique<views::LabelButton>(']
+])
+
 edit('chrome/browser/ui/webui/new_tab_page_third_party/kr_network.cc',[
  ['#include "base/values.h"',
   '#include "base/base64.h"\n#include "base/files/file.h"\n#include "base/files/file_util.h"\n#include "base/path_service.h"\n#include "base/process/launch.h"\n#include "base/strings/string_number_conversions.h"\n#include "base/uuid.h"\n#include "base/values.h"\n#include "base/win/registry.h"\n#include "chrome/browser/lifetime/application_lifetime.h"\n#include "crypto/hash.h"\n#include "crypto/keypair.h"\n#include "crypto/sign.h"\n#include "services/network/public/mojom/url_response_head.mojom.h"'],

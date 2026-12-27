@@ -353,6 +353,40 @@
     activeVideo = null;
   }
 
+  function isPointOccluded(video, px, py) {
+    if (px < 0 || py < 0 || px > window.innerWidth || py > window.innerHeight) return true;
+    const stack = document.elementsFromPoint(px, py);
+    if (!stack || !stack.length) return false;
+    // Climb up to a small player wrapper (up to 4 levels, while it only wraps this single video)
+    let playerRoot = video.parentElement;
+    for (let i = 0; i < 4 && playerRoot && playerRoot !== document.body; i++) {
+      if (playerRoot.getElementsByTagName('video').length > 1) break;
+      const pr = playerRoot.getBoundingClientRect();
+      const vr = video.getBoundingClientRect();
+      if (pr.width > vr.width * 1.4 + 120 || pr.height > vr.height * 1.4 + 120) break;
+      playerRoot = playerRoot.parentElement;
+    }
+    for (let i = 0; i < stack.length; i++) {
+      const el = stack[i];
+      if (el === video) return false;
+      if (el === host) continue;
+      if (el.contains(video)) continue; // ancestor of video
+      if (playerRoot && playerRoot !== document.body && playerRoot.contains(el)) continue; // own player controls
+      // Foreign element sitting above the video (modal dialog, roulette popup, sticky header, etc.)
+      if (el.closest('dialog,[role="dialog"],[aria-modal="true"]')) return true;
+      try {
+        const cs = getComputedStyle(el);
+        if (cs.pointerEvents === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.05) continue;
+        if (cs.position === 'fixed' || cs.position === 'sticky') return true;
+        if (cs.backdropFilter && cs.backdropFilter !== 'none') return true;
+        const bg = cs.backgroundColor || '';
+        const m = bg.match(/rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+(?:\s*,\s*([\d.]+))?\s*\)/);
+        if (m && (m[1] === undefined || parseFloat(m[1]) > 0.08)) return true;
+      } catch {}
+    }
+    return false;
+  }
+
   function findVideoAtPoint(x, y) {
     const vids = document.getElementsByTagName('video');
     let best = null, bestArea = Infinity;
@@ -361,6 +395,10 @@
       const r = v.getBoundingClientRect();
       if (r.width < 150 || r.height < 85) continue;
       if (x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 8 && y <= r.bottom + 8) {
+        if (isPointOccluded(v, x, y)) continue;
+        const btnX = Math.max(8, Math.min(window.innerWidth - 20, r.right - 22));
+        const btnY = Math.max(8, Math.min(window.innerHeight - 20, r.top + 22));
+        if (isPointOccluded(v, btnX, btnY)) continue;
         const area = r.width * r.height;
         if (area < bestArea) { best = v; bestArea = area; }
       }
