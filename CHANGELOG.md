@@ -166,5 +166,5 @@
   - **4.3 Безопасное обновление (`native/update-apply.ps1`)**: обе стадии замены файлов защищены общим блоком отката, исключено перемещение/удаление посторонних пользовательских файлов, добавлена защита от случайного понижения версии (downgrade guard) при сохранении `Data` и проверки ECDSA P-256 + SHA-256.
   - **4.4–4.5 Документация, установщик и тесты**: обновлён `native/preview.txt` (→ `README.txt` 3.2.0), `README.md`, `KNOWN_ISSUES.md`, установщик Orbital Glass (`installer/Setup.cs`, `installer/art.ps1`) и автотесты (`native/translate-test.cjs`, `native/panel-uia.ps1`, `native/portable-test.cjs`).
 - **Релизные артефакты (`dist/`)**:
-  - `KRbrowser-Setup-3.2.0-x64.exe` (266.8 MiB, `FileVersion 3.2.0.0`, SHA-256 `B57965AE771D9089EDCFD7A076B8D2282061A9899749B68F09A04DA1086A84E9`)
-  - `KRbrowser-Portable-3.2.0-x64.zip` (`FileVersion 3.2.0.0`, SHA-256 `252E066EE87D1D73BDF776D917F416A6E4B9462327A5A1068A341EAF5B7042EE`)
+  - `KRbrowser-Setup-3.2.0-x64.exe` (266.8 MiB, `FileVersion 3.2.0.0`, SHA-256 `39FE95DC747896D999C8AF3B41FFCD512B7F3E171D199CAFB130D7DDFDA4C5E0`)
+  - `KRbrowser-Portable-3.2.0-x64.zip` (`FileVersion 3.2.0.0`, SHA-256 `031BCB547107164057240169FC377EAF7E599365249189A5712521AF64E0B41A`)

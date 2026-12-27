@@ -1,5 +1,7 @@
   // KR_UPDATE_PUBKEY_DATA
   static constexpr const char* kKrCurrentVersion = "__KR_VERSION__";
+  static constexpr const char* kKrDefaultUpdateManifest =
+      "https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/update-manifest.json";
 
   static std::array<int, 3> ParseSemver(std::string_view v) {
     std::array<int, 3> out{0, 0, 0};
@@ -53,12 +55,14 @@
         return Reply(token, Error("bad-url"));
       prefs->SetString("kr.update_manifest", *url);
     }
+    std::string cur_url = prefs->GetString("kr.update_manifest");
+    if (cur_url.empty()) cur_url = kKrDefaultUpdateManifest;
     base::DictValue out;
     out.Set("ok", true);
     out.Set("current", kKrCurrentVersion);
     out.Set("chromium", "159.0.8154.107");
     out.Set("sigAlg", "ECDSA-P256-SHA256");
-    out.Set("url", prefs->GetString("kr.update_manifest"));
+    out.Set("url", cur_url);
     Reply(token, std::move(out));
   }
 
@@ -66,14 +70,15 @@
     auto* prefs = profile->GetPrefs();
     if (!prefs || !prefs->FindPreference("kr.update_manifest"))
       return Reply(token, Error("unavailable"));
-    const auto url = prefs->GetString("kr.update_manifest");
+    std::string url = prefs->GetString("kr.update_manifest");
+    if (url.empty()) url = kKrDefaultUpdateManifest;
     if (!ValidUpdateUrl(url)) return Reply(token, Error("no-manifest"));
     update_loader_.reset();
     auto req = std::make_unique<network::ResourceRequest>();
     req->url = GURL(url);
     req->method = "GET";
     req->credentials_mode = network::mojom::CredentialsMode::kOmit;
-    req->redirect_mode = network::mojom::RedirectMode::kError;
+    req->redirect_mode = network::mojom::RedirectMode::kFollow;
     req->load_flags = net::LOAD_DISABLE_CACHE;
     static constexpr net::NetworkTrafficAnnotationTag traffic =
         net::DefineNetworkTrafficAnnotation("kr_update_check", R"(
@@ -133,6 +138,8 @@
     out.Set("available", available);
     out.Set("sha256", upper_sha);
     out.Set("url", *dl);
+    if (const auto* setup = d.FindString("setupUrl"); setup && ValidUpdateUrl(*setup))
+      out.Set("setupUrl", *setup);
     if (const auto* notes = d.FindString("notes"); notes && notes->size() <= 4096)
       out.Set("notes", *notes);
     if (const auto* chr = d.FindString("chromium"); chr && chr->size() <= 64)

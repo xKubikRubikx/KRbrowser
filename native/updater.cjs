@@ -15,7 +15,7 @@ function edit(name,changes){
 
 edit('chrome/browser/net/profile_network_context_service.cc',[
  ['  registry->RegisterDictionaryPref("kr.video_translate");',
-  '  registry->RegisterDictionaryPref("kr.video_translate");\n  registry->RegisterStringPref("kr.update_manifest", "");']
+  '  registry->RegisterDictionaryPref("kr.video_translate");\n  registry->RegisterStringPref("kr.update_manifest", "https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/update-manifest.json");']
 ])
 
 edit('chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn',[

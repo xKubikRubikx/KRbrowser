@@ -851,6 +851,12 @@
        updPill.className='kr-cc-pill ok'
        updPill.textContent=L('Доступна ','Available: ')+r.version
        setStatus(L('Доступна подписанная версия ','Signed update available: ')+r.version+' (ECDSA P-256 ✓)')
+       const dlTarget=r.setupUrl||r.url
+       if(dlTarget&&!uBtns.querySelector('.kr-upd-dl')){
+        const bDl=makeEl('button',uBtns,'kr-cc-btn primary kr-upd-dl',L('⬇ Скачать установщик ','⬇ Download Setup ')+r.version)
+        bDl.type='button'
+        bDl.onclick=()=>window.open(dlTarget,'_blank','noopener')
+       }
       }else{
        updPill.className='kr-cc-pill ok'
        updPill.textContent=L('✓ Актуальная (','✓ Up to date (')+r.current+')'

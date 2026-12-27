@@ -159,7 +159,8 @@ work/msi070.log проверил 281 файл и 2 ярлыка. MSI SHA256 A7CA
 - Масштабирование Windows DPI `100%`, `125%`, `150%`: Новая вкладка, первая плитка «Первый сайт» (`scrollWidth=71 <= clientWidth=71`, 0 обрезки), табло на 100 плиток (`kr-dense-board`, 0 горизонтального скролла) и Центр управления — PASS.
 - 3D-миры и авто-акцент: `planets.bin` (1 117 713 байт) загружен оффлайн через XHR, авто-акцент Марса (`#D97A54`) и Сатурна (`#D8A95A`) подтверждён, 3 уровня качества графики видны в Персонализации, сняты и визуально проверены все 8 скриншотов собранного окна (`Земля`, `Марс`, `Сатурн`, `Чёрная дыра`, `4 вкладки + 100 сайтов`, `Персонализация`, `VPN`, `Меню управления KR`) — PASS.
 - Стабильность и безопасность: `chrome://gpu` (аппаратное ускорение активно), `chrome://sandbox` (песочница активна), 0 остаточных процессов `chrome.exe` после закрытия — PASS.
-- Упаковка и аудит 3.2.0:
-  - `KRbrowser-Portable-3.2.0-x64.zip` (`252E066EE87D1D73BDF776D917F416A6E4B9462327A5A1068A341EAF5B7042EE`), `KRbrowser.exe` FileVersion `3.2.0.0`, `README.txt` актуализирован под `3.2.0 Orbital Glass Final`.
-  - MSI audit (`B39D53C588C86CE7FA2F125AD2AA21FD25B007D93165CE988AF428F460370D25`): 280 файлов, все хеши, `perUser`, 2 ярлыка.
-  - `dist/KRbrowser-Setup-3.2.0-x64.exe` (266.8 MiB, `B57965AE771D9089EDCFD7A076B8D2282061A9899749B68F09A04DA1086A84E9`, FileVersion `3.2.0.0`).
+- Упаковка и аудит 3.2.0 (со встроенным GitHub-обновлятором):
+  - `KRbrowser-Portable-3.2.0-x64.zip` (`031BCB547107164057240169FC377EAF7E599365249189A5712521AF64E0B41A`), `KRbrowser.exe` FileVersion `3.2.0.0`, `README.txt` актуализирован под `3.2.0 Orbital Glass Final`.
+  - MSI audit (`AA700B4B99655556841BB65F02C0CECC39555F6F299004D1CA68D1A9B846BBF3`): 280 файлов, все хеши, `perUser`, 2 ярлыка.
+  - `dist/KRbrowser-Setup-3.2.0-x64.exe` (266.8 MiB, `39FE95DC747896D999C8AF3B41FFCD512B7F3E171D199CAFB130D7DDFDA4C5E0`, FileVersion `3.2.0.0`).
+  - Живой тест кнопки «Проверить обновления» на чистом профиле к `https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/update-manifest.json` (редиректы GitHub + ECDSA P-256 BoringSSL) — `✓ Установлена актуальная версия 3.2.0` PASS.

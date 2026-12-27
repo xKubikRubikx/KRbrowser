@@ -120,16 +120,11 @@
 
 ### 🔄 Обновления прямо с GitHub (ECDSA P-256 + SHA-256)
 
-KRbrowser никогда не качает и не ставит обновления втихую — проверка запускается только вручную и защищена криптографической подписью **ECDSA P-256** (BoringSSL) + проверкой **SHA-256**.
+KRbrowser никогда не качает и не ставит обновления втихую — проверка запускается по нажатию кнопки и защищена криптографической подписью **ECDSA P-256** (BoringSSL) + проверкой **SHA-256**. Адрес официальных релизов на GitHub уже встроен в браузер по умолчанию:
 
-Чтобы проверять новые версии прямо из этого репозитория:
-1. Открой **`kr://settings`** → **«О KRbrowser»** → **«Настроить и проверить файл»**.
-2. Укажи URL манифеста обновлений:
-   ```text
-   https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/update-manifest.json
-   ```
-3. Нажми **«Проверить обновления»** — когда выйдет `3.2.1` или `3.3.0`, браузер проверит цифровую подпись и сообщит о новой версии.
-4. Для портативной сборки безопасное атомарное обновление с откатом и сохранением `Data` выполняется командой:
+1. Открой **`kr://settings`** → **«О KRbrowser»** → нажми **«Проверить обновления»**.
+2. Если вышла новая версия (`3.2.1`, `3.3.0` и т.д.), браузер проверит цифровую подпись и покажет кнопку **«⬇ Скачать установщик»** — достаточно запустить его поверх старой версии (все данные, пароли, закладки, табло и VPN сохранятся).
+3. Для портативной сборки безопасное атомарное обновление с откатом и сохранением `Data` выполняется командой:
    ```powershell
    pwsh -NoProfile -ExecutionPolicy Bypass -File native\update-apply.ps1 `
      -InstallDir "C:\Path\To\KRbrowser" `
@@ -164,11 +159,7 @@ Head to [**Releases → v3.2.0**](https://github.com/xKubikRubikx/KRbrowser/rele
 - **Native Privacy & Ad Blocking:** **KR Privacy Shield** directly in Blink/Chromium (3 tiers + per-site exceptions, deterministic per-site Canvas/Audio/WebGL farbling keeping GPU & WebRTC calls working, hardware/font standardization, `Sec-GPC: 1`) + **KRShield** native network blocker (97,073 EasyList/EasyPrivacy domains + Blink cosmetics). Google telemetry, browser sign-in, Chrome AI, and post-exit background processes are disabled while keeping Chromium sandbox, Safe Browsing, TLS checks, and full access to Google sites & Chrome Web Store.
 - **Media Hunter & Translators:** Floating **`↓ Скачать`** Glass pill on every `<video>` in social feeds (closed Shadow DOM, per-document 128-bit nonce, direct MP4/WebM or `yt-dlp` + `FFmpeg` with Job Object cleanup & VPN routing) + toolbar `↓ HD`; **instant 1-click text selection translation** (up to 2000 chars, UTF-8-safe chunking without truncation on fallback, service indicator, toggleable MyMemory fallback, editable replacement with `Ctrl+Z`); and built-in **video voice-over translation (`文A`)**.
 - **Encrypted Backups (`KRBOARD2`) & Auto-Import:** AES-256-GCM + PBKDF2 (600,000 iterations) covering Speed Dial, bookmarks, tabs, history (up to 60,000 entries), rules, audio/theme/privacy settings with explicit opt-in guards for custom CA roots and translation providers; privacy-safe per-profile import from Yandex Browser, Chrome, Edge, Brave, and Opera.
-- **Signed On-Demand Updates (ECDSA P-256 + SHA-256):** Point KRbrowser's updater (`kr://settings` → About) to:
-  ```text
-  https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/update-manifest.json
-  ```
-  Verified via BoringSSL ECDSA P-256 (`native/updater_pubkey.pem`) with atomic two-stage rollback and downgrade protection (`native/update-apply.ps1`).
+- **Signed On-Demand Updates (ECDSA P-256 + SHA-256):** Pre-configured to check this GitHub Releases feed out of the box (`kr://settings` → About → **Check updates**) with BoringSSL ECDSA P-256 verification, 1-click installer download, and atomic rollback (`native/update-apply.ps1`).
 
 ---
 
