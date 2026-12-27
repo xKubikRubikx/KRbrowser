@@ -23,25 +23,71 @@
   })
  }
 
+ const SVG_NS='http://www.w3.org/2000/svg'
+ function makeSvg(size,specs,stroke='currentColor',sw='1.6'){
+  const s=document.createElementNS(SVG_NS,'svg')
+  s.setAttribute('viewBox','0 0 24 24');s.setAttribute('width',String(size));s.setAttribute('height',String(size))
+  s.setAttribute('fill','none');s.setAttribute('stroke',stroke);s.setAttribute('stroke-width',sw)
+  s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round')
+  s.setAttribute('aria-hidden','true')
+  for(const [tag,attrs] of specs){
+   const n=document.createElementNS(SVG_NS,tag)
+   for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v)
+   s.appendChild(n)
+  }
+  return s
+ }
+ function makeCubeSvg(size){
+  const s=document.createElementNS(SVG_NS,'svg')
+  s.setAttribute('viewBox','0 0 32 32');s.setAttribute('width',String(size));s.setAttribute('height',String(size))
+  s.setAttribute('aria-hidden','true')
+  const mk=(tag,attrs)=>{const n=document.createElementNS(SVG_NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n}
+  s.append(
+   mk('polygon',{points:'16,3 28,9.5 16,16 4,9.5',fill:'#DCEAF6'}),
+   mk('polygon',{points:'4,9.5 16,16 16,29 4,22.5',fill:'#7E93A8'}),
+   mk('polygon',{points:'28,9.5 28,22.5 16,29 16,16',fill:'#273649'}),
+   mk('path',{d:'M16,3 L28,9.5 L28,22.5 L16,29 L4,22.5 L4,9.5 Z M16,16 L16,29 M16,16 L28,9.5 M16,16 L4,9.5',fill:'none',stroke:'rgba(225,244,255,0.6)','stroke-width':'1.1','stroke-linejoin':'round'})
+  )
+  return s
+ }
+ const SVG_ICONS={
+  profile:[['circle',{cx:'12',cy:'8',r:'4'}],['path',{d:'M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6'}]],
+  appearance:[['path',{d:'M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z'}]],
+  tabs:[['rect',{x:'3',y:'4',width:'18',height:'16',rx:'2.5'}],['path',{d:'M3 9h18M10 4v5'}]],
+  privacy:[['path',{d:'M12 3l7 3v5c0 4.6-3 8.5-7 10-4-1.5-7-5.4-7-10V6l7-3z'}]],
+  vpn:[['circle',{cx:'12',cy:'12',r:'2.2'}],['path',{d:'M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.5 5.5a9.2 9.2 0 0 0 0 13M18.5 5.5a9.2 9.2 0 0 1 0 13'}]],
+  performance:[['path',{d:'M13 2L4 14h7l-1 8 10-12h-7l0-8z'}]],
+  passwords:[['circle',{cx:'8',cy:'12',r:'3.5'}],['path',{d:'M11.5 12H21M17 12v3M20 12v2.5'}]],
+  search:[['circle',{cx:'10.5',cy:'10.5',r:'6.5'}],['path',{d:'M15.5 15.5L21 21'}]],
+  languages:[['circle',{cx:'12',cy:'12',r:'9'}],['path',{d:'M3.6 9h16.8M3.6 15h16.8M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18'}]],
+  downloads:[['path',{d:'M12 4v11m0 0l-4-4m4 4l4-4M4 19h16'}]],
+  extensions:[['path',{d:'M14 4a2 2 0 1 1 4 0v2h2v5h-2a2 2 0 1 0 0 4h2v5H4v-5h2a2 2 0 1 0 0-4H4V6h5V4a2 2 0 1 1 4 0v2h1z'}]],
+  import:[['path',{d:'M4 17l4 4 4-4M8 21V7M20 7l-4-4-4 4M16 3v14'}]],
+  system:[['circle',{cx:'12',cy:'12',r:'3'}],['path',{d:'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'}]],
+  about:[['circle',{cx:'12',cy:'12',r:'9'}],['path',{d:'M12 16v-4M12 8h.01'}]]
+ }
+
  const CATEGORIES=[
-  {id:'profile',ico:'◉',ru:'Профиль и данные',en:'Profile & Data',kw:'профиль аккаунт google локальный данные профиль очистить'},
-  {id:'appearance',ico:'✦',ru:'Персонализация',en:'Personalization',kw:'тема планеты земля марс солнце сингулярность снег весна лето осень зима закладки панель цвета'},
-  {id:'tabs',ico:'▤',ru:'Вкладки и пространство',en:'Tabs & Workspace',kw:'вкладки запуск восстановить стартовая табло плитки анимации'},
-  {id:'privacy',ico:'◈',ru:'Конфиденциальность и защита',en:'Privacy & Security',kw:'безопасность защита приватность щит cookie safe browsing фишинг телеметрия фингерпринт'},
-  {id:'vpn',ico:'◎',ru:'VPN и сеть',en:'VPN & Network',kw:'vpn прокси подписка серверы страны dns doh нуц минцифры сеть'},
-  {id:'performance',ico:'◈',ru:'Производительность и память',en:'Performance & Memory',kw:'память выгрузка вкладок ускорение оптимизация производительность анимации'},
-  {id:'passwords',ico:'⚿',ru:'Пароли и автозаполнение',en:'Passwords & Autofill',kw:'пароли логины csv автозаполнение карты cvc менеджер паролей'},
-  {id:'search',ico:'⌕',ru:'Поиск и перевод',en:'Search & Translate',kw:'поиск яндекс google duckduckgo перевод видео переводчик vot'},
-  {id:'languages',ico:'文',ru:'Языки',en:'Languages',kw:'язык русский english локаль перевод'},
-  {id:'downloads',ico:'↓',ru:'Загрузки',en:'Downloads',kw:'загрузки скачать папка сохранять exe msi'},
-  {id:'extensions',ico:'❖',ru:'Расширения',en:'Extensions',kw:'расширения плагины chrome web store магазин'},
-  {id:'system',ico:'⚙',ru:'Системные настройки',en:'System',kw:'система gpu аппаратное ускорение фоновые процессы флаги движок'},
-  {id:'import',ico:'⇄',ru:'Импорт и экспорт данных',en:'Import & Export',kw:'импорт перенос яндекс chrome edge табло закладки история резервная копия'},
-  {id:'about',ico:'✦',ru:'О KRbrowser',en:'About KRbrowser',kw:'о браузере версия обновление лицензия chromium открытый код аудит google'}
+  {id:'profile',ru:'Профиль',en:'Profile',kw:'профиль аккаунт google локальный данные очистить'},
+  {id:'appearance',ru:'Персонализация',en:'Personalization',kw:'тема планеты земля марс сатурн затмение солнце сингулярность акцент прозрачность анимация фон закладки цвета'},
+  {id:'tabs',ru:'Вкладки',en:'Tabs',kw:'вкладки запуск восстановить стартовая табло плитки анимации'},
+  {id:'privacy',ru:'Приватность',en:'Privacy',kw:'безопасность защита приватность щит cookie safe browsing фишинг телеметрия фингерпринт'},
+  {id:'vpn',ru:'VPN и сеть',en:'VPN & Network',kw:'vpn прокси подписка серверы страны dns doh нуц минцифры сеть'},
+  {id:'downloads',ru:'Загрузки',en:'Downloads',kw:'загрузки скачать папка сохранять exe msi'},
+  {id:'extensions',ru:'Расширения',en:'Extensions',kw:'расширения плагины chrome web store магазин'},
+  {id:'system',ru:'Система',en:'System',kw:'система gpu аппаратное ускорение фоновые процессы флаги движок'},
+  {id:'performance',ru:'Память и ускорение',en:'Performance',kw:'память выгрузка вкладок ускорение оптимизация производительность анимации'},
+  {id:'passwords',ru:'Пароли и формы',en:'Passwords',kw:'пароли логины csv автозаполнение карты cvc менеджер паролей'},
+  {id:'search',ru:'Поиск и перевод',en:'Search & Translate',kw:'поиск яндекс google duckduckgo перевод видео переводчик vot'},
+  {id:'languages',ru:'Языки',en:'Languages',kw:'язык русский english локаль перевод'},
+  {id:'import',ru:'Импорт и копии',en:'Import & Backup',kw:'импорт перенос яндекс chrome edge табло закладки история резервная копия'},
+  {id:'about',ru:'О KRbrowser',en:'About KRbrowser',kw:'о браузере версия обновление лицензия chromium открытый код аудит google'}
  ]
 
- let root=null,navEl=null,bodyEl=null,statusEl=null,searchEl=null
- let activeCat='profile',query='',state={},vpnInfo={status:null,count:0,subs:0},perfState=null,updState=null
+ let root=null,navEl=null,bodyEl=null,statusEl=null,searchEl=null,heroRaf=0
+ let activeCat='appearance',query='',state={},vpnInfo={status:null,count:0,subs:0},perfState=null,updState=null
+
+ function stopHeroAnim(){if(heroRaf){cancelAnimationFrame(heroRaf);heroRaf=0}}
 
  function setStatus(msg){
   if(!statusEl)return
@@ -184,65 +230,224 @@
 
   if(catId==='appearance'){
    const atmo=window.krAtmosphere
-   const cfg=atmo?atmo.get():{mode:'singularity',season:'auto',intensity:80,paused:false}
-   const c1=card(wrap,L('Космические миры стартовой страницы','Start Page Cosmic Worlds'))
-   const grid=makeEl('div',c1,'kr-cc-worlds')
-   const worlds=[
-    ['singularity',L('Сингулярность','Singularity'),L('Чёрная дыра','Black hole')],
-    ['earth',L('Земля','Earth'),L('Орбита и океаны','Orbit & oceans')],
-    ['mars',L('Марс','Mars'),L('Красная планета','Red planet')],
-    ['sun',L('Солнце','Sun'),L('Солнечная корона','Solar corona')],
-    ['frozen',L('Ледяной космос','Frozen Space'),L('Мороз и иней','Frost & ice')],
-    ['deep',L('Глубокий космос','Deep Space'),L('Звёздная даль','Starfield')],
-    ['minimal',L('Минимал','Minimal'),L('Статичный фон','Static dark')]
-   ]
-   for(const [id,t,d] of worlds){
-    const b=makeEl('button',grid,'kr-cc-world'+(cfg.mode===id?' active':''))
-    b.type='button'
-    makeEl('strong',b,'',t);makeEl('span',b,'',d)
-    b.onclick=()=>{
-     atmo&&atmo.setMode(id)
-     grid.querySelectorAll('.kr-cc-world').forEach(x=>x.classList.remove('active'))
-     b.classList.add('active')
-     setStatus(L('✓ Выбран мир: ','✓ World: ')+t)
+   const cfg=atmo?atmo.get():{mode:'earth',season:'off',noAnim:false,accent:'#5BB6F5',opacity:60,compact:false}
+   const worldNames={
+    earth:L('Земля','Earth'),mars:L('Марс','Mars'),saturn:L('Сатурн','Saturn'),
+    eclipse:L('Затмение','Eclipse'),singularity:L('Сингулярность','Singularity'),
+    sun:L('Солнце','Sun'),frozen:L('Морозный космос','Frozen Space'),
+    deep:L('Глубокий космос','Deep Space'),minimal:L('Статичный фон','Minimal Static')
+   }
+   const customBgMatch=(document.body.style.backgroundImage||'').match(/url\(["']?(data:image\/[^"')]+)["']?\)/)
+   let customBgUrl=customBgMatch?customBgMatch[1]:''
+
+   // Hidden image picker for "Сменить фон" / "+ Свой фон"
+   const bgInput=document.createElement('input')
+   bgInput.type='file';bgInput.accept='image/png,image/jpeg,image/webp';bgInput.hidden=true
+   wrap.appendChild(bgInput)
+   bgInput.onchange=async()=>{
+    const f=bgInput.files&&bgInput.files[0]
+    if(!f||f.size>8*1024*1024){setStatus(L('Файл слишком большой (макс. 8 МБ)','File too large (max 8 MB)'));return}
+    const r=new FileReader()
+    r.onload=async()=>{
+     const url=String(r.result||'')
+     if(!/^data:image\/(png|jpeg|webp);base64,/.test(url))return
+     customBgUrl=url
+     if(window.krBoardStore&&typeof window.krBoardStore.set==='function'){
+      await window.krBoardStore.set({bg:url})
+     }else{
+      document.body.style.backgroundImage=`url("${url}")`
+      document.body.style.backgroundSize='cover'
+      document.body.style.backgroundPosition='center'
+     }
+     atmo&&atmo.sync&&atmo.sync()
+     setStatus(L('✓ Установлен свой фон','✓ Custom background applied'))
+     render()
+    }
+    r.readAsDataURL(f)
+   }
+
+   // 1. Live Hero Preview Banner matching 02-Personalization.png
+   const hero=makeEl('div',wrap,'kr-pers-hero')
+   const heroCanvas=makeEl('canvas',hero,'kr-pers-hero-canvas')
+   heroCanvas.width=860;heroCanvas.height=220
+   if(customBgUrl){
+    const img=makeEl('img',hero,'kr-pers-hero-img')
+    img.src=customBgUrl;heroCanvas.style.display='none'
+   }
+   const heroOverlay=makeEl('div',hero,'kr-pers-hero-overlay')
+   const heroTitle=makeEl('h3',heroOverlay,'kr-pers-hero-title',customBgUrl?L('Свой фон','Custom background'):(worldNames[cfg.mode]||worldNames.earth))
+   const heroActs=makeEl('div',heroOverlay,'kr-pers-hero-actions')
+   const changeBtn=makeEl('button',heroActs,'kr-pers-hero-btn')
+   changeBtn.type='button'
+   changeBtn.append(
+    makeSvg(15,[['rect',{x:'3',y:'5',width:'18',height:'14',rx:'2'}],['circle',{cx:'8.5',cy:'10',r:'1.5'}],['path',{d:'M21 15l-5-5L5 19'}]]),
+    document.createTextNode(L('Сменить фон','Change background'))
+   )
+   changeBtn.onclick=()=>bgInput.click()
+   if(customBgUrl){
+    const clrBtn=makeEl('button',heroActs,'kr-pers-hero-btn',L('Вернуть планету','Back to planet'))
+    clrBtn.type='button'
+    clrBtn.onclick=async()=>{
+     customBgUrl=''
+     if(window.krBoardStore&&typeof window.krBoardStore.set==='function')await window.krBoardStore.set({bg:''})
+     document.body.style.backgroundImage=''
+     atmo&&atmo.sync&&atmo.sync()
+     setStatus(L('✓ Возвращена орбитальная сцена','✓ Orbital world restored'))
+     render()
     }
    }
 
-   const c2=card(wrap,L('Сезонные эффекты по календарю','Calendar Seasonal Effects'))
+   // Live hero preview render loop (respects Animation toggle & pauses when hidden/closed)
+   let heroT=0,heroLast=performance.now()
+   function paintHero(now){
+    heroRaf=0
+    if(!root||root.hidden||activeCat!=='appearance'||customBgUrl||document.hidden)return
+    const c=atmo?atmo.get():cfg
+    if(!c.noAnim&&now-heroLast>=33){
+     heroT+=(now-heroLast)*0.001
+     heroLast=now
+    }
+    atmo&&atmo.renderPreview&&atmo.renderPreview(heroCanvas,c.mode,1.0,heroT)
+    if(!c.noAnim&&c.mode!=='minimal')heroRaf=requestAnimationFrame(paintHero)
+   }
+   if(!customBgUrl&&atmo&&atmo.renderPreview){
+    atmo.renderPreview(heroCanvas,cfg.mode,1.0,0)
+    if(!cfg.noAnim&&cfg.mode!=='minimal')heroRaf=requestAnimationFrame(paintHero)
+   }
+
+   // 2. Primary 6-card Scene Thumbnail Strip (Earth, Mars, Saturn, Eclipse, Singularity, + Custom)
+   const strip=makeEl('div',wrap,'kr-pers-strip')
+   const primaryWorlds=['earth','mars','saturn','eclipse','singularity']
+   const thumbItems=[]
+   async function selectWorld(id){
+    if(customBgUrl){
+     customBgUrl=''
+     if(window.krBoardStore&&typeof window.krBoardStore.set==='function')await window.krBoardStore.set({bg:''})
+     document.body.style.backgroundImage=''
+    }
+    atmo&&atmo.setMode(id)
+    setStatus(L('✓ Мир: ','✓ World: ')+(worldNames[id]||id))
+    render()
+   }
+   for(const id of primaryWorlds){
+    const item=makeEl('button',strip,'kr-pers-thumb-item'+(!customBgUrl&&cfg.mode===id?' active':''))
+    item.type='button';item.dataset.world=id
+    const box=makeEl('div',item,'kr-pers-thumb-box')
+    const cv=makeEl('canvas',box);cv.width=220;cv.height=138
+    atmo&&atmo.renderPreview&&atmo.renderPreview(cv,id,2.0,1.2)
+    makeEl('span',box,'kr-pers-check','✓')
+    makeEl('span',item,'kr-pers-thumb-label',worldNames[id])
+    item.onclick=()=>selectWorld(id)
+    thumbItems.push(item)
+   }
+   const plusItem=makeEl('button',strip,'kr-pers-thumb-item'+(customBgUrl?' active':''))
+   plusItem.type='button'
+   const plusBox=makeEl('div',plusItem,'kr-pers-thumb-box')
+   makeEl('div',plusBox,'kr-pers-thumb-plus','+')
+   makeEl('span',plusBox,'kr-pers-check','✓')
+   makeEl('span',plusItem,'kr-pers-thumb-label',L('Свой фон','Custom'))
+   plusItem.onclick=()=>bgInput.click()
+
+   // Extra existing worlds strip (Sun, Frozen, Deep, Minimal)
+   const extraRow=makeEl('div',wrap,'kr-pers-extra-worlds')
+   makeEl('span',extraRow,'kr-pers-extra-lbl',L('Также:','More:'))
+   for(const id of ['sun','frozen','deep','minimal']){
+    const ch=makeEl('button',extraRow,'kr-pers-chip'+(!customBgUrl&&cfg.mode===id?' active':''),worldNames[id])
+    ch.type='button'
+    ch.onclick=()=>selectWorld(id)
+   }
+
+   // 3. Controls Card matching 02-Personalization.png: Accent Color, Opacity, Background Animation
+   const cCtrl=card(wrap)
+   // Row 1: Accent color swatches
+   const rAcc=makeEl('div',cCtrl,'kr-cc-row')
+   makeEl('div',makeEl('div',rAcc,'kr-cc-row-info'),'kr-cc-row-title',L('Цвет акцента','Accent color'))
+   const swWrap=makeEl('div',rAcc,'kr-swatches')
+   const accents=(atmo&&atmo.ACCENTS)||[
+    {hex:'#5BB6F5',ru:'Орбитальный лёд',en:'Orbital Ice'},
+    {hex:'#6E7AF2',ru:'Космический индиго',en:'Cosmic Indigo'},
+    {hex:'#B86C86',ru:'Туманная роза',en:'Rose Nebula'},
+    {hex:'#3AAFA1',ru:'Полярная бирюза',en:'Aurora Teal'},
+    {hex:'#D8A95A',ru:'Солнечное золото',en:'Solar Gold'}
+   ]
+   for(const a of accents){
+    const sw=makeEl('button',swWrap,'kr-swatch'+(cfg.accent===a.hex?' active':''))
+    sw.type='button';sw.style.background=a.hex;sw.title=L(a.ru,a.en);sw.setAttribute('aria-label',L(a.ru,a.en))
+    sw.onclick=()=>{
+     atmo&&atmo.setAccent(a.hex)
+     swWrap.querySelectorAll('.kr-swatch').forEach(x=>x.classList.remove('active'))
+     sw.classList.add('active')
+     setStatus(L('✓ Акцент: ','✓ Accent: ')+L(a.ru,a.en))
+    }
+   }
+
+   // Row 2: Glass Opacity slider (15%..100%)
+   const rOp=makeEl('div',cCtrl,'kr-cc-row')
+   makeEl('div',makeEl('div',rOp,'kr-cc-row-info'),'kr-cc-row-title',L('Прозрачность','Opacity'))
+   const rngWrap=makeEl('div',rOp,'kr-range-wrap')
+   const rng=makeEl('input',rngWrap,'kr-range')
+   rng.type='range';rng.min='15';rng.max='100';rng.step='5';rng.value=String(cfg.opacity??60)
+   const rngVal=makeEl('span',rngWrap,'kr-range-val',(cfg.opacity??60)+'%')
+   const paintRange=()=>{
+    const pct=((Number(rng.value)-15)/85)*100
+    rng.style.background=`linear-gradient(90deg,var(--kr-accent,#5BB6F5) ${pct}%,rgba(195,224,248,.16) ${pct}%)`
+   }
+   paintRange()
+   rng.oninput=()=>{
+    const v=Number(rng.value)
+    rngVal.textContent=v+'%'
+    paintRange()
+    atmo&&atmo.setOpacity(v)
+   }
+   rng.onchange=()=>setStatus(L('✓ Прозрачность: ','✓ Opacity: ')+rng.value+'%')
+
+   // Row 3: Background animation toggle
+   toggleRow(cCtrl,
+    L('Анимация фона','Background animation'),
+    '',
+    !cfg.noAnim,
+    v=>{
+     atmo&&atmo.setPaused(!v)
+     stopHeroAnim()
+     if(v&&!customBgUrl&&cfg.mode!=='minimal'){heroLast=performance.now();heroRaf=requestAnimationFrame(paintHero)}
+     setStatus(v?L('✓ Анимация включена','✓ Animation enabled'):L('✓ Статичный режим (0% GPU)','✓ Static mode (0% GPU)'))
+    }
+   )
+
+   // 4. Compact Board, Seasonal Particles & Toolbars Card
+   const cMore=card(wrap,L('Табло, панели и сезонные эффекты','Board, Toolbars & Seasons'))
+   toggleRow(cMore,
+    L('Компактное табло с уменьшенной шапкой','Compact board with reduced header'),
+    L('Удобно при большом количестве плиток — больше места для рядов и быстрая прокрутка.','Ideal for dense boards — more rows visible with smooth scrolling.'),
+    !!cfg.compact,
+    v=>{atmo&&atmo.setCompact(v);setStatus(L('✓ Обновлено','✓ Updated'))}
+   )
    const curSeason=atmo?atmo.getSeason():'winter'
    const seasonNames={winter:L('Зима (снег)','Winter (snow)'),spring:L('Весна (лепестки)','Spring (petals)'),summer:L('Лето (светлячки)','Summer (fireflies)'),autumn:L('Осень (листья)','Autumn (leaves)')}
-   selectRow(c2,
-    L('Сезонная атмосфера','Seasonal atmosphere'),
-    L('Сейчас по календарю: ','Current calendar season: ')+(seasonNames[curSeason]||curSeason),
+   selectRow(cMore,
+    L('Сезонные частицы','Seasonal particles'),
+    L('Дополнительный лёгкий слой частиц поверх сцены (по умолчанию выключен).','Optional subtle particle overlay (off by default).'),
     [
+     ['off',L('Выключены (чистая орбита)','Off (clean orbital view)')],
      ['auto',L('Авто по дате (','Auto by date (')+(seasonNames[curSeason]||curSeason)+')'],
      ['winter',L('Зима · снег','Winter · snow')],
      ['spring',L('Весна · лепестки','Spring · petals')],
      ['summer',L('Лето · светлячки','Summer · fireflies')],
-     ['autumn',L('Осень · листья','Autumn · leaves')],
-     ['off',L('Отключить частицы','Particles off')]
+     ['autumn',L('Осень · листья','Autumn · leaves')]
     ],
-    cfg.season||'auto',
+    cfg.season||'off',
     v=>{atmo&&atmo.setSeason(v);setStatus(L('✓ Сезон обновлён','✓ Season updated'))}
    )
-   toggleRow(c2,
-    L('Отключить фоновую анимацию стартовой страницы','Pause start page animations'),
-    L('Переводит стартовую страницу в полностью статичный режим для экономии заряда и GPU.','Keeps start page completely static for battery & GPU savings.'),
-    cfg.paused,
-    v=>{atmo&&atmo.setPaused(v);setStatus(L('✓ Обновлено','✓ Updated'))}
-   )
-
-   const c3=card(wrap,L('Панели и цвета сайтов','Toolbars & Site Colors'))
-   toggleRow(c3,
+   toggleRow(cMore,
     L('Всегда показывать панель закладок','Always show bookmarks bar'),
-    L('Плавающая стеклянная капсула закладок под адресной строкой.','Floating frosted glass bookmarks capsule below the address bar.'),
+    L('Спокойная графитовая панель закладок под адресной строкой.','Calm graphite bookmarks bar below the address bar.'),
     state.bookmarkBar,
     v=>savePref({bookmarkBar:v})
    )
-   buttonRow(c3,
-    L('Цвета сайтов и акцент окна','Site colors & window accent'),
-    L('Настройка тёмной темы для любых сайтов и цветового акцента интерфейса.','Customize dark mode per site and window accent color.'),
-    L('Открыть Цвета сайтов','Open Site Colors'),
+   buttonRow(cMore,
+    L('Цвета сайтов и оформление табло','Site colors & board layout'),
+    L('Тёмная тема для отдельных сайтов, размер плиток и количество колонок.','Per-site dark mode, tile sizing and column count.'),
+    L('Цвета сайтов','Site Colors'),
     ()=>triggerNativeDialog('krColorsOpen')
    )
   }
@@ -662,13 +867,15 @@
 
  function render(){
   if(!root)return
+  stopHeroAnim()
   const q=query.trim().toLowerCase()
   const filtered=q?CATEGORIES.filter(c=>(c.ru+' '+c.en+' '+c.kw).toLowerCase().includes(q)):CATEGORIES
   navEl.replaceChildren()
   for(const c of filtered){
    const b=makeEl('button',navEl,'kr-cc-tab'+(c.id===activeCat?' active':''))
    b.type='button';b.dataset.cat=c.id
-   makeEl('span',b,'kr-cc-tab-ico',c.ico)
+   const ico=makeEl('span',b,'kr-cc-tab-ico')
+   if(SVG_ICONS[c.id])ico.appendChild(makeSvg(17,SVG_ICONS[c.id]))
    makeEl('span',b,'',L(c.ru,c.en))
    b.onclick=()=>{
     activeCat=c.id
@@ -695,19 +902,20 @@
   const side=makeEl('aside',root,'kr-cc-side')
   const brand=makeEl('div',side,'kr-cc-brand')
   const bid=makeEl('div',brand,'kr-cc-brand-id')
-  makeEl('div',bid,'kr-cc-logo','✦')
+  const logo=makeEl('div',bid,'kr-cc-logo')
+  logo.appendChild(makeCubeSvg(26))
   const btxt=makeEl('div',bid)
   makeEl('h1',btxt,'','KRbrowser')
-  makeEl('small',btxt,'',L('Центр управления','Control Center'))
   const closeBtn=makeEl('button',brand,'kr-cc-close','×')
   closeBtn.type='button';closeBtn.title=L('Закрыть (Esc)','Close (Esc)')
   closeBtn.onclick=closeCenter
 
   const sWrap=makeEl('div',side,'kr-cc-search')
-  makeEl('span',sWrap,'kr-cc-search-ico','⌕')
+  const sIco=makeEl('span',sWrap,'kr-cc-search-ico')
+  sIco.appendChild(makeSvg(14,SVG_ICONS.search,'currentColor','1.8'))
   searchEl=makeEl('input',sWrap)
   searchEl.type='search';searchEl.id='krCcSearch'
-  searchEl.placeholder=L('Поиск по настройкам…','Search settings…')
+  searchEl.placeholder=L('Поиск в настройках','Search settings')
   searchEl.oninput=()=>{query=searchEl.value;render()}
 
   navEl=makeEl('div',side,'kr-cc-nav')
@@ -732,6 +940,7 @@
 
  function closeCenter(){
   if(!root||root.hidden)return
+  stopHeroAnim()
   root.classList.remove('open')
   document.documentElement.classList.remove('kr-cc-open')
   window.krAtmosphere&&window.krAtmosphere.sync&&window.krAtmosphere.sync()

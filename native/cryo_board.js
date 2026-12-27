@@ -1,6 +1,6 @@
-// KRbrowser Singularity UI Micro-Interactions & Minimal Header (VPN & full menu live in native Toolbar!)
+// KRbrowser Orbital Glass — New Tab Interactions, Crisp Cube Brand, Minimal Header & Dense Board Watch
 ;(()=>{
- // Pointer specular light tracking on glass tiles & nav buttons
+ // 1. Pointer specular light tracking on glass tiles & controls
  document.addEventListener('pointermove',e=>{
   const t=e.target&&e.target.closest?e.target.closest('.tile,nav button'):null
   if(!t)return
@@ -9,7 +9,7 @@
   t.style.setProperty('--my',((e.clientY-r.top)/Math.max(1,r.height)*100).toFixed(1)+'%')
  },{passive:true})
 
- // Subtle depth transition when navigating from search or tiles
+ // 2. Subtle warp transition on navigation
  const form=document.querySelector('form')
  if(form){
   form.addEventListener('submit',()=>{
@@ -25,10 +25,37 @@
   }
  })
 
- // Clean up the New Tab top bar: remove duplicate VPN & sprawling buttons because
- // VPN & the full "✦ KR" menu now live cleanly in the native floating glass toolbar!
- // Keep all original button nodes inside a sleek hidden-until-opened drawer so every
- // existing panel trigger and ID continues to work reliably.
+ // 3. Inject crisp vector KR Cube icon into header brand (matching 01-New-Tab.png)
+ const brandEl=document.querySelector('header strong')
+ if(brandEl&&!brandEl.querySelector('.kr-brand-svg')){
+  const ns='http://www.w3.org/2000/svg'
+  const svg=document.createElementNS(ns,'svg')
+  svg.setAttribute('viewBox','0 0 32 32')
+  svg.setAttribute('class','kr-brand-svg')
+  svg.setAttribute('aria-hidden','true')
+  const mk=(tag,attrs)=>{const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n}
+  svg.append(
+   mk('polygon',{points:'16,3 28,9.5 16,16 4,9.5',fill:'#DCEAF6'}),
+   mk('polygon',{points:'4,9.5 16,16 16,29 4,22.5',fill:'#7E93A8'}),
+   mk('polygon',{points:'28,9.5 28,22.5 16,29 16,16',fill:'#273649'}),
+   mk('path',{d:'M16,3 L28,9.5 L28,22.5 L16,29 L4,22.5 L4,9.5 Z M16,16 L16,29 M16,16 L28,9.5 M16,16 L4,9.5',fill:'none',stroke:'rgba(225,244,255,0.6)', 'stroke-width':'1.1','stroke-linejoin':'round'})
+  )
+  brandEl.prepend(svg)
+ }
+
+ // 4. Auto-detect dense tile boards (> 8 tiles) to activate spacious compact layout
+ const boardEl=document.getElementById('board')
+ if(boardEl){
+  const checkDensity=()=>{
+   const count=boardEl.querySelectorAll('.tile:not(.empty)').length
+   document.documentElement.classList.toggle('kr-dense-board',count>8)
+  }
+  new MutationObserver(checkDensity).observe(boardEl,{childList:true,subtree:true})
+  checkDensity()
+ }
+
+ // 5. Minimal Header matching 01-New-Tab.png: "🪐 Миры | ⚙"
+ // All existing legacy buttons stay mounted in #krNavDrawer so every command/test works!
  const nav=document.querySelector('nav')
  if(!nav||document.getElementById('krMenuToggle'))return
  const isEn=document.documentElement.lang==='en'
@@ -40,12 +67,12 @@
 
  const atmoBtn=document.createElement('button')
  atmoBtn.id='krAtmoOpen';atmoBtn.type='button'
- atmoBtn.textContent=isEn?'✦ Worlds & Seasons':'✦ Планеты и сезоны'
+ atmoBtn.textContent=isEn?'✦ Cosmic Worlds':'✦ Космические миры'
 
  const ccBtn=document.createElement('button')
  ccBtn.id='krControlCenterOpen';ccBtn.type='button'
- ccBtn.textContent=isEn?'⚙ Control Center':'⚙ Центр управления'
- ccBtn.onclick=()=>{drawer.hidden=true;window.krOpenControlCenter&&window.krOpenControlCenter('profile')}
+ ccBtn.textContent=isEn?'⚙ Personalization & Settings':'⚙ Персонализация и настройки'
+ ccBtn.onclick=()=>{drawer.hidden=true;window.krOpenControlCenter&&window.krOpenControlCenter('appearance')}
 
  const icons={
   krVpn:'◎ ',history:'◷ ',marks:'★ ',downloads:'↓ ',
@@ -66,13 +93,33 @@
   drawer.appendChild(b)
  }
 
- // Minimal subtle quick pill on New Tab header: quick planet switcher + clean settings icon
+ const ns='http://www.w3.org/2000/svg'
+ const mkSvg=(paths)=>{
+  const s=document.createElementNS(ns,'svg')
+  s.setAttribute('viewBox','0 0 24 24');s.setAttribute('width','17');s.setAttribute('height','17')
+  s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');s.setAttribute('stroke-width','1.6')
+  s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round')
+  for(const [tag,attrs] of paths){
+   const n=document.createElementNS(ns,tag)
+   for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v)
+   s.appendChild(n)
+  }
+  return s
+ }
+
  const quickWorlds=document.createElement('button')
  quickWorlds.id='krQuickWorlds';quickWorlds.type='button'
  quickWorlds.className='kr-header-pill'
- quickWorlds.title=isEn?'Cosmic worlds & seasons':'Космические миры и сезоны'
- quickWorlds.textContent=isEn?'✦ Worlds':'✦ Миры'
+ quickWorlds.title=isEn?'Orbital worlds':'Космические миры'
+ quickWorlds.append(
+  mkSvg([['circle',{cx:'12',cy:'12',r:'5.5'}],['ellipse',{cx:'12',cy:'12',rx:'10.5',ry:'3.4',transform:'rotate(-24 12 12)'}]]),
+  document.createTextNode(isEn?'Worlds':'Миры')
+ )
  quickWorlds.onclick=()=>window.krOpenAtmosphere&&window.krOpenAtmosphere()
+
+ const sep=document.createElement('span')
+ sep.className='kr-header-sep'
+ sep.setAttribute('aria-hidden','true')
 
  const wrap=document.createElement('div')
  wrap.className='kr-menu-wrap'
@@ -81,9 +128,13 @@
  toggle.type='button'
  toggle.className='kr-header-pill kr-header-gear'
  toggle.setAttribute('aria-expanded','false')
- toggle.title=isEn?'KRbrowser Control Center & Menu':'Центр управления KRbrowser'
- toggle.textContent='⚙'
+ toggle.title=isEn?'Personalization & Control Center (Right-click for quick menu)':'Персонализация и настройки (ПКМ — быстрое меню)'
+ toggle.append(mkSvg([
+  ['circle',{cx:'12',cy:'12',r:'3'}],
+  ['path',{d:'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'}]
+ ]))
 
+ // Clicking gear opens Orbital Glass Personalization directly (Shift-click or right-click toggles quick drawer)
  toggle.addEventListener('click',e=>{
   e.stopPropagation()
   if(e.shiftKey){
@@ -92,6 +143,16 @@
    toggle.setAttribute('aria-expanded',String(open))
    return
   }
+  if(window.krOpenControlCenter){
+   window.krOpenControlCenter('appearance')
+  }else{
+   const open=drawer.hidden
+   drawer.hidden=!open
+   toggle.setAttribute('aria-expanded',String(open))
+  }
+ })
+ toggle.addEventListener('contextmenu',e=>{
+  e.preventDefault();e.stopPropagation()
   const open=drawer.hidden
   drawer.hidden=!open
   toggle.setAttribute('aria-expanded',String(open))
@@ -109,5 +170,5 @@
   }
  })
  wrap.append(toggle,drawer)
- nav.append(quickWorlds,wrap)
+ nav.append(quickWorlds,sep,wrap)
 })()

@@ -31,19 +31,19 @@ index a6921243f5..014ebfa57f 100644
 +    const float r = std::min(radius_, rect.height() * 0.5f);
 +    const bool focused = SkColorGetA(stroke_) > 180;
 +
-+    // Outer light propagation glow when omnibox is focused
++    // Outer soft orbital glow when omnibox is focused
 +    if (focused) {
 +      gfx::RectF glow_rect = rect;
 +      glow_rect.Inset(0.75f);
 +      cc::PaintFlags glow;
 +      glow.setAntiAlias(true);
 +      glow.setStyle(cc::PaintFlags::kStroke_Style);
-+      glow.setStrokeWidth(3.0f);
-+      glow.setColor(SkColorSetARGB(54, 168, 223, 245));
++      glow.setStrokeWidth(2.6f);
++      glow.setColor(SkColorSetARGB(46, 91, 182, 245));
 +      canvas->DrawRoundRect(glow_rect, r, glow);
 +    }
 +
-+    // Main frosted glass body
++    // Elongated frosted graphite glass body
 +    gfx::RectF body = rect;
 +    body.Inset(1.0f);
 +    cc::PaintFlags fill;
@@ -51,29 +51,29 @@ index a6921243f5..014ebfa57f 100644
 +    fill.setColor(bg_);
 +    canvas->DrawRoundRect(body, r, fill);
 +
-+    // Subtle liquid-glass top sheen inside the capsule
++    // Subtle frosted top sheen inside the capsule
 +    const SkPoint v_axis[] = {{0.f, body.y()}, {0.f, body.bottom()}};
 +    const SkColor4f sheen_stops[] = {
-+        {0.76f, 0.93f, 1.f, focused ? 0.14f : 0.08f},
-+        {0.66f, 0.87f, 0.96f, 0.02f},
-+        {0.02f, 0.04f, 0.08f, 0.14f}};
-+    const SkScalar sheen_pos[] = {0.f, 0.35f, 1.f};
++        {0.82f, 0.93f, 1.f, focused ? 0.11f : 0.055f},
++        {0.66f, 0.85f, 0.96f, 0.015f},
++        {0.02f, 0.04f, 0.07f, 0.12f}};
++    const SkScalar sheen_pos[] = {0.f, 0.36f, 1.f};
 +    cc::PaintFlags sheen;
 +    sheen.setAntiAlias(true);
 +    sheen.setShader(cc::PaintShader::MakeLinearGradient(
 +        v_axis, sheen_stops, sheen_pos, 3, SkTileMode::kClamp));
 +    canvas->DrawRoundRect(body, r, sheen);
 +
-+    // Specular ice rim (brighter across top contour when focused)
++    // Hairline glass rim (crisp soft accent on focus, calm hairline at rest)
 +    if (stroke_ != SK_ColorTRANSPARENT) {
 +      const SkColor4f rim_stops[] = {
-+          {0.78f, 0.94f, 1.f, focused ? 0.92f : 0.34f},
-+          {0.35f, 0.62f, 0.76f, focused ? 0.48f : 0.12f}};
++          {0.75f, 0.91f, 1.f, focused ? 0.78f : 0.24f},
++          {0.40f, 0.60f, 0.76f, focused ? 0.40f : 0.10f}};
 +      const SkScalar rim_pos[] = {0.f, 1.f};
 +      cc::PaintFlags rim;
 +      rim.setAntiAlias(true);
 +      rim.setStyle(cc::PaintFlags::kStroke_Style);
-+      rim.setStrokeWidth(focused ? 1.4f : 1.0f);
++      rim.setStrokeWidth(focused ? 1.25f : 1.0f);
 +      rim.setShader(cc::PaintShader::MakeLinearGradient(
 +          v_axis, rim_stops, rim_pos, 2, SkTileMode::kClamp));
 +      canvas->DrawRoundRect(body, r, rim);
@@ -149,9 +149,9 @@ index eb4c423198..1aecb98098 100644
        }
      }
  
-+    // KRbrowser Singularity Design: detached floating glass capsule tabs with breathing gap.
++    // KRbrowser Orbital Glass: sleek rounded-glass tab with calm breathing inset.
 +    if (path_type != TabStyle::PathType::kHitTest) {
-+      const float v_inset = 2.0f * scale;
++      const float v_inset = 3.0f * scale;
 +      const float h_inset = 3.0f * scale;
 +      top += v_inset;
 +      tab_height = std::max(tab_height - v_inset * 2.0f, 18.0f * scale);
@@ -159,7 +159,7 @@ index eb4c423198..1aecb98098 100644
 +        left += h_inset;
 +        right -= h_inset;
 +      }
-+      const float r = tab_height * 0.5f;
++      const float r = std::min(10.0f * scale, tab_height * 0.42f);
 +      if (top_left_corner_radius > 0) {
 +        top_left_corner_radius = bottom_left_corner_radius = r;
 +      }
@@ -171,49 +171,79 @@ index eb4c423198..1aecb98098 100644
      // Radii are clockwise from top left.
      const SkVector radii[4] = {
          SkVector(top_left_corner_radius, top_left_corner_radius),
-@@ -787,6 +808,69 @@ void HorizontalTabStyleViews::PaintTabBackgroundFill(
+@@ -787,6 +808,91 @@ void HorizontalTabStyleViews::PaintTabBackgroundFill(
                       flags);
    }
  
-+  // KRbrowser Singularity Design: liquid frosted glass capsule finish & glow.
++  // KRbrowser Orbital Glass: frosted graphite active tab, luminous top rim & light drop.
 +  if (!fill_id && !fill_path.isEmpty()) {
 +    const auto bounds = fill_path.getBounds();
 +    const SkPoint axis[] = {{0.f, bounds.top()}, {0.f, bounds.bottom()}};
 +    if (selection_state == TabStyle::TabSelectionState::kActive) {
-+      // Soft outer glacial glow
-+      cc::PaintFlags glow;
-+      glow.setAntiAlias(true);
-+      glow.setStyle(cc::PaintFlags::kStroke_Style);
-+      glow.setStrokeWidth(3.6f * scale);
-+      glow.setColor(SkColorSetARGB(38, 168, 223, 245));
-+      canvas->DrawPath(fill_path, glow);
-+
-+      // Liquid glass top sheen -> frosted matte depth
-+      const SkColor4f stops[] = {{0.78f, 0.94f, 1.f, 0.24f},
-+                                 {0.66f, 0.87f, 0.96f, 0.08f},
-+                                 {0.08f, 0.13f, 0.18f, 0.02f},
-+                                 {0.02f, 0.04f, 0.08f, 0.28f}};
-+      const SkScalar offsets[] = {0.f, 0.22f, 0.62f, 1.f};
++      // Frosted depth gradient
++      const SkColor4f stops[] = {{0.165f, 0.235f, 0.318f, 0.55f},
++                                 {0.095f, 0.145f, 0.210f, 0.35f},
++                                 {0.045f, 0.072f, 0.115f, 0.48f}};
++      const SkScalar offsets[] = {0.f, 0.46f, 1.f};
 +      cc::PaintFlags finish;
 +      finish.setAntiAlias(true);
 +      finish.setShader(cc::PaintShader::MakeLinearGradient(
-+          axis, stops, offsets, 4, SkTileMode::kClamp));
++          axis, stops, offsets, 3, SkTileMode::kClamp));
 +      canvas->DrawPath(fill_path, finish);
 +
-+      // Gradient specular rim (bright ice top -> subtle slate bottom)
-+      const SkColor4f rim_stops[] = {{0.76f, 0.94f, 1.f, 0.78f},
-+                                     {0.35f, 0.62f, 0.76f, 0.26f}};
++      // Delicate outer border around active glass tab
++      const SkColor4f rim_stops[] = {{0.76f, 0.90f, 1.f, 0.32f},
++                                     {0.40f, 0.56f, 0.70f, 0.12f}};
 +      const SkScalar rim_offsets[] = {0.f, 1.f};
 +      cc::PaintFlags rim;
 +      rim.setAntiAlias(true);
 +      rim.setStyle(cc::PaintFlags::kStroke_Style);
-+      rim.setStrokeWidth(1.5f * scale);
++      rim.setStrokeWidth(1.0f * scale);
 +      rim.setShader(cc::PaintShader::MakeLinearGradient(
 +          axis, rim_stops, rim_offsets, 2, SkTileMode::kClamp));
 +      canvas->DrawPath(fill_path, rim);
++
++      // Signature Orbital Glass thin luminous top edge highlight
++      const float pad_x = std::min(14.0f * scale, bounds.width() * 0.16f);
++      if (bounds.width() > pad_x * 2.5f) {
++        const float y_top = bounds.top() + 0.75f * scale;
++        const SkPoint h_axis[] = {{bounds.left() + pad_x, y_top},
++                                  {bounds.right() - pad_x, y_top}};
++        const SkColor4f hi_stops[] = {{0.66f, 0.88f, 1.f, 0.0f},
++                                      {0.86f, 0.96f, 1.f, 0.88f},
++                                      {0.66f, 0.88f, 1.f, 0.0f}};
++        const SkScalar hi_pos[] = {0.f, 0.5f, 1.f};
++        cc::PaintFlags hi;
++        hi.setAntiAlias(true);
++        hi.setStyle(cc::PaintFlags::kStroke_Style);
++        hi.setStrokeWidth(1.35f * scale);
++        hi.setShader(cc::PaintShader::MakeLinearGradient(
++            h_axis, hi_stops, hi_pos, 3, SkTileMode::kClamp));
++        canvas->DrawLine(gfx::PointF(bounds.left() + pad_x, y_top),
++                         gfx::PointF(bounds.right() - pad_x, y_top), hi);
++      }
++
++      // Signature tiny orbital light drop tucked cleanly on left edge of active tab
++      if (bounds.width() >= 96.0f * scale) {
++        const float cx = bounds.left() + 7.5f * scale;
++        const float cy = (bounds.top() + bounds.bottom()) * 0.5f;
++        const SkColor4f halo_stops[] = {{0.36f, 0.76f, 1.f, 0.55f},
++                                        {0.36f, 0.76f, 1.f, 0.0f}};
++        const SkScalar halo_pos[] = {0.f, 1.f};
++        cc::PaintFlags drop_halo;
++        drop_halo.setAntiAlias(true);
++        drop_halo.setShader(cc::PaintShader::MakeRadialGradient(
++            {cx, cy}, 6.0f * scale, halo_stops, halo_pos, 2, SkTileMode::kClamp));
++        canvas->DrawCircle(gfx::PointF(cx, cy), 6.0f * scale, drop_halo);
++
++        cc::PaintFlags drop_core;
++        drop_core.setAntiAlias(true);
++        drop_core.setColor(SkColorSetARGB(245, 130, 214, 255));
++        canvas->DrawCircle(gfx::PointF(cx, cy), 2.2f * scale, drop_core);
++      }
 +    } else if (hovered) {
-+      const SkColor4f hover_stops[] = {{0.66f, 0.87f, 0.96f, 0.12f},
-+                                       {0.05f, 0.08f, 0.13f, 0.05f}};
++      const SkColor4f hover_stops[] = {{0.70f, 0.86f, 0.98f, 0.09f},
++                                       {0.06f, 0.10f, 0.15f, 0.04f}};
 +      const SkScalar hover_offsets[] = {0.f, 1.f};
 +      cc::PaintFlags hfill;
 +      hfill.setAntiAlias(true);
@@ -225,16 +255,8 @@ index eb4c423198..1aecb98098 100644
 +      hrim.setAntiAlias(true);
 +      hrim.setStyle(cc::PaintFlags::kStroke_Style);
 +      hrim.setStrokeWidth(1.0f * scale);
-+      hrim.setColor(SkColorSetARGB(72, 168, 223, 245));
++      hrim.setColor(SkColorSetARGB(40, 168, 223, 245));
 +      canvas->DrawPath(fill_path, hrim);
-+    } else {
-+      // Ultra-subtle frosted glass hint for inactive floating capsules
-+      cc::PaintFlags irim;
-+      irim.setAntiAlias(true);
-+      irim.setStyle(cc::PaintFlags::kStroke_Style);
-+      irim.setStrokeWidth(1.0f * scale);
-+      irim.setColor(SkColorSetARGB(20, 168, 223, 245));
-+      canvas->DrawPath(fill_path, irim);
 +    }
 +  }
 +
@@ -253,36 +275,42 @@ index c758b78002..7c173aa702 100644
  #include "chrome/browser/themes/theme_properties.h"
  #include "chrome/browser/ui/layout_constants.h"
  #include "chrome/browser/ui/views/frame/browser_frame_view.h"
-@@ -158,6 +159,23 @@ void VerticalTabStyleViews::PaintTabBackgroundFill(
+@@ -158,6 +159,29 @@ void VerticalTabStyleViews::PaintTabBackgroundFill(
                       flags);
    }
  
-+  // KRbrowser: draw a subtle reflection inside the clipped active surface.
++  // KRbrowser Orbital Glass: subtle top sheen & hairline rim for active vertical tab.
 +  if (!fill_id && selection_state == TabStyle::TabSelectionState::kActive &&
 +      !fill_path.isEmpty()) {
 +    const auto bounds = fill_path.getBounds();
 +    const SkPoint axis[] = {{0.f, bounds.top()}, {0.f, bounds.bottom()}};
-+    const SkColor4f stops[] = {{0.76f, 0.94f, 1.f, 0.28f},
-+                               {0.52f, 0.84f, 1.f, 0.10f},
-+                               {0.18f, 0.36f, 0.56f, 0.02f},
-+                               {0.02f, 0.05f, 0.12f, 0.20f}};
-+    const SkScalar offsets[] = {0.f, 0.18f, 0.58f, 1.f};
++    const SkColor4f stops[] = {{0.76f, 0.92f, 1.f, 0.18f},
++                               {0.48f, 0.78f, 0.96f, 0.06f},
++                               {0.04f, 0.07f, 0.12f, 0.22f}};
++    const SkScalar offsets[] = {0.f, 0.35f, 1.f};
 +    cc::PaintFlags finish;
 +    finish.setAntiAlias(true);
 +    finish.setShader(cc::PaintShader::MakeLinearGradient(
-+        axis, stops, offsets, 4, SkTileMode::kClamp));
++        axis, stops, offsets, 3, SkTileMode::kClamp));
 +    canvas->DrawPath(fill_path, finish);
++
++    cc::PaintFlags rim;
++    rim.setAntiAlias(true);
++    rim.setStyle(cc::PaintFlags::kStroke_Style);
++    rim.setStrokeWidth(1.0f);
++    rim.setColor(SkColorSetARGB(72, 168, 223, 245));
++    canvas->DrawPath(fill_path, rim);
 +  }
 +
    if (fill_id.has_value()) {
      const ui::ThemeProvider* const theme_provider =
          delegate_->GetView()->GetThemeProvider();
-@@ -217,6 +235,9 @@ TabStyle::TabSelectionState VerticalTabStyleViews::GetSelectionState() const {
+@@ -217,6 +241,9 @@ TabStyle::TabSelectionState VerticalTabStyleViews::GetSelectionState() const {
  }
  
  SkScalar VerticalTabStyleViews::GetCornerRadius() const {
 +  if (!delegate_->IsSplit()) {
-+    return delegate_->GetView()->height() * 0.5f;
++    return 10.0f;
 +  }
    return SkIntToScalar(
        GetLayoutConstant(LayoutConstant::kVerticalTabCornerRadius) +

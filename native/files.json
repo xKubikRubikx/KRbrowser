@@ -26,6 +26,8 @@
     "chrome/browser/ui/chrome_pages.cc",
     "chrome/browser/ui/layout_constants.cc",
     "chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc",
+    "chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc",
+    "chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.h",
     "chrome/browser/ui/views/frame/windows_caption_button.cc",
     "ui/color/sys_color_mixer.cc",
     "ui/webui/resources/cr_elements/cr_shared_vars.css",
