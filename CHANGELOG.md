@@ -216,3 +216,12 @@
 - **Релизные артефакты (`dist/`)**:
   - `KRbrowser-Setup-3.2.3-x64.exe` (266.8 MiB, `FileVersion 3.2.3.0`, SHA-256 `E68BD6EF7CE3439B42227B07B8003FD96B309572152D9E110239B388D1E00E59`)
   - `KRbrowser-Portable-3.2.3-x64.zip` (`FileVersion 3.2.3.0`, SHA-256 `6E2A652568E2F15759B8A6EC17699EB2DDCEA449DCC064C226FF94FFE28E471F`)
+
+
+# 3.2.4 — Исправление прокрутки Центра управления
+- **Прокрутка и компоновка Центра управления (`native/control_center.css`)**:
+  - Устранено перекрытие базового правила `main { width: min(960px, 90%); margin: auto; }` из `ui.css` на правую панель настроек (`<main class="kr-cc-main">`).
+  - Заданы явные `grid-template-rows: minmax(0, 1fr)`, `height: 100vh` и `min-height: 0` для `#krControlCenter`, `.kr-cc-side` и `.kr-cc-main` — теперь разделы настроек (включая нижние параметры в «Персонализации»: сезонные частицы, панель закладок, цвета сайтов) свободно прокручиваются до самого конца на любом разрешении и масштабе.
+- **Релизные артефакты (`dist/`)**:
+  - `KRbrowser-Setup-3.2.4-x64.exe` (266.8 MiB, `FileVersion 3.2.4.0`, SHA-256 `20DA9B1C458C387540E87CC9F00D45FCA2DF46512D793E9F901463F9ECE7C520`)
+  - `KRbrowser-Portable-3.2.4-x64.zip` (`FileVersion 3.2.4.0`, SHA-256 `126D02DEE76E4B618629C0B8CA229054B011585E1D3FF27C53B77A3E49FB7743`)

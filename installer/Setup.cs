@@ -16,8 +16,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("KRbrowser Setup")]
 [assembly: AssemblyProduct("KRbrowser")]
 [assembly: AssemblyCompany("Kubik Rubik")]
-[assembly: AssemblyVersion("3.2.3.0")]
-[assembly: AssemblyFileVersion("3.2.3.0")]
+[assembly: AssemblyVersion("3.2.4.0")]
+[assembly: AssemblyFileVersion("3.2.4.0")]
 
 internal static class Program {
     [DllImport("user32.dll")]
