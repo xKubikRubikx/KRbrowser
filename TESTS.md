@@ -121,3 +121,18 @@ work/msi070.log проверил 281 файл и 2 ярлыка. MSI SHA256 A7CA
   - `installer/build.ps1` + `installer/audit.ps1`: 280 файлов, все хеши, `perUser`, 2 ярлыка (`2BFCE0B15812425BF2D4FD93CAB9CCE7C603334EFE07C00D34FFA845CDF75BC8`).
   - `installer/build-setup.ps1`: `dist/KRbrowser-Setup-3.0.5-x64.exe` (265.7 MiB, `73238F65DD38C5A9F4A8AC9B1B7BABFF76F859C9A0D37AED921FAA9179065077`, FileVersion `3.0.5.0`).
   - Живой `msiexec /i` в пользовательскую папку `work/msi-live-test` → засев `Data/Default/profile-marker.txt` → обновление поверх без указания `INSTALLFOLDER` (путь восстановлен из `HKCU\Software\Kubik Rubik\KRbrowser\InstallFolder`) → `msiexec /x` чисто удалил файлы и ярлык, сохранив `Data` — PASS.
+
+
+## 27 декабря 2026 (3.1.0 — KRbrowser · Orbital Glass)
+- `node native/assemble.cjs --test`: детерминированная реконструкция 139 файлов, повторный проход и защита ручных правок — PASS.
+- `node native/smoke.cjs`: запуск нативного `chrome.exe` (`3.1.0`, `Chromium 159.0.8154.107`) и сохранение табло — PASS.
+- Полная визуальная и функциональная приёмка Orbital Glass на временном профиле:
+  - пустое табло (`0` предустановленных плиток, `scrollWidth <= innerWidth`),
+  - заполненное табло (4 плитки + 3 вкладки) и плотное табло (18 плиток, авто-компактный режим `kr-dense-board`, `0` горизонтальной прокрутки),
+  - Персонализация (живое превью мира, 6 карточек с Сингулярностью, 5 акцентов, ползунок прозрачности, переключатель анимации, все 14 категорий с TrustedHTML SVG),
+  - 3D-миры: Земля, Марс, Сатурн, Затмение, Сингулярность + статичный режим (`kr-no-anim`),
+  - обычный сайт, выпадающая панель VPN, 30 открытых вкладок, узкое окно (`640×860`, `scrollWidth <= innerWidth`), масштаб `150%` (`devicePixelRatio = 1.5`), клавиатурная навигация (`Tab` + видимый фокус).
+- Упаковка и аудит 3.1.0:
+  - `KRbrowser-Portable-3.1.0-x64.zip` (`73594405354E3DA38EAA7539340A84B602B5A7522387870CE30DE1F84B92AEA8`), `KRbrowser.exe` FileVersion `3.1.0.0`.
+  - MSI audit (`0B1BEDF8B1EB112374876960D8AFB1F2CC23C643F08E5697EE47E63023717D8A`): 280 файлов, все хеши, `perUser`, 2 ярлыка.
+  - `dist/KRbrowser-Setup-3.1.0-x64.exe` (265.7 MiB, `8EFA264D9E10FA0A39614EC347533FB272182A9725E459401860928E9E248CC9`, FileVersion `3.1.0.0`).
