@@ -291,6 +291,7 @@
 
   let moveRaf = 0, lastX = 0, lastY = 0;
   const onMove = (e) => {
+    if (!document.getElementsByTagName('video').length) return;
     lastX = e.clientX; lastY = e.clientY;
     if (moveRaf) return;
     moveRaf = requestAnimationFrame(() => {

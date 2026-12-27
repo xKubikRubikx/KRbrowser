@@ -772,36 +772,54 @@
  const modeMap={earth:0,mars:1,saturn:2,eclipse:3,singularity:4,sun:5,frozen:6,deep:7}
  const seasonMap={off:0,winter:1,spring:2,summer:3,autumn:4}
 
- // Shared local 2K WebP astronomical textures bundled offline in resources.pak (planets.bin)
- const texImages={}
+ // Lazy on-demand local 2K WebP astronomical textures bundled offline in resources.pak (planets.bin)
+ // Keeps only the 1.1 MB compressed ArrayBuffer in RAM; decodes strictly the active world's textures
+ // and immediately closes ImageBitmaps after WebGL upload (~64 MB CPU RAM saved!).
+ let packBuf=null,packBase=0,packMap=null,packPromise=null
  const texListeners=[]
- async function loadAllTextures(){
-  try{
-   const buf=await new Promise((resolve,reject)=>{
-    const xhr=new XMLHttpRequest()
-    xhr.open('GET','planets.bin',true)
-    xhr.responseType='arraybuffer'
-    xhr.onload=()=>{if(xhr.response&&xhr.response.byteLength>16)resolve(xhr.response);else reject(new Error('empty'))}
-    xhr.onerror=()=>reject(new Error('xhr'))
-    xhr.send()
-   })
-   const dv=new DataView(buf)
-   const hdrLen=dv.getUint32(0,true)
-   const meta=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,hdrLen)))
-   const baseOff=4+hdrLen
-   await Promise.all(meta.map(async e=>{
-    const blob=new Blob([new Uint8Array(buf,baseOff+e.o,e.l)],{type:'image/webp'})
-    const bmp=await createImageBitmap(blob)
-    texImages[e.k]=bmp
-   }))
-   for(const fn of texListeners)try{fn('all')}catch{}
-  }catch{}
+ function ensurePack(){
+  if(packMap)return Promise.resolve(true)
+  if(packPromise)return packPromise
+  packPromise=new Promise((resolve,reject)=>{
+   const xhr=new XMLHttpRequest()
+   xhr.open('GET','planets.bin',true)
+   xhr.responseType='arraybuffer'
+   xhr.onload=()=>{
+    try{
+     if(!xhr.response||xhr.response.byteLength<=16)return reject(new Error('empty'))
+     packBuf=xhr.response
+     const dv=new DataView(packBuf)
+     const hdrLen=dv.getUint32(0,true)
+     const meta=JSON.parse(new TextDecoder().decode(new Uint8Array(packBuf,4,hdrLen)))
+     packBase=4+hdrLen
+     packMap={}
+     for(const e of meta)packMap[e.k]=e
+     resolve(true)
+    }catch(err){reject(err)}
+   }
+   xhr.onerror=()=>reject(new Error('xhr'))
+   xhr.send()
+  }).catch(()=>false)
+  return packPromise
  }
- loadAllTextures()
+ async function decodeOneTex(key){
+  const ok=await ensurePack()
+  if(!ok||!packMap||!packMap[key])return null
+  const e=packMap[key]
+  const blob=new Blob([new Uint8Array(packBuf,packBase+e.o,e.l)],{type:'image/webp'})
+  return createImageBitmap(blob)
+ }
+ function keysForMode(mode){
+  if(mode==='earth')return ['earth_day','earth_night','earth_clouds','earth_spec']
+  if(mode==='mars')return ['mars']
+  if(mode==='saturn')return ['saturn','saturn_ring']
+  if(mode==='sun')return ['sun']
+  return null
+ }
 
- function createGlPipeline(targetCanvas){
-  const g=targetCanvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:true,powerPreference:'low-power'})
-   ||targetCanvas.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:true,powerPreference:'low-power'})
+ function createGlPipeline(targetCanvas,preserveBuf){
+  const opts={alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:!!preserveBuf,powerPreference:'low-power'}
+  const g=targetCanvas.getContext('webgl2',opts)||targetCanvas.getContext('webgl',opts)
   if(!g)return null
   const compile=(type,src)=>{
    const s=g.createShader(type);g.shaderSource(s,src);g.compileShader(s)
@@ -819,44 +837,73 @@
   g.enableVertexAttribArray(loc);g.vertexAttribPointer(loc,2,g.FLOAT,false,0,0)
 
   const glTex={}
+  const loadingTex=new Set()
+  let disposed=false
   const fallbackTex=g.createTexture()
   g.bindTexture(g.TEXTURE_2D,fallbackTex)
   g.texImage2D(g.TEXTURE_2D,0,g.RGBA,1,1,0,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array([0,0,0,255]))
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR)
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR)
 
-  function ensureTex(key){
-   if(glTex[key])return glTex[key]
-   const img=texImages[key]
-   if(!img)return null
-   const tx=g.createTexture()
-   g.bindTexture(g.TEXTURE_2D,tx)
-   g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,false)
-   g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,img)
-   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,key==='saturn_ring'?g.CLAMP_TO_EDGE:g.REPEAT)
-   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE)
-   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR)
-   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR)
-   g.generateMipmap(g.TEXTURE_2D)
-   glTex[key]=tx
-   return tx
+  function requestTex(key,onLoaded){
+   if(disposed||glTex[key]||loadingTex.has(key))return
+   loadingTex.add(key)
+   decodeOneTex(key).then(bmp=>{
+    loadingTex.delete(key)
+    if(!bmp)return
+    if(disposed){try{bmp.close()}catch{};return}
+    try{
+     const tx=g.createTexture()
+     g.bindTexture(g.TEXTURE_2D,tx)
+     g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,false)
+     g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,bmp)
+     g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,key==='saturn_ring'?g.CLAMP_TO_EDGE:g.REPEAT)
+     g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE)
+     g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR)
+     g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR)
+     g.generateMipmap(g.TEXTURE_2D)
+     glTex[key]=tx
+    }finally{
+     try{bmp.close()}catch{}
+    }
+    if(onLoaded)onLoaded(key)
+   }).catch(()=>{loadingTex.delete(key)})
   }
 
-  function bindForMode(mode){
-   let keys=null
-   if(mode==='earth')keys=['earth_day','earth_night','earth_clouds','earth_spec']
-   else if(mode==='mars')keys=['mars']
-   else if(mode==='saturn')keys=['saturn','saturn_ring']
-   else if(mode==='sun')keys=['sun']
+  function evictUnused(keepKeys){
+   const keep=new Set(keepKeys||[])
+   for(const k of Object.keys(glTex)){
+    if(!keep.has(k)){
+     try{g.deleteTexture(glTex[k])}catch{}
+     delete glTex[k]
+    }
+   }
+  }
+
+  function bindForMode(mode,evict,onLoaded){
+   const keys=keysForMode(mode)
+   if(evict)evictUnused(keys)
    if(!keys)return 0.0
    let ready=true
    for(let i=0;i<4;i++){
     g.activeTexture(g.TEXTURE0+i)
-    const tx=keys[i]?ensureTex(keys[i]):fallbackTex
-    if(keys[i]&&!tx)ready=false
+    const k=keys[i]
+    const tx=k?glTex[k]:null
+    if(k&&!tx){
+     ready=false
+     requestTex(k,onLoaded)
+    }
     g.bindTexture(g.TEXTURE_2D,tx||fallbackTex)
    }
    return ready?1.0:0.0
+  }
+
+  function dispose(){
+   if(disposed)return
+   disposed=true
+   for(const k of Object.keys(glTex)){try{g.deleteTexture(glTex[k])}catch{};delete glTex[k]}
+   try{g.deleteTexture(fallbackTex)}catch{}
+   try{const ext=g.getExtension('WEBGL_lose_context');if(ext)ext.loseContext()}catch{}
   }
 
   g.uniform1i(g.getUniformLocation(p,'u_tex0'),0)
@@ -865,7 +912,7 @@
   g.uniform1i(g.getUniformLocation(p,'u_tex3'),3)
 
   return {
-   gl:g,prog:p,bindForMode,
+   gl:g,prog:p,bindForMode,dispose,
    uRes:g.getUniformLocation(p,'u_res'),
    uTime:g.getUniformLocation(p,'u_time'),
    uMouse:g.getUniformLocation(p,'u_mouse'),
@@ -878,11 +925,24 @@
   }
  }
 
- const mainPipe=createGlPipeline(canvas)
+ const mainPipe=createGlPipeline(canvas,false)
  const ctx2d=!mainPipe?canvas.getContext('2d'):null
 
- // Reusable offscreen WebGL renderer for Personalization hero & scene thumbnails
- let thumbPipe=null,thumbCanvas=null
+ // Reusable offscreen WebGL renderer for Personalization hero & scene thumbnails (auto-disposed when idle)
+ let thumbPipe=null,thumbCanvas=null,thumbDisposeTimer=0
+ function scheduleThumbDispose(){
+  clearTimeout(thumbDisposeTimer)
+  thumbDisposeTimer=setTimeout(()=>{
+   const atmoOpen=document.getElementById('krAtmoDlg')?.open
+   const ccOpen=document.documentElement.classList.contains('kr-cc-open')
+   if(!atmoOpen&&!ccOpen&&thumbPipe){
+    thumbPipe.dispose();thumbPipe=null;thumbCanvas=null
+   }
+  },2500)
+ }
+ function notifyTexReady(){
+  for(const fn of texListeners)try{fn('ready')}catch{}
+ }
  function renderWorldSnapshot(targetCanvas,mode,previewType,tSec){
   const w=targetCanvas.width||320,h=targetCanvas.height||180
   if(mode==='minimal'){
@@ -893,8 +953,9 @@
   if(!thumbCanvas){
    thumbCanvas=document.createElement('canvas')
    thumbCanvas.width=640;thumbCanvas.height=360
-   thumbPipe=createGlPipeline(thumbCanvas)
+   thumbPipe=createGlPipeline(thumbCanvas,true)
   }
+  scheduleThumbDispose()
   const c2=targetCanvas.getContext('2d')
   if(!c2)return
   if(thumbPipe){
@@ -904,7 +965,7 @@
     g.viewport(0,0,w,h)
    }
    g.useProgram(thumbPipe.prog)
-   const hasTex=thumbPipe.bindForMode(mode)
+   const hasTex=thumbPipe.bindForMode(mode,false,notifyTexReady)
    g.uniform2f(thumbPipe.uRes,w,h)
    g.uniform1f(thumbPipe.uTime,tSec||0)
    g.uniform2f(thumbPipe.uMouse,0,0)
@@ -926,9 +987,9 @@
 
  function getDpr(){
   const raw=window.devicePixelRatio||1
-  if(cfg.intensity==='eco')return Math.min(raw,1.0)
-  if(cfg.intensity==='high')return Math.min(raw,2.0)
-  return Math.min(raw,1.25)
+  if(cfg.intensity==='eco')return Math.min(raw,0.85)
+  if(cfg.intensity==='high')return Math.min(raw,1.5)
+  return Math.min(raw,1.0)
  }
  function resize(){
   const dpr=getDpr()
@@ -942,9 +1003,15 @@
  resize()
  window.addEventListener('resize',()=>{resize();drawOnce()})
 
- let raf=0,startTs=performance.now(),lastTime=0,lastDrawTs=0
+ let raf=0,startTs=performance.now(),lastTime=0,lastDrawTs=0,lastMoveTs=0,winFocused=true
+ window.addEventListener('pointermove',()=>{lastMoveTs=performance.now()},{passive:true})
  function intVal(){return cfg.intensity==='eco'?0.84:(cfg.intensity==='high'?1.12:1.0)}
- function minFrameMs(){return cfg.intensity==='eco'?50:(cfg.intensity==='high'?16:28)}
+ function minFrameMs(now){
+  const activeMove=(now-lastMoveTs)<450
+  if(cfg.intensity==='eco')return activeMove?45:83
+  if(cfg.intensity==='high')return activeMove?16:33
+  return activeMove?28:50
+ }
  function hasCustomBg(){
   const bi=document.body&&document.body.style.backgroundImage
   return !!(bi&&bi.includes('data:image'))
@@ -958,7 +1025,7 @@
   if(mainPipe){
    const g=mainPipe.gl
    g.useProgram(mainPipe.prog)
-   const hasTex=mainPipe.bindForMode(cfg.mode)
+   const hasTex=mainPipe.bindForMode(cfg.mode,true,drawOnce)
    g.uniform2f(mainPipe.uRes,canvas.width,canvas.height)
    g.uniform1f(mainPipe.uTime,tSec)
    g.uniform2f(mainPipe.uMouse,mx,my)
@@ -981,16 +1048,16 @@
 
  function loop(now){
   raf=0
-  if(document.hidden||cfg.mode==='minimal'||hasCustomBg()||document.documentElement.classList.contains('kr-cc-open'))return
+  if(document.hidden||!winFocused||cfg.mode==='minimal'||hasCustomBg()||document.documentElement.classList.contains('kr-cc-open'))return
   const reduced=cfg.noAnim||document.documentElement.classList.contains('kr-reduced')
-  if(!reduced && now-lastDrawTs<minFrameMs()){
+  if(!reduced && now-lastDrawTs<minFrameMs(now)){
    raf=requestAnimationFrame(loop)
    return
   }
   lastDrawTs=now
-  mx+=(targetMx-mx)*0.06
-  my+=(targetMy-my)*0.06
-  boost+=(targetBoost-boost)*0.08
+  mx+=(targetMx-mx)*0.08
+  my+=(targetMy-my)*0.08
+  boost+=(targetBoost-boost)*0.10
   lastTime=reduced?lastTime:(now-startTs)*0.001
   drawFrame(lastTime)
   if(!reduced)raf=requestAnimationFrame(loop)
@@ -1003,12 +1070,20 @@
   }
   canvas.style.display='block'
   const reduced=cfg.noAnim||document.documentElement.classList.contains('kr-reduced')
-  if(reduced||document.hidden){drawFrame(lastTime);return}
+  if(reduced||document.hidden||!winFocused){drawFrame(lastTime);return}
   raf=requestAnimationFrame(loop)
  }
  document.addEventListener('visibilitychange',()=>{
   if(document.hidden){if(raf){cancelAnimationFrame(raf);raf=0}}
   else syncLoop()
+ })
+ window.addEventListener('blur',()=>{
+  winFocused=false
+  if(raf){cancelAnimationFrame(raf);raf=0}
+ })
+ window.addEventListener('focus',()=>{
+  winFocused=true
+  syncLoop()
  })
  new MutationObserver(()=>syncLoop()).observe(document.body,{attributes:true,attributeFilter:['style']})
  syncLoop()

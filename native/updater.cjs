@@ -15,7 +15,7 @@ function edit(name,changes){
 
 edit('chrome/browser/net/profile_network_context_service.cc',[
  ['  registry->RegisterDictionaryPref("kr.video_translate");',
-  '  registry->RegisterDictionaryPref("kr.video_translate");\n  registry->RegisterStringPref("kr.update_manifest", "https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/update-manifest.json");']
+  '  registry->RegisterDictionaryPref("kr.video_translate");\n  registry->RegisterStringPref("kr.smart_layout", "auto");\n  registry->RegisterStringPref("kr.update_manifest", "https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/update-manifest.json");\n  registry->RegisterBooleanPref("kr.update_auto_check", true);\n  registry->RegisterStringPref("kr.update_available_version", "");\n  registry->RegisterStringPref("kr.update_available_url", "");\n  registry->RegisterDoublePref("kr.update_last_check", 0.0);']
 ])
 
 edit('chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn',[
@@ -35,9 +35,9 @@ edit('chrome/browser/ui/webui/new_tab_page_third_party/kr_network.cc',[
   'update_loader_.reset(); address_loader_.reset(); parser_.reset(); history_tasks_'],
  ['  void OnCommand(const base::ListValue& args) {',
   updaterCode+'\n  void OnCommand(const base::ListValue& args) {'],
- ['*op != "vot-read"', '*op != "vot-read" && *op != "update-read"'],
+ ['*op != "vot-read"', '*op != "vot-read" && *op != "update-read" && *op != "update-auto-check"'],
  ['    if (*op=="vot-read" || *op=="vot-set") return VotPrefs(token,profile,cmd,*op=="vot-set");',
-  '    if (*op=="update-read" || *op=="update-set") return UpdatePrefs(token,profile,cmd,*op=="update-set");\n    if (*op=="update-check") return CheckUpdate(token,profile);\n    if (*op=="vot-read" || *op=="vot-set") return VotPrefs(token,profile,cmd,*op=="vot-set");']
+  '    if (*op=="update-read" || *op=="update-set") return UpdatePrefs(token,profile,cmd,*op=="update-set");\n    if (*op=="update-check" || *op=="update-auto-check") return CheckUpdate(token,profile,*op=="update-auto-check");\n    if (*op=="vot-read" || *op=="vot-set") return VotPrefs(token,profile,cmd,*op=="vot-set");']
 ])
 
 edit('chrome/browser/resources/kr/home.js',[

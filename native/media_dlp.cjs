@@ -22,11 +22,13 @@ edit('chrome/browser/ui/tabs/kr_media.cc',[
                           url.query().find("sq=") != std::string::npos)) ||`]
 ])
 
-// 2. Wire KrDlp + Per-Video Floating Overlay into ToolbarView
+// 2. Wire KrDlp + Per-Video Floating Overlay + Smart Layout Fixer into ToolbarView
 const overlayJs=fs.readFileSync(path.join(__dirname,'media_overlay.js'),'utf8').replaceAll('\r\n','\n')
 if(overlayJs.includes(')KRMO"'))throw Error('Invalid raw string terminator in media_overlay.js')
+const smartLayoutJs=fs.readFileSync(path.join(__dirname,'smart_layout.js'),'utf8').replaceAll('\r\n','\n')
+if(smartLayoutJs.includes(')KRSL"'))throw Error('Invalid raw string terminator in smart_layout.js')
 const [headers,klassRaw]=fs.readFileSync(path.join(__dirname,'media_dlp.h'),'utf8').split('// KR_DLP_CLASS')
-const klass=klassRaw.replace('KR_MEDIA_OVERLAY_JS',()=>overlayJs)
+const klass=klassRaw.replace('KR_MEDIA_OVERLAY_JS',()=>overlayJs).replace('KR_SMART_LAYOUT_JS',()=>smartLayoutJs)
 edit('chrome/browser/ui/views/toolbar/toolbar_view.h',[
  ['  base::CallbackListSubscription kr_media_subscription_;',
   '  base::CallbackListSubscription kr_media_subscription_;\n  base::CallbackListSubscription kr_dlp_subscription_;']

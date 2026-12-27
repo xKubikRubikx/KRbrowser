@@ -74,7 +74,12 @@ class KrDlp final : public content::WebContentsObserver,
   void DidFinishLoad(content::RenderFrameHost* frame, const GURL& url) override {
     if (web_contents() && frame == web_contents()->GetPrimaryMainFrame() &&
         url.SchemeIsHTTPOrHTTPS()) {
-      InjectOverlay(frame);
+      // Zero-overhead on non-video pages: only inject media pill up front on video hosts
+      // (MediaStartedPlaying still injects on any site the moment a <video> starts playing).
+      if (IsSupportedHost(url)) {
+        InjectOverlay(frame);
+      }
+      InjectSmartLayout(frame);
     }
   }
 
@@ -355,6 +360,29 @@ class KrDlp final : public content::WebContentsObserver,
   }
 
   static constexpr char kOverlayScript[] = R"KRMO(KR_MEDIA_OVERLAY_JS)KRMO";
+  static constexpr char kSmartLayoutScript[] = R"KRSL(KR_SMART_LAYOUT_JS)KRSL";
+
+  void InjectSmartLayout(content::RenderFrameHost* frame) {
+    if (!frame || !frame->IsActive() || !web_contents()) return;
+    auto* profile = Profile::FromBrowserContext(web_contents()->GetBrowserContext());
+    std::string mode = "auto";
+    if (profile && profile->GetPrefs() &&
+        profile->GetPrefs()->FindPreference("kr.smart_layout")) {
+      mode = profile->GetPrefs()->GetString("kr.smart_layout");
+    }
+    if (mode != "auto" && mode != "hint") return;
+    const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
+    std::string script = "(";
+    script += kSmartLayoutScript;
+    script += ")(\"";
+    script += mode;
+    script += "\",";
+    script += (ru ? "true" : "false");
+    script += ")";
+    frame->ExecuteJavaScriptInIsolatedWorld(
+        base::UTF8ToUTF16(script), base::NullCallback(),
+        ISOLATED_WORLD_ID_CHROME_INTERNAL);
+  }
 
   void InjectOverlay(content::RenderFrameHost* frame) {
     if (!frame || !frame->IsActive()) return;

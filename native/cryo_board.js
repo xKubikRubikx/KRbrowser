@@ -170,5 +170,57 @@
   }
  })
  wrap.append(toggle,drawer)
- nav.append(quickWorlds,sep,wrap)
+ const updPill=document.createElement('button')
+ updPill.id='krUpdPill';updPill.type='button'
+ updPill.className='kr-header-pill kr-upd-pill'
+ updPill.hidden=true
+ updPill.onclick=()=>window.krOpenControlCenter&&window.krOpenControlCenter('about')
+ window.krSyncUpdatePill=(ver)=>{
+  if(ver){
+   updPill.textContent=(isEn?'↑ Update ':'↑ Обнова ')+ver
+   updPill.title=isEn?('KRbrowser '+ver+' is ready to download'):('Доступно обновление KRbrowser '+ver)
+   updPill.hidden=false
+  }else{
+   updPill.hidden=true
+  }
+ }
+ nav.append(updPill,quickWorlds,sep,wrap)
+
+ // 6. Initialize Smart Layout Fixer on NTP search box + quiet 6h update check
+ if(window.chrome&&chrome.send){
+  let bootTok=81000
+  const bootWait=new Map()
+  const prevReply=window.krNetworkReply
+  window.krNetworkReply=(id,res)=>{
+   const fn=bootWait.get(id)
+   if(fn){bootWait.delete(id);fn(res);return}
+   if(prevReply)prevReply(id,res)
+  }
+  const bootCall=(cmd)=>new Promise(resolve=>{
+   const id=++bootTok
+   bootWait.set(id,resolve)
+   try{chrome.send('krNetwork',[id,cmd])}catch{bootWait.delete(id);resolve(null)}
+   setTimeout(()=>{if(bootWait.has(id)){bootWait.delete(id);resolve(null)}},10000)
+  })
+  // Init Smart Layout immediately from user pref
+  bootCall({op:'kr-settings-read'}).then(r=>{
+   const mode=(r&&r.ok&&r.smartLayout)?r.smartLayout:'auto'
+   if(window.__krSmartLayoutInit)window.__krSmartLayoutInit(mode,!isEn)
+  })
+  // Quietly check update status after 1.8s (cached/throttled to 6h in C++ PrefService)
+  setTimeout(async()=>{
+   const u=await bootCall({op:'update-read'})
+   if(u&&u.ok&&u.availableVersion){
+    window.krSyncUpdatePill(u.availableVersion)
+   }
+   if(!u||u.autoCheck!==false){
+    const chk=await bootCall({op:'update-auto-check'})
+    if(chk&&chk.ok&&chk.available&&chk.version){
+     window.krSyncUpdatePill(chk.version)
+    }else if(chk&&chk.ok&&!chk.skipped&&!chk.available){
+     window.krSyncUpdatePill('')
+    }
+   }
+  },1800)
+ }
 })()

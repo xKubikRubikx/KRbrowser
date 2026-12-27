@@ -670,6 +670,20 @@
      setStatus(L('✓ Поисковик обновлён','✓ Search engine updated'))
     }
    )
+   selectRow(c1,
+    L('Умная раскладка клавиатуры (EN ↔ RU)','Smart keyboard layout fixer (EN ↔ RU)'),
+    L('Автоматически исправляет забытую раскладку (ghbdtn → привет) на стартовой и на сайтах. Не трогает пароли, почту, адреса и английские слова. Ручное переключение: Alt+Shift+R или Pause, отмена: Ctrl+Z.','Fixes mistyped keyboard layout (ghbdtn → привет) on start page and websites. Never touches passwords, emails, URLs or English words. Manual flip: Alt+Shift+R or Pause, undo: Ctrl+Z.'),
+    [
+     ['auto',L('Автоисправление (по умолчанию)','Auto-fix (default)')],
+     ['hint',L('Только подсказка (нажми Tab)','Suggestion pill only (press Tab)')],
+     ['off',L('Выключено','Off')]
+    ],
+    state.smartLayout||'auto',
+    v=>{
+     globalThis.__krSmartLayoutMode=v
+     savePref({smartLayout:v})
+    }
+   )
    toggleRow(c1,
     L('Встроенный перевод страниц','Offer page translation'),
     L('Автоматически предлагать перевод иностранных сайтов.','Offer translating pages written in other languages.'),
@@ -829,17 +843,33 @@
    const i1=makeEl('div',r1,'kr-cc-row-info')
    makeEl('div',i1,'kr-cc-row-title','KRbrowser '+ver+' · Windows x64')
    makeEl('div',i1,'kr-cc-row-desc',L('Самостоятельный браузер от Kubik Rubik на технологической основе открытого движка Chromium '+chrVer+'.','Independent browser by Kubik Rubik powered by the open-source Chromium '+chrVer+' engine.'))
-   const updPill=makeEl('span',r1,'kr-cc-pill',
-    updState&&updState.url?L('Обновления не проверялись','Not checked yet'):L('URL обновлений не задан','Update URL not set'))
+   const availVer=(updState&&updState.availableVersion)||''
+   const availUrl=(updState&&updState.availableUrl)||''
+   const updPill=makeEl('span',r1,'kr-cc-pill'+(availVer?' ok':''),
+    availVer?L('Доступна ','Available: ')+availVer:(updState&&updState.url?L('Обновления не проверялись','Not checked yet'):L('URL обновлений не задан','Update URL not set')))
 
    if(updState){
+    toggleRow(c1,
+     L('Автоматически проверять обновления (раз в 6 ч)','Automatically check for signed updates (every 6h)'),
+     L('Тихо проверяет подписанный манифест GitHub Releases и подсвечивает кнопку «✦ KR · ↑» при выходе новой версии.','Quietly checks the signed GitHub Releases manifest and highlights "✦ KR · ↑" when a new release arrives.'),
+     updState.autoCheck!==false,
+     async v=>{
+      const r=await netCall({op:'update-set',autoCheck:v})
+      if(r&&r.ok){updState=r;setStatus(L('✓ Сохранено','✓ Saved'))}
+     }
+    )
     const rU=makeEl('div',c1,'kr-cc-row')
     const iU=makeEl('div',rU,'kr-cc-row-info')
     makeEl('div',iU,'kr-cc-row-title',L('Обновления KRbrowser (подпись ECDSA P-256 + SHA-256)','KRbrowser Updates (ECDSA P-256 + SHA-256)'))
-    makeEl('div',iU,'kr-cc-row-desc',L('Проверка подписанных манифестов только по нажатию кнопки, без фоновых сервисов Google Update.','On-demand signed manifest checks without Google Update background services.'))
+    makeEl('div',iU,'kr-cc-row-desc',L('Все релизы проверяются цифровой подписью ECDSA P-256 без фоновых служб Google Update.','All releases are verified with ECDSA P-256 signatures without Google Update background services.'))
     const uBtns=makeEl('div',rU,'kr-cc-actions')
     uBtns.style.marginTop='0'
-    const bu=makeEl('button',uBtns,'kr-cc-btn primary',L('Проверить обновления','Check updates'))
+    if(availVer&&availUrl){
+     const bDl0=makeEl('button',uBtns,'kr-cc-btn primary kr-upd-dl',L('⬇ Скачать установщик ','⬇ Download Setup ')+availVer)
+     bDl0.type='button'
+     bDl0.onclick=()=>window.open(availUrl,'_blank','noopener')
+    }
+    const bu=makeEl('button',uBtns,'kr-cc-btn'+(availVer?'':' primary'),L('Проверить обновления','Check updates'))
     bu.type='button'
     bu.onclick=async()=>{
      setStatus(L('Проверяю подписанный манифест…','Checking signed manifest…'))
@@ -848,6 +878,9 @@
      const r=await netCall({op:'update-check'})
      if(r&&r.ok){
       if(r.available){
+       updState.availableVersion=r.version
+       updState.availableUrl=r.setupUrl||r.url||''
+       window.krSyncUpdatePill&&window.krSyncUpdatePill(r.version)
        updPill.className='kr-cc-pill ok'
        updPill.textContent=L('Доступна ','Available: ')+r.version
        setStatus(L('Доступна подписанная версия ','Signed update available: ')+r.version+' (ECDSA P-256 ✓)')
@@ -858,6 +891,9 @@
         bDl.onclick=()=>window.open(dlTarget,'_blank','noopener')
        }
       }else{
+       updState.availableVersion=''
+       updState.availableUrl=''
+       window.krSyncUpdatePill&&window.krSyncUpdatePill('')
        updPill.className='kr-cc-pill ok'
        updPill.textContent=L('✓ Актуальная (','✓ Up to date (')+r.current+')'
        setStatus(L('✓ Установлена актуальная версия ','✓ Already up to date: ')+r.current)
@@ -916,6 +952,9 @@
    const ico=makeEl('span',b,'kr-cc-tab-ico')
    if(SVG_ICONS[c.id])ico.appendChild(makeSvg(17,SVG_ICONS[c.id]))
    makeEl('span',b,'',L(c.ru,c.en))
+   if(c.id==='about'&&updState&&updState.availableVersion){
+    makeEl('span',b,'kr-cc-upd-dot')
+   }
    b.onclick=()=>{
     activeCat=c.id
     render()

@@ -6,12 +6,12 @@
 
 **Твой интернет. Твои правила.** · **Your Internet. Your Rules.**
 
-[![Version](https://img.shields.io/badge/Version-3.2.0-5BB6F5?style=for-the-badge)](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
+[![Version](https://img.shields.io/badge/Version-3.2.1-5BB6F5?style=for-the-badge)](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
 [![Chromium](https://img.shields.io/badge/Chromium-159.0.8154.107-1A2738?style=for-the-badge)](https://www.chromium.org/)
 [![Platform](https://img.shields.io/badge/Windows-x64-0D1520?style=for-the-badge)](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
 [![License](https://img.shields.io/badge/License-MIT-3AAFA1?style=for-the-badge)](LICENSE)
 
-[**🇷🇺 Русский**](#-русский) · [**🇬🇧 English**](#-english) · [**⬇ Скачать / Download v3.2.0**](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
+[**🇷🇺 Русский**](#-русский) · [**🇬🇧 English**](#-english) · [**⬇ Скачать / Download v3.2.1**](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
 
 <br />
 
@@ -29,13 +29,13 @@
 
 ### ⬇ Быстрая установка
 
-Перейди в [**Releases → v3.2.0**](https://github.com/xKubikRubikx/KRbrowser/releases/latest) и выбери нужный вариант:
-- **`KRbrowser-Setup-3.2.0-x64.exe`** *(рекомендуется)* — однофайловый установщик Windows x64:
+Перейди в [**Releases → v3.2.1**](https://github.com/xKubikRubikx/KRbrowser/releases/latest) и выбери нужный вариант:
+- **`KRbrowser-Setup-3.2.1-x64.exe`** *(рекомендуется)* — однофайловый установщик Windows x64:
   - не требует прав администратора;
   - сохраняет все данные (`Data`), закладки, табло, авторизации и VPN при обновлении поверх старой версии;
   - не меняет браузер по умолчанию без твоего согласия;
   - поддерживает выбор папки и чистое удаление через Windows.
-- **`KRbrowser-Portable-3.2.0-x64.zip`** — портативная версия (профиль хранится в папке `Data` рядом с `KRbrowser.exe`).
+- **`KRbrowser-Portable-3.2.1-x64.zip`** — портативная версия (профиль хранится в папке `Data` рядом с `KRbrowser.exe`).
 
 > [!NOTE]
 > При первом запуске Windows SmartScreen может показать «Неизвестный издатель», так как сборка не подписана платным коммерческим EV-сертификатом Windows (самоподписанные сертификаты в систему намеренно не ставятся). Нажми **«Подробнее» → «Выполнить в любом случае»**. Проверить подлинность файлов всегда можно по [SHA256.txt](https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/SHA256.txt).
@@ -113,6 +113,8 @@
 - **Скачивание видео прямо из лент (Media Hunter):** при наведении на любой `<video>` в ленте в правом верхнем углу ролика появляется плавающая кнопка **`↓ Скачать`** (изолированный Shadow DOM, 0% фоновой нагрузки, выбор качества: прямое видео / MP4 Лучшее / 720p / M4A аудио через встроенные `yt-dlp` + `FFmpeg` с соблюдением VPN/Kill Switch и мгновенной очисткой процессов). Также доступна кнопка `↓ HD` в тулбаре.
 - **Мгновенный перевод выделения в 1 клик:** выделил текст (до 2000 символов) → нажал **`Перевести`** → сразу получил перевод без лишних окон, с указанием сервиса (`Google Translate` / `MyMemory`), UTF-8-безопасным разбиением длинных текстов без обрезки, копированием и заменой в полях ввода с откатом `Ctrl+Z`.
 - **Закадровый перевод видео (`文A`):** работает «из коробки» на облачном MyMemory для публичных субтитров с озвучкой Windows SAPI, приглушением оригинала и субтитрами + поддержка собственного VOT-сервера.
+- **Умная раскладка клавиатуры (`EN ↔ RU`, новинка 3.2.1):** забыл переключить раскладку (`ghbdtn rfr ltkf`) — KRbrowser сам аккуратно исправит в `привет как дела` на стартовой и в обычных полях на сайтах, не трогая пароли, почту, URL, код и реальные английские слова (`github`, `youtube`, `google` и др.). 3 режима в «Поиск и перевод» (**Автоисправление / Только подсказка Tab / Выключено**), ручное переключение **`Alt+Shift+R`** или **`Pause`**, мгновенная отмена **`Ctrl+Z`**.
+- **Оптимизация ОЗУ и CPU (новинка 3.2.1):** ленивая декодировка 2K-текстур только активного мира с мгновенным `ImageBitmap.close()` и выгрузкой неиспользуемых WebGL-текстур, адаптивный FPS и пауза при потере фокуса, отказ от лишних per-tile GPU blur-проходов и нулевая инъекция видео-оверлея на обычных текстовых сайтах (ОЗУ стартовой вкладки `-54%`, CPU стартовой `-75%`, потребление на 4 вкладках `-60 МБ` / `-27%` CPU).
 - **Продуктивность в меню `✦ KR`:** Split Screen (два сайта рядом или друг над другом, 50/50, 70/30), громкость каждой вкладки 0–200%, скриншоты области / экрана / всей страницы, боковая панель закреплённых сайтов, лимит скорости и автосортировка загрузок по категориям, усыпление неактивных вкладок (Memory Saver).
 - **Перенос данных и шифрованный бэкап `KRBOARD2`:** автоимпорт Табло, закладок и истории из Яндекс Браузера, Chrome, Edge, Brave и Opera с выбором профиля (без чтения до твоего согласия) + резервная копия AES-256-GCM (PBKDF2 600 000 итераций) для Табло, закладок, вкладок, истории и настроек.
 
@@ -120,10 +122,10 @@
 
 ### 🔄 Обновления прямо с GitHub (ECDSA P-256 + SHA-256)
 
-KRbrowser никогда не качает и не ставит обновления втихую — проверка запускается по нажатию кнопки и защищена криптографической подписью **ECDSA P-256** (BoringSSL) + проверкой **SHA-256**. Адрес официальных релизов на GitHub уже встроен в браузер по умолчанию:
+KRbrowser никогда не ставит обновления втихую — все релизы защищены криптографической подписью **ECDSA P-256** (BoringSSL) + проверкой **SHA-256**. При выходе новой подписанной версии браузер тихо (раз в 6 часов, отключаемо в «О KRbrowser») проверяет манифест GitHub Releases и красиво подсвечивает обновление: кнопка **`✦ KR · ↑`** в тулбаре, пилюля **`↑ Обнова`** на стартовой и светящаяся точка в «О KRbrowser».
 
-1. Открой **`kr://settings`** → **«О KRbrowser»** → нажми **«Проверить обновления»**.
-2. Если вышла новая версия (`3.2.1`, `3.3.0` и т.д.), браузер проверит цифровую подпись и покажет кнопку **«⬇ Скачать установщик»** — достаточно запустить его поверх старой версии (все данные, пароли, закладки, табло и VPN сохранятся).
+1. Нажми на **`↑ Обнова`** / **`✦ KR · ↑`** или открой **`kr://settings`** → **«О KRbrowser»** → **«Проверить обновления»**.
+2. Нажми **«⬇ Скачать установщик»** и запусти его поверх старой версии (все данные, пароли, закладки, табло и VPN сохранятся).
 3. Для портативной сборки безопасное атомарное обновление с откатом и сохранением `Data` выполняется командой:
    ```powershell
    pwsh -NoProfile -ExecutionPolicy Bypass -File native\update-apply.ps1 `
@@ -143,9 +145,9 @@ Zero Google telemetry, no forced browser accounts, no ads, and no AI clutter in 
 
 ### ⬇ Quick Download
 
-Head to [**Releases → v3.2.0**](https://github.com/xKubikRubikx/KRbrowser/releases/latest):
-- **`KRbrowser-Setup-3.2.0-x64.exe`** *(recommended)* — single-file Windows x64 installer (no admin rights required, preserves your `Data` profile on upgrades, never hijacks default browser, supports custom install folder and clean uninstall).
-- **`KRbrowser-Portable-3.2.0-x64.zip`** — portable build with self-contained `Data` folder next to `KRbrowser.exe`.
+Head to [**Releases → v3.2.1**](https://github.com/xKubikRubikx/KRbrowser/releases/latest):
+- **`KRbrowser-Setup-3.2.1-x64.exe`** *(recommended)* — single-file Windows x64 installer (no admin rights required, preserves your `Data` profile on upgrades, never hijacks default browser, supports custom install folder and clean uninstall).
+- **`KRbrowser-Portable-3.2.1-x64.zip`** — portable build with self-contained `Data` folder next to `KRbrowser.exe`.
 
 > [!NOTE]
 > Binaries are not signed with a commercial Authenticode EV certificate (self-signed certificates are intentionally never installed into Windows), so Windows SmartScreen may show an "Unknown publisher" prompt on first launch. Always verify downloads against [SHA256.txt](https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/SHA256.txt).
@@ -159,7 +161,9 @@ Head to [**Releases → v3.2.0**](https://github.com/xKubikRubikx/KRbrowser/rele
 - **Native Privacy & Ad Blocking:** **KR Privacy Shield** directly in Blink/Chromium (3 tiers + per-site exceptions, deterministic per-site Canvas/Audio/WebGL farbling keeping GPU & WebRTC calls working, hardware/font standardization, `Sec-GPC: 1`) + **KRShield** native network blocker (97,073 EasyList/EasyPrivacy domains + Blink cosmetics). Google telemetry, browser sign-in, Chrome AI, and post-exit background processes are disabled while keeping Chromium sandbox, Safe Browsing, TLS checks, and full access to Google sites & Chrome Web Store.
 - **Media Hunter & Translators:** Floating **`↓ Скачать`** Glass pill on every `<video>` in social feeds (closed Shadow DOM, per-document 128-bit nonce, direct MP4/WebM or `yt-dlp` + `FFmpeg` with Job Object cleanup & VPN routing) + toolbar `↓ HD`; **instant 1-click text selection translation** (up to 2000 chars, UTF-8-safe chunking without truncation on fallback, service indicator, toggleable MyMemory fallback, editable replacement with `Ctrl+Z`); and built-in **video voice-over translation (`文A`)**.
 - **Encrypted Backups (`KRBOARD2`) & Auto-Import:** AES-256-GCM + PBKDF2 (600,000 iterations) covering Speed Dial, bookmarks, tabs, history (up to 60,000 entries), rules, audio/theme/privacy settings with explicit opt-in guards for custom CA roots and translation providers; privacy-safe per-profile import from Yandex Browser, Chrome, Edge, Brave, and Opera.
-- **Signed On-Demand Updates (ECDSA P-256 + SHA-256):** Pre-configured to check this GitHub Releases feed out of the box (`kr://settings` → About → **Check updates**) with BoringSSL ECDSA P-256 verification, 1-click installer download, and atomic rollback (`native/update-apply.ps1`).
+- **Smart Keyboard Layout Fixer (`EN ↔ RU`, new in 3.2.1):** Automatically fixes mistyped Russian/English layout (`ghbdtn rfr ltkf` → `привет как дела`) on the New Tab search box and regular web forms while strictly skipping passwords, emails, URLs, code editors, and real English words. Configurable (`Auto / Suggestion Pill (Tab) / Off`), manual flip via `Alt+Shift+R` or `Pause`, instant `Ctrl+Z` undo.
+- **Memory & CPU Optimization (new in 3.2.1):** On-demand 2K planet texture decoding with immediate `ImageBitmap.close()` & GPU texture eviction, adaptive FPS with focus-loss auto-pause, zero per-tile GPU blur passes, and zero video-overlay injection on non-video pages (`-54%` NTP renderer RAM, `-75%` NTP CPU, `-60 MB` / `-27%` CPU on 4 tabs).
+- **Signed Update Notifications (ECDSA P-256 + SHA-256):** Quiet 6-hour toggleable check of the signed GitHub Releases feed highlights **`✦ KR · ↑`** in the toolbar, shows an Orbital Glass **`↑ Update`** pill on the New Tab page, and provides 1-click installer download in `kr://settings` → About (plus atomic rollback via `native/update-apply.ps1`).
 
 ---
 

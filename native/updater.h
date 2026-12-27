@@ -50,26 +50,88 @@
     if (!prefs || !prefs->FindPreference("kr.update_manifest"))
       return Reply(token, Error("unavailable"));
     if (write) {
-      const auto* url = cmd.FindString("url");
-      if (!url || (!url->empty() && !ValidUpdateUrl(*url)))
-        return Reply(token, Error("bad-url"));
-      prefs->SetString("kr.update_manifest", *url);
+      if (const auto* url = cmd.FindString("url")) {
+        if (!url->empty() && !ValidUpdateUrl(*url))
+          return Reply(token, Error("bad-url"));
+        prefs->SetString("kr.update_manifest", *url);
+      }
+      if (auto ac = cmd.FindBool("autoCheck");
+          ac && prefs->FindPreference("kr.update_auto_check")) {
+        prefs->SetBoolean("kr.update_auto_check", *ac);
+      }
     }
     std::string cur_url = prefs->GetString("kr.update_manifest");
     if (cur_url.empty()) cur_url = kKrDefaultUpdateManifest;
+    const bool auto_check = prefs->FindPreference("kr.update_auto_check")
+                                ? prefs->GetBoolean("kr.update_auto_check")
+                                : true;
+    std::string avail_ver = prefs->FindPreference("kr.update_available_version")
+                                ? prefs->GetString("kr.update_available_version")
+                                : std::string();
+    std::string avail_url = prefs->FindPreference("kr.update_available_url")
+                                ? prefs->GetString("kr.update_available_url")
+                                : std::string();
+    if (!avail_ver.empty() &&
+        !(ParseSemver(avail_ver) > ParseSemver(kKrCurrentVersion))) {
+      avail_ver.clear();
+      avail_url.clear();
+      if (prefs->FindPreference("kr.update_available_version"))
+        prefs->SetString("kr.update_available_version", "");
+      if (prefs->FindPreference("kr.update_available_url"))
+        prefs->SetString("kr.update_available_url", "");
+    }
     base::DictValue out;
     out.Set("ok", true);
     out.Set("current", kKrCurrentVersion);
     out.Set("chromium", "159.0.8154.107");
     out.Set("sigAlg", "ECDSA-P256-SHA256");
     out.Set("url", cur_url);
+    out.Set("autoCheck", auto_check);
+    out.Set("availableVersion", avail_ver);
+    out.Set("availableUrl", avail_url);
     Reply(token, std::move(out));
   }
 
-  void CheckUpdate(int token, Profile* profile) {
+  void CheckUpdate(int token, Profile* profile, bool auto_check = false) {
     auto* prefs = profile->GetPrefs();
     if (!prefs || !prefs->FindPreference("kr.update_manifest"))
       return Reply(token, Error("unavailable"));
+    if (auto_check) {
+      const bool enabled = prefs->FindPreference("kr.update_auto_check")
+                               ? prefs->GetBoolean("kr.update_auto_check")
+                               : true;
+      if (!enabled) {
+        base::DictValue out;
+        out.Set("ok", true);
+        out.Set("skipped", true);
+        out.Set("available", false);
+        return Reply(token, std::move(out));
+      }
+      const double now_s = base::Time::Now().InSecondsFSinceUnixEpoch();
+      const double last_s = prefs->FindPreference("kr.update_last_check")
+                                ? prefs->GetDouble("kr.update_last_check")
+                                : 0.0;
+      if (last_s > 0.0 && (now_s - last_s) < 6.0 * 3600.0) {
+        std::string cached_ver = prefs->FindPreference("kr.update_available_version")
+                                     ? prefs->GetString("kr.update_available_version")
+                                     : std::string();
+        std::string cached_url = prefs->FindPreference("kr.update_available_url")
+                                     ? prefs->GetString("kr.update_available_url")
+                                     : std::string();
+        const bool avail = !cached_ver.empty() &&
+                           (ParseSemver(cached_ver) > ParseSemver(kKrCurrentVersion));
+        base::DictValue out;
+        out.Set("ok", true);
+        out.Set("cached", true);
+        out.Set("current", kKrCurrentVersion);
+        out.Set("available", avail);
+        if (avail) {
+          out.Set("version", cached_ver);
+          if (!cached_url.empty()) out.Set("setupUrl", cached_url);
+        }
+        return Reply(token, std::move(out));
+      }
+    }
     std::string url = prefs->GetString("kr.update_manifest");
     if (url.empty()) url = kKrDefaultUpdateManifest;
     if (!ValidUpdateUrl(url)) return Reply(token, Error("no-manifest"));
@@ -84,15 +146,15 @@
         net::DefineNetworkTrafficAnnotation("kr_update_check", R"(
           semantics {
             sender: "KRbrowser Update Checker"
-            description: "Fetches user-configured signed update manifest JSON on explicit click."
-            trigger: "User clicks Check for updates."
+            description: "Fetches signed update manifest JSON to notify users of new signed KRbrowser releases."
+            trigger: "Explicit click or throttled 6-hour check when enabled."
             data: "None."
             destination: OTHER
           }
           policy {
             cookies_allowed: NO
-            setting: "Configured in KRbrowser Updates dialog."
-            policy_exception_justification: "Explicit user action only."
+            setting: "Toggleable in KRbrowser Control Center -> About."
+            policy_exception_justification: "Signed manifest check with user toggle."
           })");
     update_loader_ = network::SimpleURLLoader::Create(std::move(req), traffic);
     update_loader_->SetTimeoutDuration(base::Seconds(15));
@@ -129,6 +191,21 @@
     const auto remote_v = ParseSemver(*version);
     const auto local_v = ParseSemver(kKrCurrentVersion);
     const bool available = remote_v > local_v;
+    const auto* setup = d.FindString("setupUrl");
+    const std::string best_url =
+        (setup && ValidUpdateUrl(*setup)) ? *setup : *dl;
+    if (auto* profile = Profile::FromWebUI(web_ui()); profile && profile->GetPrefs()) {
+      auto* prefs = profile->GetPrefs();
+      if (prefs->FindPreference("kr.update_last_check"))
+        prefs->SetDouble("kr.update_last_check",
+                         base::Time::Now().InSecondsFSinceUnixEpoch());
+      if (prefs->FindPreference("kr.update_available_version"))
+        prefs->SetString("kr.update_available_version",
+                         available ? *version : std::string());
+      if (prefs->FindPreference("kr.update_available_url"))
+        prefs->SetString("kr.update_available_url",
+                         available ? best_url : std::string());
+    }
     base::DictValue out;
     out.Set("ok", true);
     out.Set("signed", true);
@@ -138,7 +215,7 @@
     out.Set("available", available);
     out.Set("sha256", upper_sha);
     out.Set("url", *dl);
-    if (const auto* setup = d.FindString("setupUrl"); setup && ValidUpdateUrl(*setup))
+    if (setup && ValidUpdateUrl(*setup))
       out.Set("setupUrl", *setup);
     if (const auto* notes = d.FindString("notes"); notes && notes->size() <= 4096)
       out.Set("notes", *notes);

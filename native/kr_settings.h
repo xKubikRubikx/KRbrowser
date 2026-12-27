@@ -47,6 +47,13 @@
           prefs->SetString("intl.accept_languages", *langs);
         }
       }
+      if (const auto* sl = cmd.FindString("smartLayout")) {
+        if ((*sl == "auto" || *sl == "hint" || *sl == "off") &&
+            prefs->FindPreference("kr.smart_layout") &&
+            prefs->IsUserModifiablePreference("kr.smart_layout")) {
+          prefs->SetString("kr.smart_layout", *sl);
+        }
+      }
       if (prefs->FindPreference("kr.privacy") &&
           prefs->IsUserModifiablePreference("kr.privacy")) {
         auto next = prefs->GetDict("kr.privacy").Clone();
@@ -108,6 +115,7 @@
     out.Set("reducedMotion", read_bool(prefs, "kr.reduced_motion", false));
     out.Set("restoreOnStartup", read_int(prefs, "session.restore_on_startup", 5));
     out.Set("acceptLanguages", read_str(prefs, "intl.accept_languages", "ru-RU,ru,en-US,en"));
+    out.Set("smartLayout", read_str(prefs, "kr.smart_layout", "auto"));
     out.Set("hwAccel", read_bool(local, "hardware_acceleration_mode.enabled", true));
     out.Set("backgroundMode", read_bool(local, "background_mode.enabled", false));
     int privacy_level = 1;

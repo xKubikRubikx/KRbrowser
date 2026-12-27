@@ -274,8 +274,6 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
  ['  if (display_mode_ == DisplayMode::kNormal) {\n    LayoutCommon();\n  }',
   `  if (display_mode_ == DisplayMode::kNormal) {
     LayoutCommon();
-    // Always repaint floating glass islands when dynamic buttons (↓ HD / 文A) toggle.
-    SchedulePaint();
   }`],
  ['  kr_button_ = AddChildView(std::make_unique<views::LabelButton>(\n      base::BindRepeating(&ToolbarView::ToggleKrControls,\n                          kr_weak_.GetWeakPtr(), false),\n      u"KR"));',
   `  kr_button_ = AddChildView(std::make_unique<views::LabelButton>(
@@ -283,11 +281,35 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
                           kr_weak_.GetWeakPtr(), false),
       u"✦ KR"));`],
  ['  kr_button_->SetMinSize(gfx::Size(42, 30));',
-  '  kr_button_->SetMinSize(gfx::Size(54, 30));'],
+  '  kr_button_->SetMinSize(gfx::Size(54, 30));\n  RefreshKrButton();'],
  ['  if (!browser_->GetProfile()->IsOffTheRecord() &&\n      !browser_->GetProfile()->IsChild() &&\n      chrome::IsCommandEnabled(browser_, IDC_NEW_TAB)) {\n    auto* row = list->AddChildView(std::make_unique<views::View>());',
   `  if (!browser_->GetProfile()->IsOffTheRecord() &&
       !browser_->GetProfile()->IsChild() &&
       chrome::IsCommandEnabled(browser_, IDC_NEW_TAB)) {
+    if (auto* p = browser_->GetProfile()->GetPrefs();
+        p && p->FindPreference("kr.update_available_version")) {
+      const std::string upd_v = p->GetString("kr.update_available_version");
+      if (!upd_v.empty()) {
+        const std::u16string v16 = base::UTF8ToUTF16(upd_v);
+        auto* upd_btn = list->AddChildView(std::make_unique<views::LabelButton>(
+            base::BindRepeating(
+                [](base::WeakPtr<ToolbarView> owner) {
+                  if (!owner || !owner->kr_widget_) return;
+                  auto window = owner->browser_->GetWeakPtr();
+                  owner->kr_widget_->Close();
+                  if (!window) return;
+                  chrome::AddAndReturnTabAt(
+                      window.get(), GURL("chrome://new-tab-page-third-party/#kr-about"), -1, true);
+                },
+                kr_weak_.GetWeakPtr()),
+            ru ? (u"↑ Доступно обновление " + v16) : (u"↑ Update available " + v16)));
+        upd_btn->SetMinSize(gfx::Size(250, 36));
+        upd_btn->SetHorizontalAlignment(gfx::ALIGN_CENTER);
+        upd_btn->SetEnabledTextColors(SkColorSetRGB(238, 249, 255));
+        upd_btn->SetBackground(
+            views::CreateRoundedRectBackground(SkColorSetARGB(72, 91, 182, 245), 15));
+      }
+    }
     auto* win_row = list->AddChildView(std::make_unique<views::View>());
     auto* win_layout = win_row->SetLayoutManager(std::make_unique<views::BoxLayout>(
         views::BoxLayout::Orientation::kHorizontal, gfx::Insets(), 6));

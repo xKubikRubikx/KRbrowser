@@ -94,6 +94,11 @@ html.kr-cc-open .kr-horizon{display:none !important}
  color:#8BA1B7;flex-shrink:0;transition:color .15s;
 }
 .kr-cc-tab.active .kr-cc-tab-ico{color:var(--kr-accent-hi,#A8DFF5)}
+.kr-cc-upd-dot{
+ margin-left:auto;width:7px;height:7px;border-radius:50%;flex-shrink:0;
+ background:var(--kr-accent,#5BB6F5);
+ box-shadow:0 0 10px var(--kr-accent,#5BB6F5),0 0 16px rgba(var(--kr-accent-rgb,91,182,245),.8);
+}
 
 /* Main Content Area */
 .kr-cc-main{

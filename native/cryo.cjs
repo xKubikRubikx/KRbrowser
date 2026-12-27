@@ -40,6 +40,7 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.h',[
   `  raw_ptr<views::LabelButton> kr_vpn_button_ = nullptr;
   PrefChangeRegistrar kr_vpn_prefs_;
   void RefreshKrVpnButton();
+  void RefreshKrButton();
   void ToggleKrVpnPopup();
   void CloseKrPanel();
   raw_ptr<views::LabelButton> kr_button_ = nullptr;`]
@@ -129,6 +130,36 @@ void ToolbarView::RefreshKrVpnButton() {
   }
 }
 
+void ToolbarView::RefreshKrButton() {
+  if (!kr_button_) return;
+  auto* prefs = browser_->GetProfile()->GetPrefs();
+  std::string avail;
+  if (prefs && prefs->FindPreference("kr.update_available_version")) {
+    avail = prefs->GetString("kr.update_available_version");
+  }
+  const std::string cur_ver = fs_kr_version_stub_;
+  const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
+  if (!avail.empty() && avail != cur_ver) {
+    kr_button_->SetText(u"✦ KR · ↑");
+    kr_button_->SetMinSize(gfx::Size(74, 30));
+    kr_button_->SetEnabledTextColors(SkColorSetRGB(238, 249, 255));
+    kr_button_->SetBackground(
+        views::CreateRoundedRectBackground(SkColorSetARGB(58, 91, 182, 245), 14));
+    const std::u16string v16 = base::UTF8ToUTF16(avail);
+    kr_button_->SetTooltipText(
+        ru ? (u"Доступно обновление KRbrowser " + v16)
+           : (u"KRbrowser " + v16 + u" update available"));
+  } else {
+    kr_button_->SetText(u"✦ KR");
+    kr_button_->SetMinSize(gfx::Size(54, 30));
+    kr_button_->SetEnabledTextColors(SkColorSetRGB(214, 234, 248));
+    kr_button_->SetBackground(
+        views::CreateRoundedRectBackground(SkColorSetARGB(20, 186, 224, 248), 14));
+    kr_button_->SetTooltipText(ru ? u"Меню KRbrowser" : u"KRbrowser menu");
+  }
+  InvalidateLayout();
+}
+
 void ToolbarView::RefreshKrMedia() {`],
  ['  kr_button_ = AddChildView(std::make_unique<views::LabelButton>(\n      base::BindRepeating(&ToolbarView::ToggleKrControls,\n                          kr_weak_.GetWeakPtr(), false),\n      u"KR"));',
   `  if (!browser_->GetProfile()->IsOffTheRecord() && !browser_->GetProfile()->IsChild()) {
@@ -140,6 +171,11 @@ void ToolbarView::RefreshKrMedia() {`],
     kr_vpn_prefs_.Init(browser_->GetProfile()->GetPrefs());
     kr_vpn_prefs_.Add("proxy", base::BindRepeating(&ToolbarView::RefreshKrVpnButton,
                                                    kr_weak_.GetWeakPtr()));
+    if (browser_->GetProfile()->GetPrefs()->FindPreference("kr.update_available_version")) {
+      kr_vpn_prefs_.Add("kr.update_available_version",
+                        base::BindRepeating(&ToolbarView::RefreshKrButton,
+                                            kr_weak_.GetWeakPtr()));
+    }
     RefreshKrVpnButton();
   }
   kr_button_ = AddChildView(std::make_unique<views::LabelButton>(
@@ -150,6 +186,11 @@ void ToolbarView::RefreshKrMedia() {`],
   '  kr_button_->SetEnabledTextColors(SkColorSetRGB(7, 14, 24));\n  kr_button_->SetBackground(\n      views::CreateRoundedRectBackground(SkColorSetRGB(154, 228, 255), 15));']
 ])
 
-// 3. Inject Cryo Singularity live canvas, compact header menu & CSS into KR New Tab Page
-fs.appendFileSync(path.join(root,'chrome/browser/resources/kr/home.js'),'\n'+fs.readFileSync(path.join(__dirname,'cryo_board.js'),'utf8'))
+// 3. Inject Cryo Singularity live canvas, Smart Layout helper, compact header menu & CSS into KR New Tab Page
+const krVer=fs.readFileSync(path.join(__dirname,'../VERSION'),'utf8').trim()
+edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
+ ['const std::string cur_ver = fs_kr_version_stub_;',
+  'const std::string cur_ver = '+JSON.stringify(krVer)+';']
+])
+fs.appendFileSync(path.join(root,'chrome/browser/resources/kr/home.js'),'\nwindow.__krSmartLayoutInit=('+fs.readFileSync(path.join(__dirname,'smart_layout.js'),'utf8')+');\n'+fs.readFileSync(path.join(__dirname,'cryo_board.js'),'utf8'))
 fs.appendFileSync(path.join(root,'chrome/browser/resources/kr/ui.css'),'\n'+fs.readFileSync(path.join(__dirname,'cryo.css'),'utf8'))
