@@ -17,7 +17,8 @@
   if(typeof window.chrome?.send!=='function')return Promise.resolve({ok:false})
   return new Promise(resolve=>{
    const id=++reqId
-   const timer=setTimeout(()=>{pending.delete(id);resolve({ok:false,error:'timeout'})},15000)
+   const ms=cmd&&cmd.op==='update-install'?600000:15000
+   const timer=setTimeout(()=>{pending.delete(id);resolve({ok:false,error:'timeout'})},ms)
    pending.set(id,r=>{clearTimeout(timer);resolve(r)})
    window.chrome.send('krNetwork',[id,cmd])
   })
@@ -684,6 +685,17 @@
      savePref({smartLayout:v})
     }
    )
+   selectRow(c1,
+    L('Перевод выделенного текста','Selected text translator'),
+    L('Всплывающая кнопка «Перевести» при выделении текста на странице. Случайные клики по кнопкам и 1 букве игнорируются.','Floating "Translate" button when selecting text on pages. Accidental clicks on buttons and single letters are ignored.'),
+    [
+     ['smart',L('Умный — любой текст, кроме кнопок','Smart — any text except buttons')],
+     ['foreign',L('Только иностранный текст','Foreign text only')],
+     ['off',L('Выключено','Off')]
+    ],
+    state.selectionTranslate||'smart',
+    v=>savePref({selectionTranslate:v})
+   )
    toggleRow(c1,
     L('Встроенный перевод страниц','Offer page translation'),
     L('Автоматически предлагать перевод иностранных сайтов.','Offer translating pages written in other languages.'),
@@ -864,10 +876,54 @@
     makeEl('div',iU,'kr-cc-row-desc',L('Все релизы проверяются цифровой подписью ECDSA P-256 без фоновых служб Google Update.','All releases are verified with ECDSA P-256 signatures without Google Update background services.'))
     const uBtns=makeEl('div',rU,'kr-cc-actions')
     uBtns.style.marginTop='0'
-    if(availVer&&availUrl){
-     const bDl0=makeEl('button',uBtns,'kr-cc-btn primary kr-upd-dl',L('⬇ Скачать установщик ','⬇ Download Setup ')+availVer)
-     bDl0.type='button'
-     bDl0.onclick=()=>window.open(availUrl,'_blank','noopener')
+    let activeUpdBtn=null
+    function attachInstallButtons(targetVer,manualUrl){
+     if(uBtns.querySelector('.kr-upd-install'))return
+     const bAuto=makeEl('button',uBtns,'kr-cc-btn primary kr-upd-install',L('↻ Обновить и перезапустить ','↻ Update & restart ')+targetVer)
+     bAuto.type='button'
+     bAuto.onclick=async()=>{
+      if(bAuto.disabled)return
+      bAuto.disabled=true
+      activeUpdBtn=bAuto
+      bAuto.textContent=L('Подготовка обновления…','Preparing update…')
+      setStatus(L('Скачиваю подписанный пакет ','Downloading signed update ')+targetVer+'…')
+      window.krUpdateProgress=(pct,curMb,totMb)=>{
+       if(!activeUpdBtn)return
+       if(pct===101){
+        activeUpdBtn.textContent=L('Проверяю ECDSA + SHA-256…','Verifying ECDSA + SHA-256…')
+        setStatus(L('Проверка подписи и SHA-256…','Verifying signature & SHA-256…'))
+       }else if(pct>=0){
+        const mbTxt=totMb>0?(' ('+curMb.toFixed(0)+' / '+totMb.toFixed(0)+' МБ)'):(' ('+curMb.toFixed(0)+' МБ)')
+        activeUpdBtn.textContent=L('Скачиваю ','Downloading ')+pct+'%'+mbTxt
+       }else if(curMb>0){
+        activeUpdBtn.textContent=L('Скачиваю ','Downloading ')+curMb.toFixed(0)+' МБ…'
+       }
+      }
+      const res=await netCall({op:'update-install'})
+      activeUpdBtn=null
+      if(res&&res.ok){
+       bAuto.textContent=res.silent?L('Перезапускаю KRbrowser…','Restarting KRbrowser…'):L('Установщик открыт','Installer opened')
+       setStatus(res.silent?L('✓ Подпись и SHA-256 верны — обновляю и перезапускаю!','✓ Verified — updating & restarting!'):L('✓ Подпись и SHA-256 верны — запущен установщик','✓ Verified — installer opened'))
+      }else{
+       bAuto.disabled=false
+       bAuto.textContent=L('↻ Обновить и перезапустить ','↻ Update & restart ')+targetVer
+       const eMap={
+        'unsigned-setup':L('Установщик в манифесте не подписан ECDSA — скачай вручную','Setup installer is not ECDSA-signed — download manually'),
+        'bad-sha256':L('Ошибка SHA-256! Файл удалён ради безопасности','SHA-256 mismatch! File deleted for safety'),
+        'download-failed':L('Не удалось скачать установщик — проверь интернет','Download failed — check connection'),
+        'busy':L('Обновление уже скачивается','Update download already in progress')
+       }
+       setStatus(eMap[res?.error]||L('Не удалось автообновить — попробуй скачать вручную','Auto-update failed — try manual download'))
+      }
+     }
+     if(manualUrl){
+      const bDl=makeEl('button',uBtns,'kr-cc-btn kr-upd-dl',L('⬇ Скачать .exe','⬇ Download .exe'))
+      bDl.type='button'
+      bDl.onclick=()=>window.open(manualUrl,'_blank','noopener')
+     }
+    }
+    if(availVer){
+     attachInstallButtons(availVer,availUrl)
     }
     const bu=makeEl('button',uBtns,'kr-cc-btn'+(availVer?'':' primary'),L('Проверить обновления','Check updates'))
     bu.type='button'
@@ -884,12 +940,7 @@
        updPill.className='kr-cc-pill ok'
        updPill.textContent=L('Доступна ','Available: ')+r.version
        setStatus(L('Доступна подписанная версия ','Signed update available: ')+r.version+' (ECDSA P-256 ✓)')
-       const dlTarget=r.setupUrl||r.url
-       if(dlTarget&&!uBtns.querySelector('.kr-upd-dl')){
-        const bDl=makeEl('button',uBtns,'kr-cc-btn primary kr-upd-dl',L('⬇ Скачать установщик ','⬇ Download Setup ')+r.version)
-        bDl.type='button'
-        bDl.onclick=()=>window.open(dlTarget,'_blank','noopener')
-       }
+       attachInstallButtons(r.version,r.setupUrl||r.url)
       }else{
        updState.availableVersion=''
        updState.availableUrl=''

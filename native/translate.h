@@ -150,6 +150,9 @@ class KrTranslate final : public content::WebContentsObserver,
   }
   void Inspect(std::string expected) {
     if (!Valid()) return;
+    if (auto* p = Settings(); p && p->FindPreference("kr.selection_translate")) {
+      if (p->GetString("kr.selection_translate") == "off") return;
+    }
     doc_.AsRenderFrameHostIfValid()->ExecuteJavaScriptInIsolatedWorld(
         base::UTF8ToUTF16(base::StrCat({"(",kScript,")('inspect')"})),
         base::BindOnce(&KrTranslate::Present, weak_.GetWeakPtr(), expected),
@@ -173,6 +176,13 @@ class KrTranslate final : public content::WebContentsObserver,
     original_ = *text;
     source_ = *source;
     editable_ = data.FindBool("editable").value_or(false);
+    if (!editable_) {
+      if (auto* p = Settings(); p && p->FindPreference("kr.selection_translate") &&
+          p->GetString("kr.selection_translate") == "foreign") {
+        const bool ui_ru = base::i18n::GetConfiguredLocale().starts_with("ru");
+        if ((ui_ru && source_ == "ru") || (!ui_ru && source_ == "en")) return;
+      }
+    }
     const auto area = web_contents()->GetViewBounds();
     auto x = data.FindDouble("x").value_or(-1);
     auto y = data.FindDouble("y").value_or(-1);

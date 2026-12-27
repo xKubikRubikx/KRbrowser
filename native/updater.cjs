@@ -15,7 +15,7 @@ function edit(name,changes){
 
 edit('chrome/browser/net/profile_network_context_service.cc',[
  ['  registry->RegisterDictionaryPref("kr.video_translate");',
-  '  registry->RegisterDictionaryPref("kr.video_translate");\n  registry->RegisterStringPref("kr.smart_layout", "auto");\n  registry->RegisterStringPref("kr.update_manifest", "https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/update-manifest.json");\n  registry->RegisterBooleanPref("kr.update_auto_check", true);\n  registry->RegisterStringPref("kr.update_available_version", "");\n  registry->RegisterStringPref("kr.update_available_url", "");\n  registry->RegisterDoublePref("kr.update_last_check", 0.0);']
+  '  registry->RegisterDictionaryPref("kr.video_translate");\n  registry->RegisterStringPref("kr.smart_layout", "auto");\n  registry->RegisterStringPref("kr.selection_translate", "smart");\n  registry->RegisterStringPref("kr.update_manifest", "https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/update-manifest.json");\n  registry->RegisterBooleanPref("kr.update_auto_check", true);\n  registry->RegisterStringPref("kr.update_available_version", "");\n  registry->RegisterStringPref("kr.update_available_url", "");\n  registry->RegisterDoublePref("kr.update_last_check", 0.0);']
 ])
 
 edit('chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn',[
@@ -30,14 +30,14 @@ const updaterCode=fs.readFileSync(path.join(__dirname,'updater.h'),'utf8')
 
 edit('chrome/browser/ui/webui/new_tab_page_third_party/kr_network.cc',[
  ['#include "base/values.h"',
-  '#include "base/base64.h"\n#include "base/values.h"\n#include "crypto/keypair.h"\n#include "crypto/sign.h"'],
+  '#include "base/base64.h"\n#include "base/files/file.h"\n#include "base/files/file_util.h"\n#include "base/path_service.h"\n#include "base/process/launch.h"\n#include "base/strings/string_number_conversions.h"\n#include "base/uuid.h"\n#include "base/values.h"\n#include "base/win/registry.h"\n#include "chrome/browser/lifetime/application_lifetime.h"\n#include "crypto/hash.h"\n#include "crypto/keypair.h"\n#include "crypto/sign.h"\n#include "services/network/public/mojom/url_response_head.mojom.h"'],
  ['address_loader_.reset(); parser_.reset(); history_tasks_',
-  'update_loader_.reset(); address_loader_.reset(); parser_.reset(); history_tasks_'],
+  'update_file_loader_.reset(); update_loader_.reset(); address_loader_.reset(); parser_.reset(); history_tasks_'],
  ['  void OnCommand(const base::ListValue& args) {',
   updaterCode+'\n  void OnCommand(const base::ListValue& args) {'],
  ['*op != "vot-read"', '*op != "vot-read" && *op != "update-read" && *op != "update-auto-check"'],
  ['    if (*op=="vot-read" || *op=="vot-set") return VotPrefs(token,profile,cmd,*op=="vot-set");',
-  '    if (*op=="update-read" || *op=="update-set") return UpdatePrefs(token,profile,cmd,*op=="update-set");\n    if (*op=="update-check" || *op=="update-auto-check") return CheckUpdate(token,profile,*op=="update-auto-check");\n    if (*op=="vot-read" || *op=="vot-set") return VotPrefs(token,profile,cmd,*op=="vot-set");']
+  '    if (*op=="update-read" || *op=="update-set") return UpdatePrefs(token,profile,cmd,*op=="update-set");\n    if (*op=="update-check" || *op=="update-auto-check") return CheckUpdate(token,profile,*op=="update-auto-check");\n    if (*op=="update-install") return InstallUpdate(token,profile);\n    if (*op=="vot-read" || *op=="vot-set") return VotPrefs(token,profile,cmd,*op=="vot-set");']
 ])
 
 edit('chrome/browser/resources/kr/home.js',[

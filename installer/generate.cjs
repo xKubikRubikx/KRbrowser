@@ -101,9 +101,11 @@ put(reg(prog,'URL Protocol',''))
 put(reg(prog+'\\DefaultIcon','','[#KrLauncher],0'))
 put(reg(prog+'\\shell\\open\\command','',command+' "%1"'))
 put('</Component>')
+const directArgs='--user-data-dir="[INSTALLFOLDER]Data" --no-first-run --no-default-browser-check --lang=ru --force-dark-mode --disable-quic'
+const engineFileId='f'+key('Application\\chrome.exe')
 for(const [name,folder] of [['Menu','ProgramMenuFolder'],['Desktop','DesktopFolder']]){
  put('<Component Id="Kr'+name+'" Guid="*">')
- put('<Shortcut Id="Launch'+name+'" Directory="'+folder+'" Name="KRbrowser" WorkingDirectory="INSTALLFOLDER" Target="[#KrLauncher]" Icon="KR.ico" />')
+ put('<Shortcut Id="Launch'+name+'" Directory="'+folder+'" Name="KRbrowser" WorkingDirectory="dir'+key('Application')+'" Target="[#'+engineFileId+']" Arguments="'+esc(directArgs)+'" Icon="KR.ico" />')
  put(reg('Kubik Rubik\\KRbrowser\\Shortcuts',name,version,true))
  put('</Component>')
 }

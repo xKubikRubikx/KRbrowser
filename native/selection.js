@@ -10,7 +10,7 @@
   if (!field && (!sel || sel.rangeCount !== 1 || sel.isCollapsed)) return null;
   const range = field ? null : sel.getRangeAt(0);
   const target = field || rich ? node : range.commonAncestorContainer.parentElement;
-  if (!target || (!field && !rich && target.closest('input,textarea,[contenteditable]'))) return null;
+  if (!target || (!field && !rich && target.closest('input,textarea,[contenteditable],button,[role="button"],select,option,summary,label[for]'))) return null;
   const unsafe = /pass(?:word|code|wd)?|парол|сч[её]т|security.?code|secret|token|otp|one.time|verification|карты|карта|плат[её]ж|код подтверждения|credit|debit|card|bank|payment|cc-|cv[vc]|csc|iban|expiry|billing|authenticator|pin.?code|wallet|seed.?phrase/i;
   if ((field || rich) && /(?:checkout|payment|billing|password|login|signin|wallet)/i.test(location.pathname)) return null;
   if (target.closest('form')?.querySelector('input[type=password],[autocomplete^="cc-"],[autocomplete="one-time-code"]')) return null;
@@ -22,7 +22,8 @@
   if (field && ([...node.labels||[]].some(l=>unsafe.test(l.textContent)) ||
       !['','off','on'].includes(node.autocomplete))) return null;
   const text = field ? node.value.slice(node.selectionStart,node.selectionEnd) : sel.toString();
-  if (!text.trim() || !/\p{L}/u.test(text) || /(?:\d[\s-]*){6}|\b(?:sk-|eyJ|Bearer\s)|[\w.+-]+@[\w.-]+\./i.test(text) ||
+  const letters = text.match(/\p{L}/gu);
+  if (!text.trim() || !letters || letters.length < 2 || /(?:\d[\s-]*){6}|\b(?:sk-|eyJ|Bearer\s)|[\w.+-]+@[\w.-]+\./i.test(text) ||
       text.length > 2000) return null;
   const editable = (field && !node.disabled && !node.readOnly) || (rich && node.contains(range.commonAncestorContainer));
   if (action === 'replace') {

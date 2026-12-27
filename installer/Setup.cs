@@ -5,15 +5,19 @@ using System.Drawing.Drawing2D;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
 using System.Security.Cryptography;
+using System.Security.Principal;
+using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 [assembly: AssemblyTitle("KRbrowser Setup")]
 [assembly: AssemblyProduct("KRbrowser")]
 [assembly: AssemblyCompany("Kubik Rubik")]
-[assembly: AssemblyVersion("3.2.2.0")]
-[assembly: AssemblyFileVersion("3.2.2.0")]
+[assembly: AssemblyVersion("3.2.3.0")]
+[assembly: AssemblyFileVersion("3.2.3.0")]
 
 internal static class Program {
     [DllImport("user32.dll")]
@@ -25,10 +29,300 @@ internal static class Program {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         string snapPath = null;
-        for (int i = 0; i < args.Length - 1; i++) {
-            if (args[i] == "--screenshot") snapPath = args[i + 1];
+        string installDirArg = null;
+        bool silentUpdate = false;
+        bool relaunch = false;
+        for (int i = 0; i < args.Length; i++) {
+            if (args[i] == "--screenshot" && i + 1 < args.Length) snapPath = args[++i];
+            else if (args[i] == "--install-dir" && i + 1 < args.Length) installDirArg = args[++i];
+            else if (args[i] == "--silent-update") silentUpdate = true;
+            else if (args[i] == "--relaunch") relaunch = true;
+        }
+        if (silentUpdate) {
+            Application.Run(new SilentUpdateForm(installDirArg, relaunch));
+            return;
         }
         Application.Run(new SetupForm(snapPath));
+    }
+
+    internal static string ReadEmbeddedVersion() {
+        try {
+            using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("app.version"))
+            using (var r = new StreamReader(s)) {
+                string v = (r.ReadToEnd() ?? "").Trim();
+                if (!string.IsNullOrEmpty(v)) return v;
+            }
+        } catch { }
+        return "3.2.3";
+    }
+
+    internal static string DefaultInstallDir() {
+        try {
+            using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Kubik Rubik\KRbrowser")) {
+                var saved = key != null ? key.GetValue("InstallFolder") as string : null;
+                if (!string.IsNullOrWhiteSpace(saved) && Path.IsPathRooted(saved)) {
+                    return saved.Trim().TrimEnd('\\');
+                }
+            }
+        } catch { }
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "KRbrowser");
+    }
+
+    internal static void EnsureRuntimePermissionsAndData(string targetDir) {
+        try {
+            string app = Path.Combine(targetDir, "Application");
+            if (Directory.Exists(app) && (File.GetAttributes(app) & FileAttributes.ReparsePoint) == 0) {
+                var sid = new SecurityIdentifier("S-1-15-2-2");
+                var acl = Directory.GetAccessControl(app, AccessControlSections.Access);
+                var flags = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
+                bool ready = false;
+                foreach (FileSystemAccessRule item in acl.GetAccessRules(true, true, typeof(SecurityIdentifier))) {
+                    if (item.IdentityReference.Equals(sid) && item.AccessControlType == AccessControlType.Allow &&
+                        (item.InheritanceFlags & flags) == flags &&
+                        (item.FileSystemRights & FileSystemRights.ReadAndExecute) == FileSystemRights.ReadAndExecute) {
+                        ready = true;
+                    }
+                }
+                if (!ready) {
+                    acl.AddAccessRule(new FileSystemAccessRule(sid, FileSystemRights.ReadAndExecute,
+                        flags, PropagationFlags.None, AccessControlType.Allow));
+                    Directory.SetAccessControl(app, acl);
+                }
+            }
+            string data = Path.Combine(targetDir, "Data");
+            string prefs = Path.Combine(data, "Default", "Preferences");
+            string localState = Path.Combine(data, "Local State");
+            if (!Directory.Exists(data)) {
+                Directory.CreateDirectory(Path.GetDirectoryName(prefs));
+                const string initial = "{\"browser\":{\"check_default_browser\":false,\"has_seen_welcome_page\":true},\"translate\":{\"enabled\":false},\"autofill\":{\"payment_cvc_storage\":false},\"signin\":{\"allowed\":false},\"alternate_error_pages\":{\"enabled\":false},\"url_keyed_anonymized_data_collection\":{\"enabled\":false}}";
+                File.WriteAllText(prefs, initial, new UTF8Encoding(false));
+            }
+            if (!File.Exists(localState)) {
+                Directory.CreateDirectory(data);
+                File.WriteAllText(localState, "{\"background_mode\":{\"enabled\":false}}", new UTF8Encoding(false));
+            }
+            ApplyShortcutAppUserModelIds();
+        } catch { }
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    private struct PROPERTYKEY { public Guid fmtid; public uint pid; }
+    [StructLayout(LayoutKind.Explicit)]
+    private struct PROPVARIANT { [FieldOffset(0)] public ushort vt; [FieldOffset(8)] public IntPtr ptr; [FieldOffset(16)] public IntPtr pad; }
+    [ComImport, Guid("00021401-0000-0000-C000-000000000046")]
+    private class ShellLinkCom { }
+    [ComImport, Guid("0000010b-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IPersistFileCom {
+        void GetClassID(out Guid pClassID);
+        int IsDirty();
+        void Load([MarshalAs(UnmanagedType.LPWStr)] string pszFileName, uint dwMode);
+        void Save([MarshalAs(UnmanagedType.LPWStr)] string pszFileName, bool fRemember);
+        void SaveCompleted([MarshalAs(UnmanagedType.LPWStr)] string pszFileName);
+        void GetCurFile([MarshalAs(UnmanagedType.LPWStr)] out string ppszFileName);
+    }
+    [ComImport, Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IPropertyStoreCom {
+        int GetCount(out uint cProps);
+        int GetAt(uint iProp, out PROPERTYKEY pkey);
+        int GetValue(ref PROPERTYKEY key, out PROPVARIANT pv);
+        int SetValue(ref PROPERTYKEY key, ref PROPVARIANT pv);
+        int Commit();
+    }
+
+    internal static string ComputeKrAppUserModelId() {
+        string sid = WindowsIdentity.GetCurrent().User.Value;
+        byte[] md5;
+        using (var h = MD5.Create()) md5 = h.ComputeHash(Encoding.ASCII.GetBytes(sid));
+        const string alpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+        var sb = new StringBuilder(26);
+        int bits = 0, val = 0;
+        foreach (byte b in md5) {
+            val = (val << 8) | b;
+            bits += 8;
+            while (bits >= 5) { bits -= 5; sb.Append(alpha[(val >> bits) & 31]); }
+        }
+        if (bits > 0) sb.Append(alpha[(val << (5 - bits)) & 31]);
+        string raw = "KRbrowser." + sb.ToString();
+        if (raw.Length > 31) {
+            raw = raw.Substring(0, 31 / 2) + raw.Substring(raw.Length - ((31 + 1) / 2));
+        }
+        return raw + ".Data.Default";
+    }
+
+    internal static void ApplyShortcutAppUserModelIds() {
+        try {
+            string appId = ComputeKrAppUserModelId();
+            string[] paths = new[] {
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "KRbrowser.lnk"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "KRbrowser.lnk"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\KRbrowser.lnk")
+            };
+            var key = new PROPERTYKEY { fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), pid = 5 };
+            foreach (string p in paths) {
+                if (!File.Exists(p)) continue;
+                try {
+                    object link = new ShellLinkCom();
+                    var pf = (IPersistFileCom)link;
+                    pf.Load(p, 2);
+                    var ps = (IPropertyStoreCom)link;
+                    var pv = new PROPVARIANT { vt = 31, ptr = Marshal.StringToCoTaskMemUni(appId) };
+                    try {
+                        ps.SetValue(ref key, ref pv);
+                        ps.Commit();
+                        pf.Save(p, true);
+                    } finally {
+                        Marshal.FreeCoTaskMem(pv.ptr);
+                    }
+                } catch { }
+            }
+        } catch { }
+    }
+
+    internal static void LaunchBrowser(string targetDir) {
+        EnsureRuntimePermissionsAndData(targetDir);
+        string app = Path.Combine(targetDir, "Application");
+        string engine = Path.Combine(app, "chrome.exe");
+        string data = Path.Combine(targetDir, "Data");
+        if (File.Exists(engine)) {
+            string flags = "--user-data-dir=\"" + data + "\" --no-first-run --no-default-browser-check --lang=ru --force-dark-mode --disable-quic";
+            Process.Start(new ProcessStartInfo(engine, flags) { WorkingDirectory = app, UseShellExecute = false });
+            return;
+        }
+        string launcher = Path.Combine(targetDir, "KRbrowser.exe");
+        if (File.Exists(launcher)) {
+            Process.Start(new ProcessStartInfo(launcher) { WorkingDirectory = targetDir, UseShellExecute = true });
+        }
+    }
+
+    internal static string ExtractAndVerifyMsi(string msiPath) {
+        string expectedHash;
+        using (var hs = Assembly.GetExecutingAssembly().GetManifestResourceStream("msi.sha256"))
+        using (var sr = new StreamReader(hs)) {
+            expectedHash = (sr.ReadToEnd() ?? "").Trim().ToUpperInvariant();
+        }
+        string actualHash;
+        using (var src = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.msi"))
+        using (var dst = File.Create(msiPath))
+        using (var sha = SHA256.Create()) {
+            var buf = new byte[1024 * 1024];
+            int read;
+            while ((read = src.Read(buf, 0, buf.Length)) > 0) {
+                dst.Write(buf, 0, read);
+                sha.TransformBlock(buf, 0, read, null, 0);
+            }
+            sha.TransformFinalBlock(new byte[0], 0, 0);
+            actualHash = BitConverter.ToString(sha.Hash).Replace("-", "").ToUpperInvariant();
+        }
+        if (actualHash != expectedHash) {
+            throw new InvalidOperationException("Нарушена целостность установочного пакета (SHA-256 не совпал).");
+        }
+        return actualHash;
+    }
+}
+
+internal sealed class SilentUpdateForm : Form {
+    private readonly string targetDir;
+    private readonly bool relaunch;
+    private readonly DarkProgressBar bar;
+    private readonly Label lbl;
+
+    public SilentUpdateForm(string dirArg, bool doRelaunch) {
+        targetDir = (!string.IsNullOrWhiteSpace(dirArg) && Path.IsPathRooted(dirArg))
+            ? dirArg.Trim().TrimEnd('\\')
+            : Program.DefaultInstallDir();
+        relaunch = doRelaunch;
+        string ver = Program.ReadEmbeddedVersion();
+        Text = "Обновление KRbrowser " + ver;
+        FormBorderStyle = FormBorderStyle.None;
+        StartPosition = FormStartPosition.CenterScreen;
+        Size = new Size(440, 132);
+        BackColor = Color.FromArgb(8, 13, 21);
+        ForeColor = Color.FromArgb(238, 244, 250);
+        TopMost = true;
+
+        var title = new Label {
+            Text = "Обновляю KRbrowser до " + ver + "…",
+            Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
+            ForeColor = Color.FromArgb(238, 244, 250),
+            Bounds = new Rectangle(24, 22, 392, 28)
+        };
+        lbl = new Label {
+            Text = "Ожидание закрытия браузера…",
+            Font = new Font("Segoe UI", 9.2f),
+            ForeColor = Color.FromArgb(134, 155, 176),
+            Bounds = new Rectangle(24, 54, 392, 22)
+        };
+        bar = new DarkProgressBar { Bounds = new Rectangle(24, 88, 392, 12), Value = 12 };
+        Controls.Add(title);
+        Controls.Add(lbl);
+        Controls.Add(bar);
+
+        Paint += (s, e) => {
+            using (var p = new Pen(Color.FromArgb(46, 72, 98), 1)) e.Graphics.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
+        };
+        Shown += async (s, e) => await RunSilentAsync(ver);
+    }
+
+    private static bool AnyBrowserRunningIn(string dir) {
+        string appPrefix = Path.Combine(dir, "Application").TrimEnd('\\').ToLowerInvariant();
+        foreach (var proc in Process.GetProcessesByName("chrome")) {
+            try {
+                string p = proc.MainModule != null ? proc.MainModule.FileName : null;
+                if (p != null && p.ToLowerInvariant().StartsWith(appPrefix)) return true;
+            } catch { }
+        }
+        return false;
+    }
+
+    private async Task RunSilentAsync(string ver) {
+        string tempDir = Path.Combine(Path.GetTempPath(), "KRbrowser-Upd-" + Guid.NewGuid().ToString("N"));
+        string msiPath = Path.Combine(tempDir, "KRbrowser-" + ver + "-x64.msi");
+        string logPath = Path.Combine(tempDir, "update.log");
+        try {
+            // Wait up to 15s for KRbrowser processes in targetDir to finish clean exit
+            for (int i = 0; i < 60 && AnyBrowserRunningIn(targetDir); i++) {
+                await Task.Delay(250);
+            }
+            Directory.CreateDirectory(tempDir);
+            lbl.Text = "Проверка целостности пакета (SHA-256)…";
+            bar.Value = 30;
+            await Task.Run(() => Program.ExtractAndVerifyMsi(msiPath));
+
+            lbl.Text = "Установка KRbrowser " + ver + "…";
+            bar.Value = 55;
+            string msiArgs = string.Format(
+                "/i \"{0}\" /qn /norestart INSTALLFOLDER=\"{1}\" /L*V \"{2}\"",
+                msiPath, targetDir, logPath);
+            var timer = new Timer { Interval = 300 };
+            timer.Tick += (s, e) => { if (bar.Value < 92) bar.Value += 2; };
+            timer.Start();
+
+            int code = await Task.Run(() => {
+                var psi = new ProcessStartInfo("msiexec.exe", msiArgs) { UseShellExecute = false, CreateNoWindow = true };
+                using (var proc = Process.Start(psi)) {
+                    proc.WaitForExit();
+                    return proc.ExitCode;
+                }
+            });
+            timer.Stop();
+            timer.Dispose();
+
+            if (code != 0 && code != 3010) {
+                throw new InvalidOperationException("Windows Installer завершился с кодом " + code);
+            }
+            bar.Value = 100;
+            lbl.Text = "Готово! Запускаю обновлённый KRbrowser…";
+            Program.EnsureRuntimePermissionsAndData(targetDir);
+            if (relaunch) {
+                Program.LaunchBrowser(targetDir);
+            }
+            await Task.Delay(450);
+        } catch (Exception ex) {
+            MessageBox.Show(this, "Не удалось завершить автообновление: " + ex.Message, "KRbrowser", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        } finally {
+            try { if (File.Exists(msiPath)) File.Delete(msiPath); } catch { }
+            Close();
+        }
     }
 }
 
@@ -421,9 +715,9 @@ internal sealed class SetupForm : Form {
             progress.Value = 100;
             statusLabel.Text = "KRbrowser успешно установлен!";
 
-            string launcher = Path.Combine(targetDir, "KRbrowser.exe");
-            if (chkLaunch.Checked && File.Exists(launcher)) {
-                Process.Start(new ProcessStartInfo(launcher) { WorkingDirectory = targetDir, UseShellExecute = true });
+            Program.EnsureRuntimePermissionsAndData(targetDir);
+            if (chkLaunch.Checked) {
+                Program.LaunchBrowser(targetDir);
             }
             if (chkDefaultSettings.Checked) {
                 try { Process.Start(new ProcessStartInfo("ms-settings:defaultapps") { UseShellExecute = true }); } catch { }

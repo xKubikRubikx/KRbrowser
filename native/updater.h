@@ -27,22 +27,43 @@
            (u.SchemeIs("http") && (u.host() == "127.0.0.1" || u.host() == "localhost"));
   }
 
-  static bool VerifyManifestSignature(const std::string& version,
-                                      const std::string& upper_sha256,
-                                      const std::string& url,
-                                      const std::string& sig_b64) {
+  static bool VerifySignedPayload(const std::string& canonical,
+                                  const std::string& sig_b64) {
     if (sig_b64.empty() || sig_b64.size() > 1024) return false;
     auto sig_bytes = base::Base64Decode(sig_b64);
     if (!sig_bytes || sig_bytes->empty()) return false;
     auto pub = crypto::keypair::PublicKey::FromSubjectPublicKeyInfo(
         base::span<const uint8_t>(kKrUpdatePubKeyDer));
     if (!pub) return false;
-    const std::string canonical =
-        "KRUPDATE1\n" + version + "\n" + upper_sha256 + "\n" + url;
     return crypto::sign::Verify(
         crypto::sign::ECDSA_SHA256, *pub,
         base::as_byte_span(canonical),
         base::span<const uint8_t>(*sig_bytes));
+  }
+
+  static bool VerifyManifestSignature(const std::string& version,
+                                      const std::string& upper_sha256,
+                                      const std::string& url,
+                                      const std::string& sig_b64) {
+    return VerifySignedPayload(
+        "KRUPDATE1\n" + version + "\n" + upper_sha256 + "\n" + url, sig_b64);
+  }
+
+  static bool VerifySetupSignature(const std::string& version,
+                                   const std::string& upper_setup_sha256,
+                                   const std::string& setup_url,
+                                   const std::string& sig_b64) {
+    return VerifySignedPayload(
+        "KRSETUP1\n" + version + "\n" + upper_setup_sha256 + "\n" + setup_url,
+        sig_b64);
+  }
+
+  static bool IsHex64(const std::string& s) {
+    if (s.size() != 64) return false;
+    for (char c : s) {
+      if (!base::IsHexDigit(c)) return false;
+    }
+    return true;
   }
 
   void UpdatePrefs(int token, Profile* profile, const base::DictValue& cmd, bool write) {
@@ -89,6 +110,9 @@
     out.Set("autoCheck", auto_check);
     out.Set("availableVersion", avail_ver);
     out.Set("availableUrl", avail_url);
+    out.Set("canAutoInstall", !verified_setup_url_.empty() &&
+                                  !verified_setup_sha256_.empty() &&
+                                  ParseSemver(verified_setup_ver_) > ParseSemver(kKrCurrentVersion));
     Reply(token, std::move(out));
   }
 
@@ -167,6 +191,8 @@
 
   void OnUpdateManifest(int token, std::optional<std::string> body) {
     update_loader_.reset();
+    const bool start_install = (pending_install_token_ == token);
+    if (start_install) pending_install_token_ = 0;
     if (!body) return Reply(token, Error("unreachable"));
     auto parsed = base::JSONReader::Read(*body, base::JSON_PARSE_RFC);
     if (!parsed || !parsed->is_dict()) return Reply(token, Error("bad-manifest"));
@@ -175,11 +201,8 @@
     const auto* sha = d.FindString("sha256");
     const auto* dl = d.FindString("url");
     if (!version || version->empty() || version->size() > 32 ||
-        !sha || sha->size() != 64 || !dl || !ValidUpdateUrl(*dl))
+        !sha || !IsHex64(*sha) || !dl || !ValidUpdateUrl(*dl))
       return Reply(token, Error("bad-manifest"));
-    for (char c : *sha) {
-      if (!base::IsHexDigit(c)) return Reply(token, Error("bad-manifest"));
-    }
     const std::string upper_sha = base::ToUpperASCII(*sha);
     const auto* signature = d.FindString("signature");
     if (!signature || signature->empty()) {
@@ -192,6 +215,22 @@
     const auto local_v = ParseSemver(kKrCurrentVersion);
     const bool available = remote_v > local_v;
     const auto* setup = d.FindString("setupUrl");
+    const auto* setup_sha = d.FindString("setupSha256");
+    const auto* setup_sig = d.FindString("setupSignature");
+    bool setup_signed = false;
+    verified_setup_ver_.clear();
+    verified_setup_url_.clear();
+    verified_setup_sha256_.clear();
+    if (available && setup && ValidUpdateUrl(*setup) && setup_sha &&
+        IsHex64(*setup_sha) && setup_sig && !setup_sig->empty()) {
+      const std::string upper_setup_sha = base::ToUpperASCII(*setup_sha);
+      if (VerifySetupSignature(*version, upper_setup_sha, *setup, *setup_sig)) {
+        setup_signed = true;
+        verified_setup_ver_ = *version;
+        verified_setup_url_ = *setup;
+        verified_setup_sha256_ = upper_setup_sha;
+      }
+    }
     const std::string best_url =
         (setup && ValidUpdateUrl(*setup)) ? *setup : *dl;
     if (auto* profile = Profile::FromWebUI(web_ui()); profile && profile->GetPrefs()) {
@@ -206,9 +245,18 @@
         prefs->SetString("kr.update_available_url",
                          available ? best_url : std::string());
     }
+    if (start_install) {
+      if (!available) return Reply(token, Error("up-to-date"));
+      if (!setup_signed) return Reply(token, Error("unsigned-setup"));
+      auto* profile = Profile::FromWebUI(web_ui());
+      if (!profile) return Reply(token, Error("unavailable"));
+      StartSetupDownload(token, profile);
+      return;
+    }
     base::DictValue out;
     out.Set("ok", true);
     out.Set("signed", true);
+    out.Set("setupSigned", setup_signed);
     out.Set("sigAlg", "ECDSA-P256-SHA256");
     out.Set("current", kKrCurrentVersion);
     out.Set("version", *version);
@@ -223,4 +271,154 @@
       out.Set("chromium", *chr);
     Reply(token, std::move(out));
   }
+
+  void InstallUpdate(int token, Profile* profile) {
+    if (update_file_loader_) return Reply(token, Error("busy"));
+    if (!verified_setup_url_.empty() && !verified_setup_sha256_.empty() &&
+        ParseSemver(verified_setup_ver_) > ParseSemver(kKrCurrentVersion)) {
+      StartSetupDownload(token, profile);
+      return;
+    }
+    pending_install_token_ = token;
+    CheckUpdate(token, profile, false);
+  }
+
+  void StartSetupDownload(int token, Profile* profile) {
+    base::FilePath temp_dir;
+    if (!base::GetTempDir(&temp_dir)) return Reply(token, Error("io-error"));
+    const std::string fname =
+        "KRbrowser-Setup-" + verified_setup_ver_ + "-" +
+        base::Uuid::GenerateRandomV4().AsLowercaseString().substr(0, 8) + ".exe";
+    const base::FilePath dest = temp_dir.AppendASCII(fname);
+    auto req = std::make_unique<network::ResourceRequest>();
+    req->url = GURL(verified_setup_url_);
+    req->method = "GET";
+    req->credentials_mode = network::mojom::CredentialsMode::kOmit;
+    req->redirect_mode = network::mojom::RedirectMode::kFollow;
+    req->load_flags = net::LOAD_DISABLE_CACHE;
+    static constexpr net::NetworkTrafficAnnotationTag traffic =
+        net::DefineNetworkTrafficAnnotation("kr_update_download", R"(
+          semantics {
+            sender: "KRbrowser 1-Click Updater"
+            description: "Downloads ECDSA-signed KRbrowser installer after explicit user click."
+            trigger: "User clicks Update and restart."
+            data: "None."
+            destination: OTHER
+          }
+          policy {
+            cookies_allowed: NO
+            setting: "Explicit user button click in Control Center -> About."
+            policy_exception_justification: "Explicit user action only."
+          })");
+    update_file_loader_ = network::SimpleURLLoader::Create(std::move(req), traffic);
+    update_file_loader_->SetTimeoutDuration(base::Minutes(10));
+    update_file_loader_->SetOnDownloadProgressCallback(
+        base::BindRepeating(&KrNetworkHandler::OnSetupProgress, weak_.GetWeakPtr()));
+    auto factory = profile->GetDefaultStoragePartition()->GetURLLoaderFactoryForBrowserProcess();
+    update_file_loader_->DownloadToFile(
+        factory.get(),
+        base::BindOnce(&KrNetworkHandler::OnSetupDownloaded, weak_.GetWeakPtr(),
+                       token, verified_setup_ver_, verified_setup_sha256_),
+        dest);
+  }
+
+  void OnSetupProgress(uint64_t current) {
+    if (!web_ui() || !web_ui()->CanCallJavascript()) return;
+    int64_t total = -1;
+    if (update_file_loader_ && update_file_loader_->ResponseInfo()) {
+      total = update_file_loader_->ResponseInfo()->content_length;
+    }
+    const double cur_mb = static_cast<double>(current) / (1024.0 * 1024.0);
+    const double tot_mb = total > 0 ? static_cast<double>(total) / (1024.0 * 1024.0) : 0.0;
+    const int pct = (total > 0)
+                        ? static_cast<int>(std::min<uint64_t>(100, (current * 100) / static_cast<uint64_t>(total)))
+                        : -1;
+    web_ui()->CallJavascriptFunctionUnsafe(
+        "krUpdateProgress", base::Value(pct), base::Value(cur_mb), base::Value(tot_mb));
+  }
+
+  static bool VerifyFileSha256(const base::FilePath& path,
+                               const std::string& expected_upper_hex) {
+    base::File file(path, base::File::FLAG_OPEN | base::File::FLAG_READ);
+    if (!file.IsValid()) return false;
+    std::array<uint8_t, crypto::hash::kSha256Size> digest{};
+    if (!crypto::hash::HashFile(crypto::hash::kSha256, &file, digest)) return false;
+    return base::HexEncode(digest) == expected_upper_hex;
+  }
+
+  void OnSetupDownloaded(int token,
+                         std::string version,
+                         std::string expected_sha256,
+                         base::FilePath path) {
+    update_file_loader_.reset();
+    if (path.empty()) return Reply(token, Error("download-failed"));
+    if (web_ui() && web_ui()->CanCallJavascript()) {
+      web_ui()->CallJavascriptFunctionUnsafe(
+          "krUpdateProgress", base::Value(101), base::Value(0.0), base::Value(0.0));
+    }
+    base::ThreadPool::PostTaskAndReplyWithResult(
+        FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+        base::BindOnce(&KrNetworkHandler::VerifyFileSha256, path, expected_sha256),
+        base::BindOnce(&KrNetworkHandler::OnSetupVerified, weak_.GetWeakPtr(),
+                       token, std::move(version), path));
+  }
+
+  void OnSetupVerified(int token,
+                       std::string version,
+                       base::FilePath path,
+                       bool valid_sha) {
+    if (!valid_sha) {
+      base::ThreadPool::PostTask(
+          FROM_HERE, {base::MayBlock()},
+          base::BindOnce([](base::FilePath p) { base::DeleteFile(p); }, path));
+      return Reply(token, Error("bad-sha256"));
+    }
+    base::FilePath exe_dir;
+    base::FilePath install_dir;
+    bool use_silent = false;
+    if (base::PathService::Get(base::DIR_EXE, &exe_dir)) {
+      base::FilePath parent = exe_dir.DirName();
+      base::win::RegKey key(HKEY_CURRENT_USER,
+                            L"Software\\Kubik Rubik\\KRbrowser", KEY_READ);
+      std::wstring saved;
+      if (key.Valid() && key.ReadValue(L"InstallFolder", &saved) == ERROR_SUCCESS &&
+          !saved.empty()) {
+        base::FilePath saved_fp = base::FilePath(saved).StripTrailingSeparators();
+        if (base::FilePath::CompareEqualIgnoreCase(
+                parent.StripTrailingSeparators().value(), saved_fp.value())) {
+          install_dir = saved_fp;
+          use_silent = true;
+        }
+      }
+    }
+    base::CommandLine cmd(path);
+    if (use_silent && !install_dir.empty()) {
+      cmd.AppendArg("--silent-update");
+      cmd.AppendArg("--relaunch");
+      cmd.AppendArg("--install-dir");
+      cmd.AppendArgPath(install_dir);
+    }
+    base::LaunchOptions opts;
+    base::Process proc = base::LaunchProcess(cmd, opts);
+    if (!proc.IsValid()) {
+      return Reply(token, Error("launch-failed"));
+    }
+    base::DictValue out;
+    out.Set("ok", true);
+    out.Set("version", version);
+    out.Set("silent", use_silent);
+    out.Set("stage", use_silent ? "restarting" : "installer-opened");
+    Reply(token, std::move(out));
+    if (use_silent) {
+      base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
+          FROM_HERE, base::BindOnce(&chrome::AttemptUserExit),
+          base::Milliseconds(350));
+    }
+  }
+
   std::unique_ptr<network::SimpleURLLoader> update_loader_;
+  std::unique_ptr<network::SimpleURLLoader> update_file_loader_;
+  int pending_install_token_ = 0;
+  std::string verified_setup_ver_;
+  std::string verified_setup_url_;
+  std::string verified_setup_sha256_;
