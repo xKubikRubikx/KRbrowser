@@ -118,7 +118,7 @@ void ToolbarView::PopulateKrMedia(views::View* list) {
     };
     int number = 0;
     for (const auto& item : media->items()) {
-      const bool is_audio = item.stream.empty() && item.mime.starts_with("audio/");
+      const bool is_audio = item.is_audio || item.mime.starts_with("audio/");
       const auto host = base::UTF8ToUTF16(item.url.host());
       std::string fname = item.url.ExtractFileName();
       if (fname.size() > 24) fname = fname.substr(0, 21) + "...";

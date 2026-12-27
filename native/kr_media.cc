@@ -92,24 +92,62 @@ void KrMedia::ResourceLoadComplete(content::RenderFrameHost* frame,
   }
   const uint64_t raw_bytes = info.raw_body_bytes.InBytes();
   const std::string fname_lower = base::ToLowerASCII(url.ExtractFileName());
-  const bool is_silence_stub =
+  const std::string host_lower = base::ToLowerASCII(url.host());
+  const std::string spec_lower = base::ToLowerASCII(url.spec());
+  const bool is_audio_stream =
+      !stream.empty() &&
+      (mime.starts_with("audio/") ||
+       host_lower.find("audio") != std::string::npos ||
+       host_lower.find("music") != std::string::npos ||
+       host_lower.find("sound") != std::string::npos ||
+       suffix.find("/audio") != std::string::npos ||
+       suffix.find("/music") != std::string::npos ||
+       suffix.find("/track") != std::string::npos ||
+       suffix.find("/song") != std::string::npos ||
+       suffix.find("/ac/") != std::string::npos);
+  const bool item_is_audio = is_audio || is_audio_stream;
+  const bool is_noise_stub =
       (fname_lower.starts_with("sil-") || fname_lower.starts_with("silence") ||
-       fname_lower == "blank.mp3" || fname_lower == "empty.mp3") &&
-      (raw_bytes == 0 || raw_bytes < 65536);
+       fname_lower == "blank.mp3" || fname_lower == "empty.mp3" ||
+       fname_lower.starts_with("beep") || fname_lower.starts_with("click") ||
+       fname_lower.starts_with("ding") || fname_lower.starts_with("notify") ||
+       fname_lower.starts_with("notification") || fname_lower.starts_with("ringtone") ||
+       fname_lower.starts_with("alert") || fname_lower.starts_with("sfx") ||
+       suffix.find("/ads/") != std::string::npos ||
+       suffix.find("/ad/") != std::string::npos ||
+       host_lower.find("doubleclick") != std::string::npos ||
+       host_lower.find("googlesyndication") != std::string::npos ||
+       host_lower.find("adservice") != std::string::npos) &&
+      (raw_bytes == 0 || raw_bytes < 131072);
+  const bool is_fragment_path =
+      stream.empty() &&
+      (fname_lower.starts_with("init.") || fname_lower.starts_with("seg-") ||
+       fname_lower.starts_with("seg_") || fname_lower.starts_with("chunk-") ||
+       fname_lower.starts_with("chunk_") || fname_lower.starts_with("frag-") ||
+       fname_lower.starts_with("part-") || fname_lower.starts_with("part_") ||
+       suffix.find("/seg-") != std::string::npos ||
+       suffix.find("/chunk-") != std::string::npos ||
+       suffix.find("/frag-") != std::string::npos ||
+       spec_lower.find("seg=") != std::string::npos ||
+       spec_lower.find("chunk=") != std::string::npos ||
+       spec_lower.find("frag=") != std::string::npos);
   if (!frame || !frame->IsActive() || !frame->GetPage().IsPrimary() ||
       !url.is_valid() || !url.SchemeIsHTTPOrHTTPS() || url.has_username() ||
       url.has_password() || url.spec().size() > 16384 ||
       info.method != "GET" || info.net_error != 0 ||
       (info.http_status_code != 200 && info.http_status_code != 206) ||
-      suffix.ends_with(".m4s") || is_silence_stub ||
+      suffix.ends_with(".m4s") || is_noise_stub || is_fragment_path ||
       (stream.empty() && !is_video && !is_audio) ||
       (stream.empty() && is_audio && info.http_status_code == 200 &&
-       raw_bytes > 0 && raw_bytes < 24576)) {
+       raw_bytes > 0 && raw_bytes < 32768)) {
     return;
   }
+  const bool is_partial = (info.http_status_code == 206);
   const uint64_t bytes = stream.empty() && info.http_status_code == 200
                              ? raw_bytes
                              : 0;
+  const int64_t now_ms =
+      base::Time::Now().InMillisecondsSinceUnixEpoch();
   std::erase_if(items_, [](const Item& item) {
     return !item.source.AsRenderFrameHostIfValid();
   });
@@ -118,7 +156,12 @@ void KrMedia::ResourceLoadComplete(content::RenderFrameHost* frame,
       Item updated = std::move(*it);
       items_.erase(it);
       updated.source = frame->GetWeakDocumentPtr();
-      if (bytes) updated.body_bytes = bytes;
+      updated.seen_ms = now_ms;
+      if (bytes) {
+        updated.body_bytes = bytes;
+        updated.is_partial = false;
+      }
+      if (item_is_audio) updated.is_audio = true;
       // Move most recently played/loaded media to the very top of the list
       items_.insert(items_.begin(), std::move(updated));
       changed_.Notify();
@@ -129,7 +172,8 @@ void KrMedia::ResourceLoadComplete(content::RenderFrameHost* frame,
     items_.pop_back();
   }
   items_.insert(items_.begin(),
-                {url, resolved_mime, frame->GetWeakDocumentPtr(), bytes, stream});
+                {url, resolved_mime, frame->GetWeakDocumentPtr(), bytes, stream,
+                 item_is_audio, is_partial, now_ms});
   changed_.Notify();
 }
 

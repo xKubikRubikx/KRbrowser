@@ -15,7 +15,7 @@ edit('chrome/browser/ui/tabs/kr_media.cc',[
  ['      suffix.ends_with(".m4s") ||',
   `      suffix.ends_with(".m4s") || suffix.ends_with(".ts") ||
       suffix.ends_with(".cmfv") || suffix.ends_with(".cmfa") ||
-      suffix.ends_with(".fmp4") ||
+      suffix.ends_with(".fmp4") || suffix.ends_with(".m4v") ||
       (url.DomainIs("googlevideo.com") && suffix.find("/videoplayback") != std::string::npos) ||
       (stream.empty() && (url.query().find("range=") != std::string::npos ||
                           url.query().find("bytestart=") != std::string::npos ||

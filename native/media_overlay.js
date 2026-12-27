@@ -23,6 +23,8 @@
   let rafPos = 0;
   let statusState = 'idle'; // 'idle' | 'downloading' | 'done' | 'error'
   let statusText = '';
+  let lastTrackKey = '';
+  let lastTrackSwitchMs = 0;
 
   const host = document.createElement('div');
   host.setAttribute('data-kr-media-pill', '1');
@@ -102,7 +104,7 @@
       color:#FFC4C4;
     }
     .menu{
-      position:absolute;right:0;top:34px;min-width:222px;
+      position:absolute;right:0;top:34px;min-width:236px;max-width:296px;
       padding:6px;border-radius:14px;
       background:rgba(11,18,28,0.96);
       border:1px solid rgba(168,223,245,0.22);
@@ -114,7 +116,7 @@
     .meta{
       padding:4px 9px 6px;font-size:11px;color:#869BB0;
       border-bottom:1px solid rgba(195,224,248,0.10);margin-bottom:3px;
-      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:276px;
     }
     .item{
       width:100%;text-align:left;padding:8px 10px;border-radius:10px;
@@ -169,66 +171,201 @@
   }
 
   function isHttpUrl(s) {
-    return typeof s === 'string' && /^https?:\/\//i.test(s) && s.length <= 2048;
+    return typeof s === 'string' && /^https?:\/\//i.test(s) && s.length <= 4096;
   }
 
-  function detectAudioExt(url) {
+  function detectAudioExt(url, mime, stream) {
+    if (stream) return stream;
+    const m = String(mime || '').toLowerCase();
+    if (m === 'audio/mpeg' || m === 'audio/mp3') return 'MP3';
+    if (m === 'audio/mp4' || m === 'audio/x-m4a' || m === 'audio/m4a') return 'M4A';
+    if (m === 'audio/aac' || m === 'audio/x-aac') return 'AAC';
+    if (m === 'audio/flac' || m === 'audio/x-flac') return 'FLAC';
+    if (m === 'audio/wav' || m === 'audio/x-wav' || m === 'audio/wave') return 'WAV';
+    if (m === 'audio/ogg' || m === 'audio/opus') return 'OGG';
+    if (m === 'audio/webm') return 'WEBM';
     try {
       const p = new URL(url).pathname.toLowerCase();
+      if (p.endsWith('.m3u8')) return 'HLS';
+      if (p.endsWith('.mpd')) return 'DASH';
       if (p.endsWith('.mp3')) return 'MP3';
       if (p.endsWith('.m4a')) return 'M4A';
-      if (p.endsWith('.mp4')) return 'MP4';
+      if (p.endsWith('.aac')) return 'AAC';
+      if (p.endsWith('.flac')) return 'FLAC';
       if (p.endsWith('.wav')) return 'WAV';
       if (p.endsWith('.ogg') || p.endsWith('.opus')) return 'OGG';
-      if (p.endsWith('.flac')) return 'FLAC';
-      if (p.endsWith('.aac')) return 'AAC';
       if (p.endsWith('.webm')) return 'WEBM';
+      if (p.endsWith('.mp4')) return 'MP4';
     } catch {}
     return 'AUDIO';
+  }
+
+  function isAudioCandidate(item) {
+    if (!item || !isHttpUrl(item.url)) return false;
+    if (item.stream === 'HLS' || item.stream === 'DASH') {
+      // Allow HLS/DASH audio streams (and generic HLS/DASH when playing audio)
+      return true;
+    }
+    const m = String(item.mime || '').toLowerCase();
+    if (m.startsWith('video/')) return false;
+    if (item.isAudio || m.startsWith('audio/')) return true;
+    try {
+      const p = new URL(item.url).pathname.toLowerCase();
+      if (/\.(mp3|m4a|aac|flac|wav|ogg|opus)$/.test(p)) return true;
+    } catch {}
+    return false;
+  }
+
+  function isStreamUrl(url, stream) {
+    if (stream === 'HLS' || stream === 'DASH') return true;
+    try {
+      const p = new URL(url).pathname.toLowerCase();
+      return p.endsWith('.m3u8') || p.endsWith('.mpd');
+    } catch { return false; }
   }
 
   function extractMediaTokens(url) {
     const out = [];
     const uuid = String(url || '').match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/ig);
     if (uuid) for (const u of uuid) out.push(u.toLowerCase());
+    // VK-style owner_audio id (e.g., -200123456_456239012)
+    const vkId = String(url || '').match(/-?\d{4,12}_\d{5,12}/g);
+    if (vkId) for (const v of vkId) out.push(v);
     try {
       const seg = new URL(url).pathname.split('/').pop() || '';
       const stem = seg.replace(/\.[a-z0-9]{2,5}$/i, '');
-      if (stem.length >= 12) out.push(stem.toLowerCase());
+      if (stem.length >= 12 && stem.toLowerCase() !== 'index' && stem.toLowerCase() !== 'master') {
+        out.push(stem.toLowerCase());
+      }
     } catch {}
     return out;
   }
 
-  function getPlayingAudioSrc() {
-    const auds = document.getElementsByTagName('audio');
-    let fallback = '';
-    for (let i = 0; i < auds.length; i++) {
-      const a = auds[i];
-      const src = a.currentSrc || a.src || '';
-      if (!isHttpUrl(src) || /\/sil-\d+/i.test(src)) continue;
-      if (!a.paused && (isNaN(a.duration) || a.duration > 2.5)) return src;
-      if (!fallback && (isNaN(a.duration) || a.duration > 2.5)) fallback = src;
-    }
-    return fallback;
+  function getMediaSessionInfo() {
+    try {
+      const md = navigator.mediaSession && navigator.mediaSession.metadata;
+      if (md && (md.title || md.artist)) {
+        const artist = String(md.artist || '').trim();
+        const title = String(md.title || '').trim();
+        const combined = artist && title
+          ? (title.toLowerCase().includes(artist.toLowerCase()) ? title : artist + ' — ' + title)
+          : (title || artist);
+        const key = (artist + '|' + title).toLowerCase();
+        if (key && key !== lastTrackKey) {
+          lastTrackKey = key;
+          lastTrackSwitchMs = Date.now();
+        }
+        return { artist, title, combined: combined.slice(0, 72) };
+      }
+    } catch {}
+    return null;
   }
 
   function getMediaSessionTitle() {
-    try {
-      const md = navigator.mediaSession && navigator.mediaSession.metadata;
-      if (md && md.title) {
-        return (md.artist ? md.title + ' — ' + md.artist : md.title).trim().slice(0, 44);
+    const info = getMediaSessionInfo();
+    return info ? info.combined : '';
+  }
+
+  function getPlayingAudioState() {
+    const auds = document.getElementsByTagName('audio');
+    let httpSrc = '';
+    let hasBlobPlaying = false;
+    let hasAnyPlaying = false;
+    for (let i = 0; i < auds.length; i++) {
+      const a = auds[i];
+      const src = a.currentSrc || a.src || '';
+      if (!src || /\/sil-\d+/i.test(src)) continue;
+      const validDur = isNaN(a.duration) || a.duration > 2.5;
+      if (!validDur) continue;
+      const playing = !a.paused && !a.ended;
+      if (playing) hasAnyPlaying = true;
+      if (src.startsWith('blob:')) {
+        if (playing) hasBlobPlaying = true;
+      } else if (isHttpUrl(src)) {
+        if (playing) return { httpSrc: src, hasBlobPlaying: false, hasAnyPlaying: true };
+        if (!httpSrc) httpSrc = src;
       }
-    } catch {}
-    return '';
+    }
+    return { httpSrc, hasBlobPlaying, hasAnyPlaying };
+  }
+
+  function cleanTextWithoutControls(el) {
+    if (!el) return '';
+    try {
+      const clone = el.cloneNode(true);
+      for (const rm of clone.querySelectorAll('button,[role="button"],svg,style,script,time,.audio_row__duration,[class*="duration"i]')) {
+        rm.remove();
+      }
+      return (clone.textContent || '').replace(/\s+/g, ' ').trim();
+    } catch {
+      return (el.textContent || '').replace(/\s+/g, ' ').trim();
+    }
+  }
+
+  function stripUiWords(s) {
+    return String(s || '')
+      .replace(/^(?:pause|play|stop|пауза|воспроизвести|слушать|remix|share|скачать)\b[\s:·-]*/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
   }
 
   function getCardTitle(el) {
     if (!el) return '';
-    const h = el.querySelector('h1,h2,h3,h4,[class*="title"i],[class*="name"i],a[href*="/song/"],a[href*="/track/"],strong');
-    const txt = (h ? h.textContent : '').trim().replace(/\s+/g, ' ');
-    if (txt && txt.length >= 2 && txt.length <= 90) return txt.slice(0, 44);
-    const lines = (el.innerText || '').split(/\r?\n/).map(s => s.trim()).filter(s => s.length >= 2 && !/^\d+[:\d]*$/.test(s));
-    return (lines[0] || '').slice(0, 44);
+    // 1. Explicit Artist + Title pairs (VK Music, SoundCloud, Bandcamp, generic music players)
+    const artistEl = el.querySelector(
+      '.audio_row__performer,.audio_page_player_title_performer,[class*="performer"i],[class*="artist"i],[data-testid*="artist"i]'
+    );
+    const titleEl = el.querySelector(
+      '.audio_row__title_inner,.audio_page_player_title_song,[class*="track_title"i],[class*="track-title"i],[class*="song_title"i],[class*="song-title"i],[class*="audio_title"i]'
+    );
+    const artist = stripUiWords(cleanTextWithoutControls(artistEl));
+    const songTitle = stripUiWords(cleanTextWithoutControls(titleEl));
+    if (artist && songTitle) {
+      const combined = songTitle.toLowerCase().includes(artist.toLowerCase())
+        ? songTitle
+        : artist + ' — ' + songTitle;
+      return combined.slice(0, 72);
+    }
+    if (songTitle && songTitle.length >= 2) return songTitle.slice(0, 72);
+
+    // 2. General heading / track link (excluding button text!)
+    const h = el.querySelector('h1,h2,h3,h4,a[href*="/song/"],a[href*="/track/"],[class*="title"i],[class*="name"i],strong');
+    if (h && !h.closest('button,[role="button"]')) {
+      const txt = stripUiWords(cleanTextWithoutControls(h));
+      if (txt && txt.length >= 2 && txt.length <= 96) return txt.slice(0, 72);
+    }
+
+    // 3. Clean visible lines excluding buttons & timestamps
+    const cleaned = stripUiWords(cleanTextWithoutControls(el));
+    if (cleaned && cleaned.length >= 2) {
+      const firstLine = cleaned.split(/\r?\n/).map(s => s.trim()).find(s => s.length >= 2 && !/^\d+[:\d]*$/.test(s));
+      if (firstLine) return firstLine.slice(0, 72);
+    }
+    return '';
+  }
+
+  function pickBestActiveAudioCandidate(preferAfterMs) {
+    const candidates = caughtMedia.filter(isAudioCandidate);
+    if (!candidates.length) return null;
+    // Prefer candidates seen around/after the last track switch (within 2s tolerance)
+    const recent = preferAfterMs > 0
+      ? candidates.filter(c => !c.ts || c.ts >= preferAfterMs - 2500)
+      : candidates;
+    const pool = recent.length ? recent : candidates;
+    // Rank: 1) audio HLS/DASH stream or complete audio file, 2) partial audio file, 3) generic HLS/DASH
+    const score = (c) => {
+      if (c.isAudio && !c.stream && !c.partial) return 400;
+      if (c.stream && c.isAudio) return 350;
+      if (c.isAudio && !c.stream) return 300;
+      if (c.stream) return 200;
+      return 100;
+    };
+    let best = pool[0], bestScore = score(pool[0]);
+    for (let i = 1; i < pool.length; i++) {
+      const sc = score(pool[i]);
+      if (sc > bestScore) { best = pool[i]; bestScore = sc; }
+    }
+    return best;
   }
 
   function matchCaughtItemForElement(el) {
@@ -236,12 +373,21 @@
     const hayParts = [];
     for (const img of el.querySelectorAll('img[src]')) hayParts.push(img.src);
     for (const a of el.querySelectorAll('a[href]')) hayParts.push(a.href);
+    const attrs = ['data-full-id', 'data-audio-id', 'data-track-id', 'data-id', 'data-song-id'];
+    for (const attr of attrs) {
+      const v = el.getAttribute(attr);
+      if (v) hayParts.push(v);
+    }
     if (el.dataset) {
-      for (const v of Object.values(el.dataset)) if (typeof v === 'string' && v.length >= 8) hayParts.push(v);
+      for (const v of Object.values(el.dataset)) {
+        if (typeof v === 'string' && v.length >= 6) hayParts.push(v);
+      }
     }
     const hay = hayParts.join(' ').toLowerCase();
     if (!hay) return null;
+    // Match ONLY against genuine audio candidates (never grab a stray video fragment)
     for (const item of caughtMedia) {
+      if (!isAudioCandidate(item)) continue;
       for (const tok of item.tokens) {
         if (hay.includes(tok)) return item;
       }
@@ -252,17 +398,41 @@
   function isAudioLikeCard(el) {
     if (!el || el === document.body || el === document.documentElement) return false;
     const r = el.getBoundingClientRect();
-    if (r.width < 220 || r.height < 42 || r.height > 230) return false;
+    if (r.width < 220 || r.height < 38 || r.height > 230) return false;
     if (r.width > window.innerWidth * 0.98 && r.height > 180) return false;
-    // Check if it looks like a track row or player bar
     const cls = (typeof el.className === 'string' ? el.className : '').toLowerCase();
     const role = (el.getAttribute('role') || '').toLowerCase();
     if (isSuno && el.querySelector('a[href*="/song/"]') && el.querySelector('button')) return true;
-    if (cls.includes('player') || cls.includes('track') || cls.includes('song') || cls.includes('audio') || role === 'listitem') return true;
+    if (cls.includes('audio_row') || cls.includes('audio_page_player') || cls.includes('top_audio_player') ||
+        cls.includes('player') || cls.includes('track') || cls.includes('song') || cls.includes('audio') ||
+        role === 'listitem') {
+      return true;
+    }
     const hasImg = !!el.querySelector('img[src]');
     const hasBtn = !!el.querySelector('button,[role="button"]');
     if (hasImg && hasBtn && r.width >= 280 && r.height <= 160) return true;
     if (r.bottom >= window.innerHeight - 16 && r.height <= 130 && r.width >= 320 && hasBtn) return true;
+    return false;
+  }
+
+  function isElementPlayingCard(el, msInfo) {
+    const cls = (typeof el.className === 'string' ? el.className : '').toLowerCase();
+    if (cls.includes('audio_row__playing') || cls.includes('audio_row_playing') ||
+        cls.includes('is-playing') || cls.includes('playing')) {
+      return true;
+    }
+    if (el.getAttribute('data-playing') === 'true' || el.getAttribute('aria-current') === 'true') {
+      return true;
+    }
+    if (el.querySelector('[aria-label*="pause"i],[aria-label*="пауз"i],[aria-label*="останов"i],[data-playing="true"]')) {
+      return true;
+    }
+    if (msInfo && msInfo.title && msInfo.title.length >= 3) {
+      const cardTxt = cleanTextWithoutControls(el).toLowerCase();
+      const titleHit = cardTxt.includes(msInfo.title.toLowerCase());
+      const artistHit = !msInfo.artist || cardTxt.includes(msInfo.artist.toLowerCase());
+      if (titleHit && artistHit) return true;
+    }
     return false;
   }
 
@@ -283,19 +453,38 @@
     if (ids.size > 1) return null;
     const id = [...ids][0];
     if (!id) return null;
-    return {kind:'audio', suno:true, url:'https://suno.com/song/' + id,
-            label:getCardTitle(card) || getMediaSessionTitle() || document.title};
+    return {
+      kind: 'audio',
+      suno: true,
+      url: 'https://suno.com/song/' + id,
+      label: getCardTitle(card) || getMediaSessionTitle() || document.title
+    };
+  }
+
+  function makeAudioTarget(url, mime, stream, label) {
+    const isStr = isStreamUrl(url, stream);
+    const streamKind = stream || (isStr ? (/\.mpd(\?|$)/i.test(url) ? 'DASH' : 'HLS') : '');
+    return {
+      kind: 'audio',
+      url,
+      direct: !isStr,
+      stream: streamKind,
+      ext: detectAudioExt(url, mime, streamKind),
+      label
+    };
   }
 
   function findCustomAudioCardAtPoint(x, y) {
-    const playingSrc = getPlayingAudioSrc();
-    if (!isSuno && !caughtMedia.length && !playingSrc) return null;
+    const playState = getPlayingAudioState();
+    const audioCandidates = caughtMedia.filter(isAudioCandidate);
+    if (!isSuno && !audioCandidates.length && !playState.httpSrc) return null;
     const start = document.elementFromPoint(x, y);
     if (!start || start === host) return null;
-    const msTitle = getMediaSessionTitle().toLowerCase();
+    const msInfo = getMediaSessionInfo();
     let cur = start;
     let playerFallback = null;
     let playingCardFallback = null;
+
     for (let depth = 0; depth < 9 && cur && cur !== document.body && cur !== document.documentElement; depth++, cur = cur.parentElement) {
       if (!isAudioLikeCard(cur)) continue;
       const r = cur.getBoundingClientRect();
@@ -305,58 +494,45 @@
 
       if (isSuno) {
         const song = sunoTarget(cur);
-        if (song) return {el: cur, target: song};
+        if (song) return { el: cur, target: song };
         continue;
       }
-      // 1. Exact ID/UUID match between this card's cover/link and a caught audio URL!
+
+      // 1. Exact track ID / UUID match against genuine audio candidates
       const hit = matchCaughtItemForElement(cur);
       if (hit) {
-        return {
-          el: cur,
-          target: {
-            kind: 'audio',
-            url: hit.url,
-            direct: !hit.stream,
-            ext: hit.stream || detectAudioExt(hit.url),
-            label: getCardTitle(cur) || niceFileLabel(hit.url, L('Аудио трек', 'Audio track'))
-          }
-        };
+        const title = getCardTitle(cur) || niceFileLabel(hit.url, L('Аудио трек', 'Audio track'));
+        return { el: cur, target: makeAudioTarget(hit.url, hit.mime, hit.stream, title) };
       }
 
-      // 2. Currently playing card (Pause button or matching MediaSession title)
-      const isPlayingCard = !!cur.querySelector('[aria-label*="pause"i],[aria-label*="пауз"i],[data-playing="true"]') ||
-        (msTitle && msTitle.length >= 4 && (cur.innerText || '').toLowerCase().includes(msTitle.slice(0, 18)));
-      if (isPlayingCard && !playingCardFallback) {
-        const activeUrl = playingSrc || (caughtMedia[0] && caughtMedia[0].url) || '';
-        if (activeUrl) {
-          playingCardFallback = {
-            el: cur,
-            target: {
-              kind: 'audio',
-              url: activeUrl,
-              direct: !/\.(m3u8|mpd)(\?|$)/i.test(activeUrl),
-              ext: detectAudioExt(activeUrl),
-              label: getCardTitle(cur) || getMediaSessionTitle() || niceFileLabel(activeUrl, L('Текущий трек', 'Now playing'))
-            }
-          };
+      // 2. Actively playing track card (Pause button, playing class, or MediaSession Artist+Title match)
+      if (!playingCardFallback && isElementPlayingCard(cur, msInfo)) {
+        if (playState.httpSrc) {
+          const title = (msInfo && msInfo.combined) || getCardTitle(cur) || niceFileLabel(playState.httpSrc, L('Текущий трек', 'Now playing'));
+          playingCardFallback = { el: cur, target: makeAudioTarget(playState.httpSrc, '', '', title) };
+        } else {
+          const best = pickBestActiveAudioCandidate(lastTrackSwitchMs);
+          if (best) {
+            const title = (msInfo && msInfo.combined) || getCardTitle(cur) || niceFileLabel(best.url, L('Текущий трек', 'Now playing'));
+            playingCardFallback = { el: cur, target: makeAudioTarget(best.url, best.mime, best.stream, title) };
+          }
         }
       }
 
-      // 3. Bottom player bar while a track is loaded/playing
+      // 3. Dedicated top/bottom audio player bar while a verified audio candidate is active
       const cls = (typeof cur.className === 'string' ? cur.className : '').toLowerCase();
-      if (!playerFallback && (r.bottom >= window.innerHeight - 20 || cls.includes('player'))) {
-        const activeUrl = playingSrc || (caughtMedia[0] && caughtMedia[0].url) || '';
-        if (activeUrl) {
-          playerFallback = {
-            el: cur,
-            target: {
-              kind: 'audio',
-              url: activeUrl,
-              direct: !/\.(m3u8|mpd)(\?|$)/i.test(activeUrl),
-              ext: detectAudioExt(activeUrl),
-              label: getMediaSessionTitle() || getCardTitle(cur) || niceFileLabel(activeUrl, L('Текущий трек', 'Now playing'))
-            }
-          };
+      const isPlayerBar = cls.includes('audio_page_player') || cls.includes('top_audio_player') ||
+        cls.includes('player') || (r.bottom >= window.innerHeight - 20 && r.height <= 130);
+      if (!playerFallback && isPlayerBar) {
+        if (playState.httpSrc) {
+          const title = (msInfo && msInfo.combined) || getCardTitle(cur) || niceFileLabel(playState.httpSrc, L('Текущий трек', 'Now playing'));
+          playerFallback = { el: cur, target: makeAudioTarget(playState.httpSrc, '', '', title) };
+        } else {
+          const best = pickBestActiveAudioCandidate(lastTrackSwitchMs);
+          if (best) {
+            const title = (msInfo && msInfo.combined) || getCardTitle(cur) || niceFileLabel(best.url, L('Текущий трек', 'Now playing'));
+            playerFallback = { el: cur, target: makeAudioTarget(best.url, best.mime, best.stream, title) };
+          }
         }
       }
     }
@@ -366,7 +542,7 @@
   function niceFileLabel(url, fallback) {
     try {
       const seg = decodeURIComponent(new URL(url).pathname.split('/').pop() || '').trim();
-      if (seg && seg.includes('.') && seg.length >= 4) return seg.slice(0, 40);
+      if (seg && seg.includes('.') && seg.length >= 4 && !/^index\./i.test(seg)) return seg.slice(0, 44);
     } catch {}
     return fallback;
   }
@@ -378,17 +554,21 @@
       if (song) return song;
     }
     const directSrc = el.currentSrc || el.src || (el.querySelector('source[src]')?.src) || '';
-    if (isHttpUrl(directSrc) && !/\.(m3u8|mpd)(\?|$)/i.test(directSrc)) {
+    if (isHttpUrl(directSrc)) {
       if (isAudio) {
-        return {
-          kind: 'audio',
-          url: directSrc,
-          direct: true,
-          ext: detectAudioExt(directSrc),
-          label: niceFileLabel(directSrc, L('Прямое аудио', 'Direct audio'))
-        };
+        const title = getMediaSessionTitle() || niceFileLabel(directSrc, L('Прямое аудио', 'Direct audio'));
+        return makeAudioTarget(directSrc, '', '', title);
       }
-      return { kind: 'video', url: directSrc, direct: true, ext: 'MP4', label: L('Прямое видео', 'Direct video') };
+      if (!/\.(m3u8|mpd)(\?|$)/i.test(directSrc)) {
+        return { kind: 'video', url: directSrc, direct: true, ext: 'MP4', label: L('Прямое видео', 'Direct video') };
+      }
+    }
+    if (isAudio && directSrc.startsWith('blob:')) {
+      const best = pickBestActiveAudioCandidate(lastTrackSwitchMs);
+      if (best) {
+        const title = getMediaSessionTitle() || niceFileLabel(best.url, L('Аудиопоток', 'Audio stream'));
+        return makeAudioTarget(best.url, best.mime, best.stream, title);
+      }
     }
     const cardSel = [
       'article', '[data-post-id]', '.post', '.wall_item', '.feed_row',
@@ -421,12 +601,12 @@
       for (const pat of linkPatterns) {
         const hit = links.find(a => isHttpUrl(a.href) && pat.test(a.href));
         if (hit) {
-          const title = (hit.textContent || hit.getAttribute('title') || hit.getAttribute('aria-label') || '').trim().slice(0, 42);
+          const title = (hit.textContent || hit.getAttribute('title') || hit.getAttribute('aria-label') || '').trim().slice(0, 48);
           return { kind: isAudio ? 'audio' : 'video', url: hit.href, direct: false, label: title || new URL(hit.href).pathname.slice(0, 36) };
         }
       }
     }
-    return { kind: isAudio ? 'audio' : 'video', url: location.href, direct: false, label: (document.title || location.hostname).slice(0, 40) };
+    return { kind: isAudio ? 'audio' : 'video', url: location.href, direct: false, label: (document.title || location.hostname).slice(0, 48) };
   }
 
   function sendReq(mode, direct, url, title) {
@@ -464,7 +644,7 @@
     meta.className = 'meta';
     meta.textContent = statusText || activeTarget.label;
     meta.title = meta.textContent;
-    if (statusText) meta.style.whiteSpace = "normal";
+    if (statusText) meta.style.whiteSpace = 'normal';
     menu.appendChild(meta);
 
     if (statusState === 'downloading') {
@@ -506,9 +686,13 @@
     if (activeTarget.kind === 'audio') {
       if (activeTarget.suno) {
         addOpt(L('♪ Скачать MP3', '♪ Download MP3'), 'yadown.ru', 6, false);
+      } else if (activeTarget.stream) {
+        addOpt(L('♪ Скачать MP3', '♪ Download MP3'), activeTarget.stream, 7, false);
       } else if (activeTarget.direct) {
         addOpt(L('♪ Скачать MP3', '♪ Download MP3'), 'MP3', 5, true);
-        addOpt(L('♪ Скачать оригинал', '♪ Download original'), activeTarget.ext || 'AUDIO', 3, true);
+        if (activeTarget.ext && activeTarget.ext !== 'MP3') {
+          addOpt(L('♪ Скачать оригинал', '♪ Download original'), activeTarget.ext, 8, true);
+        }
       } else {
         addOpt(L('♪ Скачать MP3', '♪ Download MP3'), 'MP3', 4, false);
         addOpt(L('♪ Скачать M4A', '♪ Download M4A'), 'M4A', 2, false);
@@ -539,7 +723,6 @@
   function scheduleIdleFade() {
     clearTimeout(idleTimer);
     if (menuOpen || hoverPill || statusState === 'downloading') return;
-    // Fade completely out after 1.6s of mouse stillness so it never distracts while watching
     idleTimer = setTimeout(() => {
       if (!menuOpen && !hoverPill && statusState !== 'downloading') {
         wrap.classList.remove('vis');
@@ -603,7 +786,6 @@
     const stack = document.elementsFromPoint(px, py);
     if (!stack || !stack.length) return false;
     const tag = mediaEl.tagName.toLowerCase();
-    // Climb up to a small player wrapper (up to 4 levels, while it only wraps this single media)
     let playerRoot = mediaEl.parentElement;
     for (let i = 0; i < 4 && playerRoot && playerRoot !== document.body; i++) {
       if (playerRoot.getElementsByTagName(tag).length > 1) break;
@@ -616,9 +798,8 @@
       const el = stack[i];
       if (el === mediaEl) return false;
       if (el === host) continue;
-      if (el.contains(mediaEl)) continue; // ancestor of media
-      if (playerRoot && playerRoot !== document.body && playerRoot.contains(el)) continue; // own player controls
-      // Foreign element sitting above the media (modal dialog, roulette popup, sticky header, etc.)
+      if (el.contains(mediaEl)) continue;
+      if (playerRoot && playerRoot !== document.body && playerRoot.contains(el)) continue;
       if (el.closest('dialog,[role="dialog"],[aria-modal="true"]')) return true;
       try {
         const cs = getComputedStyle(el);
@@ -689,10 +870,16 @@
     }
   });
 
+  const onAudioPlay = (e) => {
+    if (e && e.target && e.target.tagName === 'AUDIO') {
+      lastTrackSwitchMs = Date.now();
+    }
+  };
+  document.addEventListener('play', onAudioPlay, true);
+
   let moveRaf = 0, lastX = 0, lastY = 0, prevMoveX = -999, prevMoveY = -999;
   const onMove = (e) => {
     if (mutedSite || (!isSuno && !caughtMedia.length && !document.getElementsByTagName('video').length && !document.getElementsByTagName('audio').length)) return;
-    // Ignore sub-pixel jitter so idle auto-fade stays stable while watching
     if (Math.abs(e.clientX - prevMoveX) < 3 && Math.abs(e.clientY - prevMoveY) < 3) return;
     prevMoveX = e.clientX; prevMoveY = e.clientY;
     lastX = e.clientX; lastY = e.clientY;
@@ -704,6 +891,10 @@
       if (m) {
         clearTimeout(hideTimer);
         if (m !== activeMedia || activeIsCustomCard) {
+          if (statusState === 'error' || statusState === 'done') {
+            statusState = 'idle';
+            statusText = '';
+          }
           activeMedia = m;
           activeIsCustomCard = false;
           activeTarget = resolveMediaTarget(m);
@@ -713,6 +904,12 @@
         const cardHit = findCustomAudioCardAtPoint(lastX, lastY);
         if (cardHit) {
           clearTimeout(hideTimer);
+          if (cardHit.el !== activeMedia || !activeIsCustomCard) {
+            if (statusState === 'error' || statusState === 'done') {
+              statusState = 'idle';
+              statusText = '';
+            }
+          }
           activeMedia = cardHit.el;
           activeIsCustomCard = true;
           activeTarget = cardHit.target;
@@ -751,6 +948,10 @@
         url: it.url,
         mime: String(it.mime || ''),
         stream: String(it.stream || ''),
+        isAudio: !!it.isAudio,
+        bytes: Number(it.bytes || 0),
+        partial: !!it.partial,
+        ts: Number(it.ts || 0),
         tokens: extractMediaTokens(it.url)
       }));
   };
@@ -775,6 +976,7 @@
   globalThis.__krMediaOverlayCleanup = () => {
     clearTimeout(hideTimer);
     clearTimeout(idleTimer);
+    document.removeEventListener('play', onAudioPlay, true);
     document.removeEventListener('pointermove', onMove);
     document.removeEventListener('click', onDocClick, true);
     window.removeEventListener('scroll', onScroll, true);

@@ -29,6 +29,9 @@ class KrMedia final : public content::WebContentsObserver,
     // Size is only known for a complete, successful 200 response.
     uint64_t body_bytes = 0;
     std::string stream;
+    bool is_audio = false;
+    bool is_partial = false;
+    int64_t seen_ms = 0;
   };
   explicit KrMedia(content::WebContents* tab);
   ~KrMedia() override;
