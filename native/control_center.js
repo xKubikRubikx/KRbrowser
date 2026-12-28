@@ -911,7 +911,7 @@
   if(catId==='about'){
    const ver=(updState&&updState.current)||'__KR_VERSION__'
    const chrVer=(updState&&updState.chromium)||'159.0.8154.107'
-   const c1=card(wrap,L('KRbrowser · Orbital Glass Final','KRbrowser · Orbital Glass Final'))
+   const c1=card(wrap,L('KRbrowser · Dark Liquid Matte','KRbrowser · Dark Liquid Matte'))
    const r1=makeEl('div',c1,'kr-cc-row')
    const i1=makeEl('div',r1,'kr-cc-row-info')
    makeEl('div',i1,'kr-cc-row-title','KRbrowser '+ver+' · Windows x64')

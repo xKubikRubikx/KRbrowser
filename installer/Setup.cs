@@ -20,8 +20,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("KRbrowser Setup")]
 [assembly: AssemblyProduct("KRbrowser")]
 [assembly: AssemblyCompany("Kubik Rubik")]
-[assembly: AssemblyVersion("3.2.13.0")]
-[assembly: AssemblyFileVersion("3.2.13.0")]
+[assembly: AssemblyVersion("4.0.0.0")]
+[assembly: AssemblyFileVersion("4.0.0.0")]
 
 internal static class I18n {
     private static string langOverride;
@@ -444,20 +444,20 @@ internal sealed class SilentUpdateForm : Form {
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(440, 132);
-        BackColor = Color.FromArgb(8, 13, 21);
-        ForeColor = Color.FromArgb(238, 244, 250);
+        BackColor = Color.FromArgb(11, 13, 17);
+        ForeColor = Color.FromArgb(242, 244, 248);
         TopMost = true;
 
         var title = new Label {
             Text = I18n.T("Обновляю KRbrowser до ", "Updating KRbrowser to ") + ver + "…",
             Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
-            ForeColor = Color.FromArgb(238, 244, 250),
+            ForeColor = Color.FromArgb(242, 244, 248),
             Bounds = new Rectangle(24, 22, 392, 28)
         };
         lbl = new Label {
             Text = I18n.T("Ожидание закрытия браузера…", "Waiting for KRbrowser to close…"),
             Font = new Font("Segoe UI", 9.2f),
-            ForeColor = Color.FromArgb(134, 155, 176),
+            ForeColor = Color.FromArgb(154, 160, 172),
             Bounds = new Rectangle(24, 54, 392, 22)
         };
         bar = new DarkProgressBar { Bounds = new Rectangle(24, 88, 392, 12), Value = 12 };
@@ -466,7 +466,8 @@ internal sealed class SilentUpdateForm : Form {
         Controls.Add(bar);
 
         Paint += (s, e) => {
-            using (var p = new Pen(Color.FromArgb(46, 72, 98), 1)) e.Graphics.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
+            using (var p = new Pen(Color.FromArgb(52, 57, 68), 1)) e.Graphics.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
+            using (var accent = new Pen(Color.FromArgb(216, 169, 90), 1)) e.Graphics.DrawLine(accent, 1, 1, Width - 2, 1);
         };
         Shown += async (s, e) => await RunSilentAsync(ver);
     }
@@ -596,8 +597,8 @@ internal sealed class DarkProgressBar : Control {
 
     protected override void OnPaint(PaintEventArgs e) {
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        using (var track = new SolidBrush(Color.FromArgb(24, 30, 38)))
-        using (var border = new Pen(Color.FromArgb(52, 66, 80), 1)) {
+        using (var track = new SolidBrush(Color.FromArgb(20, 23, 29)))
+        using (var border = new Pen(Color.FromArgb(50, 56, 67), 1)) {
             e.Graphics.FillRectangle(track, ClientRectangle);
             e.Graphics.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
         }
@@ -605,7 +606,7 @@ internal sealed class DarkProgressBar : Control {
             int w = (int)((Width - 2) * (val / 100.0));
             if (w > 0) {
                 using (var fill = new LinearGradientBrush(new Rectangle(1, 1, Math.Max(2, w), Height - 2),
-                    Color.FromArgb(124, 178, 204), Color.FromArgb(168, 207, 224), 0f)) {
+                    Color.FromArgb(184, 136, 60), Color.FromArgb(234, 195, 126), 0f)) {
                     e.Graphics.FillRectangle(fill, 1, 1, w, Height - 2);
                 }
             }
@@ -614,12 +615,12 @@ internal sealed class DarkProgressBar : Control {
 }
 
 internal sealed class SetupForm : Form {
-    private static readonly Color BgMain = Color.FromArgb(8, 13, 21);
-    private static readonly Color BgCard = Color.FromArgb(15, 24, 36);
-    private static readonly Color BorderCol = Color.FromArgb(46, 72, 98);
-    private static readonly Color TextMain = Color.FromArgb(238, 244, 250);
-    private static readonly Color TextMuted = Color.FromArgb(134, 155, 176);
-    private static readonly Color Ice = Color.FromArgb(91, 182, 245);
+    private static readonly Color BgMain = Color.FromArgb(11, 13, 17);
+    private static readonly Color BgCard = Color.FromArgb(19, 22, 28);
+    private static readonly Color BorderCol = Color.FromArgb(46, 51, 61);
+    private static readonly Color TextMain = Color.FromArgb(242, 244, 248);
+    private static readonly Color TextMuted = Color.FromArgb(152, 158, 170);
+    private static readonly Color Accent = Color.FromArgb(216, 169, 90);
 
     private readonly TextBox pathBox;
     private readonly RoundButton browseBtn;
@@ -653,7 +654,7 @@ internal sealed class SetupForm : Form {
         } catch { }
 
         // Top drag bar + close button
-        var topBar = new Panel { Bounds = new Rectangle(0, 0, 590, 40), BackColor = Color.FromArgb(20, 24, 31) };
+        var topBar = new Panel { Bounds = new Rectangle(0, 0, 590, 40), BackColor = Color.FromArgb(16, 19, 24) };
         topBar.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) dragStart = e.Location; };
         topBar.MouseMove += (s, e) => { if (e.Button == MouseButtons.Left) Location = new Point(Left + e.X - dragStart.X, Top + e.Y - dragStart.Y); };
         var topTitle = new Label {
@@ -695,16 +696,16 @@ internal sealed class SetupForm : Form {
         Controls.Add(logoBox);
 
         Controls.Add(new Label {
-            Text = "KRbrowser " + appVersion + " · Orbital Glass",
-            Font = new Font("Segoe UI", 18f, FontStyle.Bold),
+            Text = "KRbrowser " + appVersion + " · Dark Liquid Matte",
+            Font = new Font("Segoe UI", 17.5f, FontStyle.Bold),
             ForeColor = TextMain,
-            Bounds = new Rectangle(102, 58, 440, 34),
+            Bounds = new Rectangle(102, 58, 460, 34),
             BackColor = Color.Transparent
         });
         Controls.Add(new Label {
-            Text = I18n.T("Твой интернет. Твои правила. · Orbital Glass Final", "Your internet. Your rules. · Orbital Glass Final"),
+            Text = I18n.T("Твой интернет. Твои правила. · Dark Liquid Matte", "Your internet. Your rules. · Dark Liquid Matte"),
             Font = new Font("Segoe UI", 9.5f),
-            ForeColor = Ice,
+            ForeColor = Accent,
             Bounds = new Rectangle(104, 94, 440, 22),
             BackColor = Color.Transparent
         });
@@ -746,11 +747,11 @@ internal sealed class SetupForm : Form {
         browseBtn = new RoundButton {
             Text = I18n.T("Обзор…", "Browse…"),
             Bounds = new Rectangle(424, 36, 94, 28),
-            FillColor = Color.FromArgb(43, 55, 68),
-            HoverColor = Color.FromArgb(56, 72, 88),
+            FillColor = Color.FromArgb(34, 39, 48),
+            HoverColor = Color.FromArgb(48, 55, 67),
             ForeColor = TextMain,
             Font = new Font("Segoe UI", 9f),
-            Radius = 8
+            Radius = 10
         };
         browseBtn.Click += (s, e) => {
             using (var dlg = new FolderBrowserDialog()) {
@@ -808,22 +809,22 @@ internal sealed class SetupForm : Form {
         cancelBtn = new RoundButton {
             Text = I18n.T("Отмена", "Cancel"),
             Bounds = new Rectangle(28, 438, 120, 40),
-            FillColor = Color.FromArgb(36, 44, 54),
-            HoverColor = Color.FromArgb(48, 58, 71),
+            FillColor = Color.FromArgb(29, 34, 42),
+            HoverColor = Color.FromArgb(42, 49, 60),
             ForeColor = TextMain,
             Font = new Font("Segoe UI", 9.5f),
-            Radius = 12
+            Radius = 18
         };
         cancelBtn.Click += (s, e) => { if (!busy) Close(); };
 
         installBtn = new RoundButton {
             Text = I18n.T("Установить KRbrowser", "Install KRbrowser"),
             Bounds = new Rectangle(342, 440, 220, 40),
-            FillColor = Ice,
-            HoverColor = Color.FromArgb(190, 222, 237),
+            FillColor = Accent,
+            HoverColor = Color.FromArgb(234, 195, 126),
             ForeColor = BgMain,
             Font = new Font("Segoe UI", 10f, FontStyle.Bold),
-            Radius = 12
+            Radius = 18
         };
         installBtn.Click += async (s, e) => await RunInstallAsync();
 
@@ -832,6 +833,7 @@ internal sealed class SetupForm : Form {
 
         Paint += (s, e) => {
             using (var p = new Pen(BorderCol, 1)) e.Graphics.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
+            using (var topSheen = new Pen(Color.FromArgb(140, 216, 169, 90), 1)) e.Graphics.DrawLine(topSheen, 1, 1, Width - 2, 1);
         };
 
         if (!string.IsNullOrEmpty(screenshotPath)) {

@@ -256,3 +256,19 @@ KR4. Изолированные прогоны work/kr4-final.cjs и work/kr4qa.
 - `node native/liquid-test.cjs release/KR4-Polish-Preview/Application/chrome.exe` — PASS RU/EN, all 14 settings at 1280/425 px, navigation, manual and automatic accents.
 - Isolated `work/kr4-polish-review.cjs` compares previous and refined rendered WebUI: at 1440 px search 520 → 626 px, time 84 → 93.6 px, tiles 112 → ~146 px (4 columns); no horizontal document overflow at 1440/1100/910/425 px. 105 tiles activate dense layout; six 100 px columns at 1440; no JS page errors. Visual screenshots `release/KR4-Polish-Preview/Preview/` (fixture icons are numbered, not user data).
 - The earlier KR4 Preview ordinary launcher displayed Earth and the new-tab UI in a user screenshot; blank background-window captures do not establish a failed launch. New polish copy is tested headless; full installation, DPI and native window visual validation not performed. Its chrome.dll matches prior KR4 Preview byte-for-byte (SHA-256); only staged WebUI resource pack replaced. Stable release untouched, not published.KR4 · 28.12.2026. Успешны сборка native/kr4-preview.cjs, обычный запуск KRbrowser.exe в отдельной копии и native/liquid-test.cjs на финальном Application/chrome.exe. Сверены SHA256 лаунчера, DLL и ресурсов двух копий. RU/EN, 14 категорий при 1280 и 425 px, выбор DuckDuckGo при 360 px, 7 и 8 плиток, 4 колонки при 1440, 1100, 910, 1366 и 1024 px, автоакцент и ручной выбор. Обновление поверх личного профиля и выпуск не выполнялись.
+
+## 4.0.0 · Финальный релиз (Dark Liquid Matte) · 28.12.2026
+
+- `node native/assemble.cjs`: проверено 145 файлов, `changes required: 0` — PASS.
+- Полноценная инкрементальная нативная сборка из `native/src`: `grit`/`pak_util.py` → `resources.pak`, 8 изменённых `.obj` + `obj/ui/color/mixers.lib` + линковка `out/KR/chrome.dll` — PASS (0 ошибок).
+- `node native/liquid-test.cjs native/src/out/KR/chrome.exe`: RU и EN, 14 разделов при 1280 и 425 px, выбор DuckDuckGo при 360 px, SVG-кнопка поиска, 7 и 8 плиток, 4 колонки на всех ширинах, док миров, автоакцент и ручной акцент, 0 ошибок страницы — PASS.
+- `node native/i18n-test.cjs`: `--lang=en` (0 утечек кириллицы по всем 14 разделам, VPN и `chrome://settings`), `--lang=ru`, `--lang=de` (fallback KRbrowser на EN при немецком Chromium), ручное переключение `en → ru → en` без `--lang` с сохранением в `Local State` — PASS.
+- `node native/smoke.cjs`: нативный запуск новой вкладки и сохранение плитки после перезапуска — PASS.
+- `node native/audio-hunter-test.cjs`: 8/8 сценариев Media Hunter Audio 2.1 (VK/okcdn DASH, автовосстановление из HTTP 200 фрагмента, DASH SegmentTemplate, HLS, DRM, прямой MP3 copy, FLAC → MP3) — PASS.
+- Визуальная проверка 12 реальных скриншотов `1920×1080` (`docs/screenshots/01-earth.png`..`12-sun.png`) и обоих языков нового установщика `KRbrowser-Setup-4.0.0-x64.exe` (`work/setup-ui-4.0.0-en.png`, `work/setup-ui-4.0.0-ru.png`) — PASS.
+- Упаковка, аудит MSI и подпись `4.0.0`:
+  - `KRbrowser-Portable-4.0.0-x64.zip` (`F0B15238AFF0EA345A687F87ECE1B0B44FED40B17C325287ED346ED71C96FF4D`).
+  - MSI audit (`4148C28006F90F30366E25DC4F5099133E809681519F8BD115CE7FB98CB28CB4`): 280 файлов, user-scope, 2 ярлыка, 0 `--lang=ru` — PASS.
+  - `KRbrowser-Setup-4.0.0-x64.exe` (266.9 MiB, `2241DB8E81B4FF94EE0FCF804BB4534D22FBB8E3F0958497CA1FD2A3D904F619`).
+  - `dist/update-manifest.json`: обе подписи ECDSA P-256 (`KRUPDATE1` и `KRSETUP1`) созданы существующим ключом и верифицированы по `native/updater_pubkey.pem` (`okZip: true`, `okSetup: true`) — PASS.
+- Изолированное обновление `3.2.13 → 4.0.0` через `native/update-apply.ps1` на отдельном профиле (с проверкой ECDSA P-256, SHA-256, сохранности `Data`/закладок/VPN-файла/языка и запуском обновлённого `4.0.0`) — PASS.
