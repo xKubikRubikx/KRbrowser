@@ -68,6 +68,28 @@
   about:[['circle',{cx:'12',cy:'12',r:'9'}],['path',{d:'M12 16v-4M12 8h.01'}]]
  }
 
+ const quickIcons={
+  krControlCenterOpen:SVG_ICONS.system,krAtmoOpen:SVG_ICONS.appearance,
+  krVpn:SVG_ICONS.vpn,krShieldOpen:SVG_ICONS.privacy,krPerfOpen:SVG_ICONS.performance,
+  krAutoImpOpen:SVG_ICONS.import,krVotOpen:SVG_ICONS.languages,language:SVG_ICONS.languages,
+  downloads:SVG_ICONS.downloads,settings:SVG_ICONS.tabs,
+  history:[['path',{d:'M3 11a9 9 0 1 1 3 8M3 5v6h6M12 7v5l3 2'}]],
+  marks:[['path',{d:'M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4Z'}]],
+  krColorsOpen:[['circle',{cx:12,cy:12,r:9}],['path',{d:'M12 3v18M16 6v12'}]]
+ }
+ function decorateQuickMenu(){
+  for(const button of document.querySelectorAll('#krNavDrawer button')){
+   const icon=quickIcons[button.id]
+   if(!icon||button.querySelector('svg'))continue
+   const label=button.textContent.replace(/^(?:✦|⚙|◷|★|↓|◈|◐|⚡|⇄|文|🎨|🌐)\s*/u,'')
+   button.replaceChildren(makeSvg(17,icon),label)
+  }
+ }
+ decorateQuickMenu()
+ document.getElementById('krMenuToggle')?.addEventListener('contextmenu',decorateQuickMenu)
+ document.getElementById('krMenuToggle')?.addEventListener('click',decorateQuickMenu)
+
+ const reduceMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.classList.contains('kr-reduced')
  const CATEGORIES=[
   {id:'profile',ru:'Профиль',en:'Profile',kw:'профиль аккаунт google локальный данные очистить profile account local data clear'},
   {id:'appearance',ru:'Персонализация',en:'Personalization',kw:'тема планеты земля марс сатурн затмение солнце сингулярность акцент прозрачность анимация фон закладки цвета theme worlds planets earth mars saturn accent bookmarks'},
@@ -128,10 +150,26 @@
   }
  }
 
+ // Match the same line weight across action buttons and navigation.
+ const actionIcons={
+  '◎':SVG_ICONS.vpn,'⚡':SVG_ICONS.performance,'⇄':SVG_ICONS.import,
+  '◈':SVG_ICONS.privacy,'⚿':SVG_ICONS.passwords,'↓':SVG_ICONS.downloads,'❖':SVG_ICONS.extensions,
+  '+':[['path',{d:'M5 12h14M12 5v14'}]],
+  '↻':[['path',{d:'M20 10a8 8 0 1 0 0 5M20 4v6h-6'}]],
+  '×':[['path',{d:'M6 6l12 12M6 18 18 6'}]]
+ }
+ function actionLabel(button,text){
+  const icon=actionIcons[text?.[0]]
+  if(icon)button.replaceChildren(makeSvg(16,icon),text.slice(1).trimStart())
+  else button.textContent=text
+ }
  function makeEl(tag,parent,cls,text){
   const n=document.createElement(tag)
   if(cls)n.className=cls
-  if(text!==undefined)n.textContent=text
+  if(text!==undefined){
+   if(tag==='button')actionLabel(n,text)
+   else n.textContent=text
+  }
   if(parent)parent.appendChild(n)
   return n
  }
@@ -192,7 +230,8 @@
   const wrap=makeEl('div',null,'kr-cc-inner')
   const meta=CATEGORIES.find(c=>c.id===catId)||CATEGORIES[0]
   const head=makeEl('div',wrap,'kr-cc-head')
-  const hLeft=makeEl('div',head)
+  const hLeft=makeEl('div',head,'kr-section-title')
+  if(SVG_ICONS[meta.id])hLeft.append(makeSvg(22,SVG_ICONS[meta.id]))
   makeEl('h2',hLeft,'',L(meta.ru,meta.en))
   statusEl=makeEl('div',head,'kr-cc-status')
 
@@ -304,16 +343,16 @@
     heroRaf=0
     if(!root||root.hidden||activeCat!=='appearance'||customBgUrl||document.hidden)return
     const c=atmo?atmo.get():cfg
-    if(!c.noAnim&&now-heroLast>=33){
+    if(!reduceMotion()&&!c.noAnim&&now-heroLast>=33){
      heroT+=(now-heroLast)*0.001
      heroLast=now
     }
     atmo&&atmo.renderPreview&&atmo.renderPreview(heroCanvas,c.mode,1.0,heroT)
-    if(!c.noAnim&&c.mode!=='minimal')heroRaf=requestAnimationFrame(paintHero)
+    if(!reduceMotion()&&!c.noAnim&&c.mode!=='minimal')heroRaf=requestAnimationFrame(paintHero)
    }
    if(!customBgUrl&&atmo&&atmo.renderPreview){
     atmo.renderPreview(heroCanvas,cfg.mode,1.0,0)
-    if(!cfg.noAnim&&cfg.mode!=='minimal')heroRaf=requestAnimationFrame(paintHero)
+    if(!reduceMotion()&&!cfg.noAnim&&cfg.mode!=='minimal')heroRaf=requestAnimationFrame(paintHero)
    }
 
    // 2. Primary 6-card Scene Thumbnail Strip (Earth, Mars, Saturn, Eclipse, Singularity, + Custom)
@@ -929,7 +968,7 @@
        setStatus(res.silent?L('✓ Подпись и SHA-256 верны — обновляю и перезапускаю!','✓ Verified — updating & restarting!'):L('✓ Подпись и SHA-256 верны — запущен установщик','✓ Verified — installer opened'))
       }else{
        bAuto.disabled=false
-       bAuto.textContent=L('↻ Обновить и перезапустить ','↻ Update & restart ')+targetVer
+       actionLabel(bAuto,L('↻ Обновить и перезапустить ','↻ Update & restart ')+targetVer)
        const eMap={
         'unsigned-setup':L('Установщик в манифесте не подписан ECDSA — скачай вручную','Setup installer is not ECDSA-signed — download manually'),
         'bad-sha256':L('Ошибка SHA-256! Файл удалён ради безопасности','SHA-256 mismatch! File deleted for safety'),
@@ -1023,8 +1062,9 @@
   for(const c of filtered){
    const b=makeEl('button',navEl,'kr-cc-tab'+(c.id===activeCat?' active':''))
    b.type='button';b.dataset.cat=c.id
+   if(c.id===activeCat)b.setAttribute('aria-current','page')
    const ico=makeEl('span',b,'kr-cc-tab-ico')
-   if(SVG_ICONS[c.id])ico.appendChild(makeSvg(17,SVG_ICONS[c.id]))
+   if(SVG_ICONS[c.id])ico.appendChild(makeSvg(18,SVG_ICONS[c.id]))
    makeEl('span',b,'',L(c.ru,c.en))
    if(c.id==='about'&&updState&&updState.availableVersion){
     makeEl('span',b,'kr-cc-upd-dot')
@@ -1065,6 +1105,7 @@
   makeEl('h1',btxt,'','KRbrowser')
   const closeBtn=makeEl('button',brand,'kr-cc-close','×')
   closeBtn.type='button';closeBtn.title=L('Закрыть (Esc)','Close (Esc)')
+  closeBtn.setAttribute('aria-label',closeBtn.title)
   closeBtn.onclick=closeCenter
 
   const sWrap=makeEl('div',side,'kr-cc-search')

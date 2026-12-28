@@ -34,20 +34,25 @@ edit('ui/color/sys_color_mixer.cc',[
     AddThemedSysColorOverrides(mixer, key);
   }
 
-  // KRbrowser Singularity Design system tokens (dark default without custom user color)
-  if (dark_mode && !key.user_color.has_value()) {
-    constexpr SkColor kBg = SkColorSetRGB(7, 11, 18);          // #070B12
-    constexpr SkColor kBgInactive = SkColorSetRGB(5, 8, 14);   // #05080E
-    constexpr SkColor kBg2 = SkColorSetRGB(13, 21, 32);        // #0D1520
-    constexpr SkColor kSurf = SkColorSetRGB(20, 32, 45);       // #14202D
-    constexpr SkColor kElev = SkColorSetRGB(26, 42, 59);       // #1A2A3B
-    constexpr SkColor kAcc = SkColorSetRGB(168, 223, 245);     // #A8DFF5
+  // Native KR4 accents use light tones for contrast on dark controls.
+  const SkColor kr_color = key.user_color.value_or(0xFFA8DFF5);
+  const bool kr_palette = kr_color == 0xFFA8DFF5 || kr_color == 0xFFA9B2FF ||
+                          kr_color == 0xFFF4B59A || kr_color == 0xFFE6A8BE ||
+                          kr_color == 0xFF8BE0D5 || kr_color == 0xFFF5D392;
+  if (dark_mode && kr_palette && !key.custom_theme &&
+      key.user_color_source != ColorProviderKey::UserColorSource::kGrayscale) {
+    constexpr SkColor kBg = SkColorSetRGB(12, 13, 16);
+    constexpr SkColor kBgInactive = SkColorSetRGB(10, 11, 13);
+    constexpr SkColor kBg2 = SkColorSetRGB(21, 22, 26);
+    constexpr SkColor kSurf = SkColorSetRGB(30, 31, 36);
+    constexpr SkColor kElev = SkColorSetRGB(39, 40, 46);
+    const SkColor kAcc = kr_color;
     constexpr SkColor kAcc2 = SkColorSetRGB(90, 157, 194);     // #5A9DC2
     constexpr SkColor kTxt = SkColorSetRGB(231, 240, 247);     // #E7F0F7
     constexpr SkColor kTxt2 = SkColorSetRGB(130, 150, 170);    // #8296AA
-    constexpr SkColor kLine = SkColorSetARGB(40, 168, 223, 245);
-    constexpr SkColor kHover = SkColorSetARGB(28, 168, 223, 245);
-    constexpr SkColor kPress = SkColorSetARGB(46, 168, 223, 245);
+    const SkColor kLine = SkColorSetA(kAcc, 40);
+    const SkColor kHover = SkColorSetA(kAcc, 28);
+    const SkColor kPress = SkColorSetA(kAcc, 46);
 
     mixer[kColorSysPrimary] = {kAcc};
     mixer[kColorSysOnPrimary] = {kBg};
@@ -85,7 +90,7 @@ edit('ui/color/sys_color_mixer.cc',[
     mixer[kColorSysOnHeaderDivider] = {SK_ColorTRANSPARENT};
     mixer[kColorSysOnHeaderPrimary] = {kTxt};
 
-    mixer[kColorSysOmniboxContainer] = {SkColorSetRGB(16, 26, 39)};
+    mixer[kColorSysOmniboxContainer] = {SkColorSetRGB(25, 26, 30)};
     mixer[kColorSysTonalContainer] = {kSurf};
     mixer[kColorSysOnTonalContainer] = {kTxt};
     mixer[kColorSysBaseTonalContainer] = {kBg2};
@@ -129,10 +134,10 @@ edit('chrome/browser/ui/color/material_tab_strip_color_mixer.cc',[
     mixer[kColorLocationBarBackground] = {SkColorSetRGB(7, 12, 22)};
     mixer[kColorLocationBarBackgroundHovered] = {SkColorSetRGB(13, 21, 35)};
   }`,
-  `  if (dark_mode && !key.custom_theme && !key.user_color && !ShouldApplyHighContrastColors(key)) {
+  `  if (dark_mode && !key.custom_theme && !ShouldApplyHighContrastColors(key)) {
     // KRbrowser Orbital Glass Final: seamless deep cosmic graphite across Frame, TabStrip, Toolbar & Bookmarks
-    constexpr SkColor kGraphite = SkColorSetRGB(9, 14, 22);          // #090E16
-    constexpr SkColor kGraphiteToolbar = SkColorSetRGB(10, 15, 24);  // #0A0F18
+    constexpr SkColor kGraphite = SkColorSetRGB(15, 16, 19);
+    constexpr SkColor kGraphiteToolbar = SkColorSetRGB(18, 19, 22);
     mixer[ui::kColorFrameActive] = {kGraphite};
     mixer[ui::kColorFrameInactive] = {SkColorSetRGB(7, 11, 17)};
     mixer[kColorToolbar] = {kGraphiteToolbar};
@@ -150,8 +155,8 @@ edit('chrome/browser/ui/color/material_tab_strip_color_mixer.cc',[
     mixer[kColorTabForegroundInactiveFrameActive] = {SkColorSetRGB(168, 186, 206)};
     mixer[kColorTabForegroundInactiveFrameInactive] = {SkColorSetRGB(130, 148, 168)};
     // Floating frosted glass Omnibox capsule
-    mixer[kColorLocationBarBackground] = {SkColorSetRGB(15, 23, 35)};
-    mixer[kColorLocationBarBackgroundHovered] = {SkColorSetRGB(20, 31, 46)};
+    mixer[kColorLocationBarBackground] = {SkColorSetRGB(25, 26, 30)};
+    mixer[kColorLocationBarBackgroundHovered] = {SkColorSetRGB(33, 34, 40)};
   }`],
  [`  // TabDivider colors.
   mixer[kColorTabDividerFrameActive] = {ui::kColorSysOnHeaderDivider};
@@ -164,7 +169,7 @@ edit('chrome/browser/ui/color/material_tab_strip_color_mixer.cc',[
       ui::kColorSysOnSurfaceSubtle};`,
   `  // Tabstrip Control Button colors: floating Singularity glass "+" capsule.
   mixer[kColorNewTabButtonCRForegroundFrameActive] = {
-      dark_mode ? SkColorSetRGB(168, 223, 245) : ui::kColorSysOnSurfaceSubtle};`]
+      dark_mode ? ui::kColorSysPrimary : ui::kColorSysOnSurfaceSubtle};`]
 ])
 
 // ============================================================================
@@ -174,11 +179,11 @@ edit('chrome/browser/ui/layout_constants.cc',[
  [`    case LayoutConstant::kLocationBarHeight:
       return touch_ui ? 36 : 34;`,
   `    case LayoutConstant::kLocationBarHeight:
-      return touch_ui ? 36 : 34;`],
+      return touch_ui ? 44 : 40;`],
  [`    case LayoutConstant::kTabHeight:
       return 34 + GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap);`,
   `    case LayoutConstant::kTabHeight:
-      return 36 + GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap);`],
+      return 43 + GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap);`],
  [`    case LayoutConstant::kTabStripPadding:
       return 6;`,
   `    case LayoutConstant::kTabStripPadding:
@@ -190,11 +195,11 @@ edit('chrome/browser/ui/layout_constants.cc',[
  [`    case LayoutConstant::kLocationBarMargin:
       return touch_ui ? 12 : 9;`,
   `    case LayoutConstant::kLocationBarMargin:
-      return touch_ui ? 14 : 14;`],
+      return touch_ui ? 16 : 15;`],
  [`    case TOOLBAR_INTERIOR_MARGIN:
       return touch_ui ? gfx::Insets::VH(4, 0) : gfx::Insets::VH(6, 6);`,
   `    case TOOLBAR_INTERIOR_MARGIN:
-      return touch_ui ? gfx::Insets::VH(5, 8) : gfx::Insets::VH(6, 12);`]
+      return touch_ui ? gfx::Insets::VH(6, 8) : gfx::Insets::VH(7, 12);`]
 ])
 
 // ============================================================================
@@ -210,7 +215,7 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.h',[
 
 edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
  ['#include "chrome/browser/ui/views/toolbar/toolbar_view.h"',
-  '#include "chrome/browser/ui/views/toolbar/toolbar_view.h"\n#include "cc/paint/paint_flags.h"\n#include "cc/paint/paint_shader.h"\n#include "ui/gfx/canvas.h"'],
+  '#include "chrome/browser/ui/views/toolbar/toolbar_view.h"\n#include "chrome/app/vector_icons/vector_icons.h"\n#include "ui/base/models/image_model.h"\n#include "cc/paint/paint_flags.h"\n#include "cc/paint/paint_shader.h"\n#include "ui/gfx/canvas.h"'],
  ['void ToolbarView::Layout(PassKey) {',
   `void ToolbarView::OnPaintBackground(gfx::Canvas* canvas) {
   views::AccessiblePaneView::OnPaintBackground(canvas);
@@ -221,18 +226,29 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
   // KRbrowser Orbital Glass Final: seamless frosted dark-glass toolbar with top reflection sheen
   const SkPoint axis[] = {{0.f, 0.f}, {0.f, static_cast<float>(full.height())}};
   const SkColor4f bg_stops[] = {
-      {0.044f, 0.068f, 0.104f, 1.f},
-      {0.038f, 0.058f, 0.090f, 1.f},
-      {0.035f, 0.052f, 0.082f, 1.f}};
+      {0.092f, 0.094f, 0.106f, 1.f},
+      {0.061f, 0.065f, 0.076f, 1.f},
+      {0.048f, 0.050f, 0.061f, 1.f}};
   const SkScalar bg_pos[] = {0.f, 0.45f, 1.f};
   cc::PaintFlags fill;
   fill.setShader(cc::PaintShader::MakeLinearGradient(
       axis, bg_stops, bg_pos, 3, SkTileMode::kClamp));
   canvas->DrawRect(full, fill);
 
-  // Delicate top glass reflection hairline + subtle bottom content hairline
+  // Soft reflection of the active world along the trailing edge of the toolbar.
+  const auto light = GetColorProvider()->GetColor(ui::kColorSysPrimary);
+  const SkPoint shine_axis[] = {{0.f, 0.f}, {static_cast<float>(full.width()), 0.f}};
+  const SkColor4f shine[] = {SkColor4f::FromColor(SkColorSetA(light, 0)),
+                             SkColor4f::FromColor(SkColorSetA(light, 15)),
+                             SkColor4f::FromColor(SkColorSetA(light, 0))};
+  const SkScalar shine_pos[] = {0.48f, 0.84f, 1.f};
+  cc::PaintFlags reflection;
+  reflection.setShader(cc::PaintShader::MakeLinearGradient(
+      shine_axis, shine, shine_pos, 3, SkTileMode::kClamp));
+  canvas->DrawRect(full, reflection);
+
   cc::PaintFlags top_sheen;
-  top_sheen.setColor(SkColorSetARGB(18, 200, 232, 255));
+  top_sheen.setColor(SkColorSetA(GetColorProvider()->GetColor(ui::kColorSysPrimary), 38));
   canvas->DrawLine(gfx::PointF(0.f, 0.5f),
                    gfx::PointF(static_cast<float>(full.width()), 0.5f),
                    top_sheen);
@@ -430,9 +446,9 @@ edit('chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc',[
      public:
       void Paint(gfx::Canvas* canvas, views::View* view) const override {
         const gfx::Rect full = view->GetLocalBounds();
-        canvas->FillRect(full, SkColorSetRGB(10, 15, 24));
+        canvas->FillRect(full, SkColorSetRGB(15, 16, 19));
         cc::PaintFlags line;
-        line.setColor(SkColorSetARGB(20, 175, 218, 248));
+        line.setColor(SkColorSetARGB(19, 240, 240, 245));
         canvas->DrawLine(gfx::PointF(0.f, full.height() - 0.5f),
                          gfx::PointF(static_cast<float>(full.width()), full.height() - 0.5f),
                          line);
@@ -556,3 +572,18 @@ edit('ui/webui/resources/cr_elements/cr_shared_vars.css',[
 // ============================================================================
 fs.appendFileSync(path.join(root,'chrome/browser/resources/kr/home.js'),'\n'+fs.readFileSync(path.join(__dirname,'singularity_bg.js'),'utf8'))
 fs.appendFileSync(path.join(root,'chrome/browser/resources/kr/ui.css'),'\n'+fs.readFileSync(path.join(__dirname,'singularity.css'),'utf8'))
+
+// KR4 native popovers. Leave warning, destructive and connection states intact.
+{
+ const file=path.join(root,'chrome/browser/ui/views/toolbar/toolbar_view.cc')
+ const text=fs.readFileSync(file,'utf8')
+ const begin=text.indexOf('void ToolbarView::PopulateKrMedia(')
+ const end=text.indexOf('void ToolbarView::ShowKrPanel()',begin)
+ if(begin<0||end<0)throw Error('Toolbar popover boundaries changed')
+ const section=text.slice(begin,end)
+   .replaceAll('SkColorSetRGB(168, 207, 224)','GetColorProvider()->GetColor(ui::kColorSysPrimary)')
+   .replaceAll('SkColorSetRGB(16, 18, 22)','GetColorProvider()->GetColor(ui::kColorSysOnPrimary)')
+   .replaceAll(/SkColorSetRGB\((43, 58, 71|43, 54, 65|45,53,65|40, 53, 66|38, 46, 57)\)/g,'SkColorSetRGB(42, 43, 49)')
+   .replaceAll('SkColorSetRGB(199, 228, 242)','SkColorSetRGB(234, 235, 240)')
+ fs.writeFileSync(file,text.slice(0,begin)+section+text.slice(end))
+}

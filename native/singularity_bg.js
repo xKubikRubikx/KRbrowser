@@ -3,10 +3,6 @@
 // Quality tiers: 'eco' (Экономичное) | 'balanced' (Сбалансированное) | 'high' (Ультра)
 // Automatically stops rendering when tab is hidden, Control Center is open, or animation is off (0% background GPU/CPU).
 ;(()=>{
- if(location.hash==='#kr-vpn-popup'){
-  document.documentElement.classList.add('kr-vpn-popup')
-  return
- }
  if(document.getElementById('krCryoCanvas'))return
  const isEn=document.documentElement.lang==='en'
  const t=(ru,en)=>isEn?en:ru
@@ -27,7 +23,7 @@
   mars:'#D97A54',
   saturn:'#D8A95A',
   eclipse:'#D8A95A',
-  singularity:'#5BB6F5',
+  singularity:'#6E7AF2',
   sun:'#D97A54',
   frozen:'#3AAFA1',
   deep:'#6E7AF2',
@@ -63,6 +59,8 @@
   }catch{}
   return {mode:'earth',season:'off',intensity:'balanced',noAnim:false,autoAccent:true,accent:'#5BB6F5',opacity:60,compact:false}
  }
+ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
+ let worldDock=null,worldReveal=null
  let cfg=loadCfg()
  function effectiveSeason(){
   return cfg.season==='auto'?detectCalendarSeason():cfg.season
@@ -91,6 +89,10 @@
   applyThemeVars()
  }
  applyThemeVars()
+ if(location.hash==='#kr-vpn-popup'){
+  document.documentElement.classList.add('kr-vpn-popup')
+  return
+ }
 
  const canvas=document.createElement('canvas')
  canvas.id='krCryoCanvas'
@@ -434,30 +436,32 @@
   vec2 c=preview>1.5?vec2(0.72,0.54)
         :preview>0.5?vec2(0.78,0.50)
         :narrow?vec2(0.68,0.24)
-        :vec2(0.80,0.44);
+        :vec2(0.812,0.48);
   c+=m*vec2(0.013,0.009)*(1.0-step(0.5,preview));
-  float R=preview>1.5?0.43:preview>0.5?0.41:narrow?0.33:0.41;
+  float R=preview>1.5?0.43:preview>0.5?0.41:narrow?0.33:0.435;
   vec2 p=(uv-c)*vec2(aspect,1.0);
 
   vec3 col=mix(vec3(0.015,0.019,0.032),vec3(0.026,0.032,0.048),uv.y*0.6);
   vec2 starUv=(uv-0.5)*vec2(aspect,1.0)+m*0.011*(1.0-step(0.5,preview));
   col+=starLayer(starUv,13.0,3.7,t)*0.72+starLayer(starUv+vec2(0.19,-0.22),25.0,8.1,t)*0.42;
 
-  float tiltZ=-0.36;
+  float tiltZ=-0.278;
   float cz=cos(tiltZ),sz=sin(tiltZ);
   vec2 pr=mat2(cz,-sz,sz,cz)*p;
 
   // Oblate gas giant factor (Saturn is ~10% wider at equator than poles!)
   vec2 oblateP=vec2(pr.x,pr.y*1.08);
-  float ringTilt=0.31;
+  float ringTilt=0.239;
   vec2 rp=vec2(pr.x,pr.y/ringTilt);
   float rr=length(rp);
-  float rInner=R*1.24,rOuter=R*2.46;
+  float rInner=R*1.24,rOuter=R*2.29;
   bool inRing=(rr>rInner && rr<rOuter);
   bool frontRing=(pr.y<0.0);
 
-  vec3 sunDir=normalize(vec3(-0.68,0.34,0.65));
-
+  // Light in the axis-aligned frame. The projected direction
+  // places the key light at the upper left of the visible limb.
+  vec3 sunDir=normalize(vec3(-0.86,0.48,0.12));
+  vec3 amber=vec3(1.0,0.69,0.38);
   vec3 ringCol=vec3(0.0);
   float ringAlpha=0.0;
   if(inRing){
@@ -477,12 +481,15 @@
     rDens=bands*mix(0.10,1.0,cassiniGap);
    }
    float fadeIn=smoothstep(0.0,0.04,rn);
-   float fadeOut=smoothstep(1.0,0.94,rn);
+   float fadeOut=1.0-smoothstep(0.976,1.0,rn);
+   float gap=smoothstep(0.012,0.021,abs(rn-0.636));
+   rBase*=mix(0.08,1.0,gap)*vec3(1.84,1.59,1.35);
+   rBase+=vec3(0.28,0.215,0.15)*exp(-abs(rn-0.615)*320.0);
    // Accurate cylindrical planet shadow cast onto back-right rings
    vec2 shadowDir=normalize(vec2(0.72,0.38));
    float along=dot(rp,shadowDir);
    float perp=abs(dot(rp,vec2(-shadowDir.y,shadowDir.x)));
-   float inPlanetShadow=smoothstep(0.0,R*0.25,along)*smoothstep(R*1.03,R*0.92,perp);
+   float inPlanetShadow=smoothstep(0.0,R*0.25,along)*(1.0-smoothstep(R*0.92,R*1.03,perp));
    float ringShadow=mix(1.0,0.10,inPlanetShadow);
    // Subtle specular phase brightening on sunlit front arc
    float phase=0.86+0.18*smoothstep(-R*2.0,R*1.6,-rp.x);
@@ -497,39 +504,69 @@
 
   // Saturn oblate sphere
   float r=length(oblateP);
-  float atmo=exp(-max(r-R,0.0)*28.0)*0.24;
-  col+=vec3(0.86,0.75,0.55)*atmo*intensity;
+  float edge=max(0.0,(r-R)/R);
+  float glow=pow(max(0.0,dot(oblateP/max(r,0.0001),sunDir.xy)),5.0);
+  col+=amber*glow*intensity*(0.26*exp(-edge*13.0)+0.85*exp(-edge*105.0));
   if(r<R){
    float z=sqrt(max(0.0,R*R-r*r));
-   vec3 n=normalize(vec3(oblateP.x,oblateP.y,z));
-   float lon=atan(n.x,n.z)+t*0.016;
+   vec3 n=vec3(oblateP,z)/R;
+   float lon=atan(n.x,n.z)+t*0.010;
    float lat=asin(clamp(n.y,-1.0,1.0));
-   vec2 eqUv=vec2(fract(lon/TAU+0.5),clamp(0.5-lat/PI,0.002,0.998));
-
-   vec3 surf;
-   if(u_hasTex>0.5){
-    surf=pow(texture2D(u_tex0,eqUv).rgb,vec3(1.26));
+   // Advect cloud filaments around moving storm cells in longitude/latitude.
+   // Work in the periodic longitude domain so a full turn has no visible seam.
+   float jet=lon+0.024*sin(lat*27.0+t*0.045);
+   float belt=lat;
+   float cloud=0.0;
+   if(intensity>0.9 && preview<0.5){
+    vec2 flow=vec2(sin(jet)*11.0,lat*34.0);
+    vec2 eddy=vec2(sin(lon+0.57)*0.62,lat-0.51);
+    float dist=length(eddy);
+    float weight=exp(-dist*dist*94.0)*smoothstep(0.0,0.55,cos(lon+0.57));
+    float turn=weight*3.9;
+    vec2 rolled=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*eddy;
+    flow+=vec2(19.0,35.0)*(rolled-eddy);
+    vec2 swirl=vec2(noise(flow*0.82),noise(flow*1.12+vec2(7.9,1.4)))-0.5;
+    float lace=fbm3(flow*2.5+swirl*3.8)-0.44;
+    belt+=0.044*swirl.y+0.018*lace+(rolled.y-eddy.y)*0.72;
+    float storm=cos(230.0*dist+lace*3.0)*weight;
+    cloud=0.27*lace+0.065*storm-0.18*exp(-dist*dist*2200.0)*weight;
    }else{
-    float b1=sin(n.y*22.0)*0.5+0.5;
-    surf=mix(vec3(0.68,0.56,0.40),vec3(0.90,0.82,0.66),b1);
+    belt+=0.016*(noise(vec2(sin(jet)*8.0,lat*32.0))-0.5);
    }
-   // Realistic multi-band ring shadow projected across Saturn's northern/equatorial cloud tops
-   float shBand=exp(-pow((n.y+0.11)/0.070,2.0))*0.42+exp(-pow((n.y+0.21)/0.028,2.0))*0.22;
-   float eqShadow=1.0-shBand*smoothstep(-0.35,0.45,n.z);
+   vec2 eqUv=vec2(fract(lon/TAU+0.5),clamp(0.5-belt/PI,0.002,0.998));
+   vec3 surf=vec3(0.87,0.73,0.54);
+   if(u_hasTex>0.5)surf=texture2D(u_tex0,eqUv).rgb;
+   float bands=sin(belt*41.0)+0.48*sin(belt*106.0)+0.24*sin(belt*267.0);
+   vec3 pigment=mix(vec3(1.14,0.91,0.74),vec3(1.17,1.065,0.96),0.52+0.38*sin(belt*19.0));
+   surf*=pigment*(1.0+0.052*bands+cloud);
 
+   // Intersect the light ray with the inclined ring plane for the cast shadow.
+   vec3 axis=vec3(0.0,sqrt(1.0-ringTilt*ringTilt),ringTilt);
+   float hit=-dot(n,axis)/dot(sunDir,axis);
+   float sr=length(n+sunDir*hit);
+   float shadow=step(0.0,hit)*smoothstep(1.24,1.31,sr)*(1.0-smoothstep(2.21,2.29,sr));
    float ndl=dot(n,sunDir);
-   float day=smoothstep(-0.16,0.48,ndl);
-   vec3 sphere=surf*eqShadow*(0.04+1.04*day);
-   // Subtle warm atmospheric limb scattering
-   float fres=pow(1.0-max(n.z,0.0),3.2);
-   sphere+=vec3(0.92,0.82,0.62)*fres*(0.12+0.48*day)*0.58;
-   col=mix(col,sphere,smoothstep(R,R-0.005,r));
+   float day=smoothstep(-0.18,0.98,ndl);
+   vec3 sphere=surf*(1.0-0.49*shadow)*(0.017+1.16*day);
+   float rim=pow(1.0-clamp(n.z,0.0,1.0),4.0);
+   sphere+=amber*rim*(0.085+1.55*glow);
+   sphere+=vec3(0.018,0.024,0.038)*(1.0-day);
+   col=mix(col,sphere,1.0-smoothstep(R-0.0018,R,r));
   }
 
   // Front half of rings in front of Saturn
   if(inRing && frontRing){
    col=mix(col,ringCol,ringAlpha);
   }
+  vec2 moon=p+vec2(2.29,-0.49)*R;
+  float mr=length(moon)/(R*0.030);
+  if(mr<1.0){
+   vec2 xy=moon/(R*0.030);
+   vec3 mn=vec3(xy,sqrt(max(0.0,1.0-dot(xy,xy))));
+   float ml=max(0.0,dot(mn,normalize(vec3(-0.68,0.49,-0.56))));
+   col=mix(col,vec3(0.013)+amber*ml*2.35,1.0-smoothstep(0.84,1.0,mr));
+  }
+
   return col;
  }
 
@@ -595,41 +632,41 @@
   // Einstein gravitational lensing distortion of background stars
   float deflect=1.0-(Rs*Rs*1.45)/(r*r+0.0065);
   vec2 lensedP=p*max(deflect,0.14)+m*0.018;
-  float einsteinRing=exp(-pow((r-Rs*1.22)/0.018,2.0))*0.22;
+  float einsteinRing=exp(-pow(abs((r-Rs*1.22)/0.018),2.0))*0.22;
   float horizonMask=smoothstep(Rs*0.97,Rs*1.07,r);
   vec3 stars=starLayer(lensedP,14.0,1.0,t)*0.88+starLayer(lensedP+vec2(0.31,-0.17),26.0,5.3,t)*0.56;
-  col+=(stars+vec3(0.58,0.82,1.0)*einsteinRing)*horizonMask*(0.75+0.32*intensity);
+  col+=(stars+vec3(0.62,0.56,1.0)*einsteinRing)*horizonMask*(0.75+0.32*intensity);
 
   float ang=-0.20;
   vec2 rp=mat2(cos(ang),-sin(ang),sin(ang),cos(ang))*p;
   // Relativistic Doppler beaming (approaching left side brighter & bluer, receding right side dimmer)
-  float doppler=0.76+0.48*smoothstep(0.38,-0.34,rp.x);
+  float doppler=0.76+0.48*(1.0-smoothstep(-0.34,0.38,rp.x));
   vec2 warpP=vec2(rp.x,rp.y*0.95);
   float wr=length(warpP);
 
   // Gravitationally bent upper & lower arches of the far side of the accretion disk
-  float bandTop=exp(-pow((wr-Rs*1.18)/(0.068*intensity),2.0))*smoothstep(-0.04,0.085,rp.y);
-  float bandBot=exp(-pow((wr-Rs*1.12)/(0.050*intensity),2.0))*smoothstep(0.04,-0.085,rp.y)*0.76;
+  float bandTop=exp(-pow(abs((wr-Rs*1.18)/(0.068*intensity)),2.0))*smoothstep(-0.04,0.085,rp.y);
+  float bandBot=exp(-pow(abs((wr-Rs*1.12)/(0.050*intensity)),2.0))*(1.0-smoothstep(-0.085,0.04,rp.y))*0.76;
   float haloAng=atan(rp.y,rp.x)-spinT*0.52;
   float haloFlow=fbm(vec2(cos(haloAng)*2.6,sin(haloAng)*2.6)+vec2(log(max(wr,0.02))*3.6,-spinT*0.28));
   float haloStreaks=0.52+0.78*haloFlow;
 
-  vec3 iceCore=vec3(0.95,0.98,1.00);
-  vec3 iceMid=vec3(0.58,0.84,0.98);
-  vec3 iceDeep=vec3(0.18,0.44,0.68);
-  vec3 lensedArcs=mix(iceMid,iceCore,bandTop)*bandTop*haloStreaks*1.25*doppler
+  vec3 iceCore=vec3(0.99,0.94,1.00);
+  vec3 iceMid=vec3(0.70,0.58,1.00);
+  vec3 iceDeep=vec3(0.26,0.19,0.68);
+  vec3 lensedArcs=mix(iceMid,iceCore,bandTop)*bandTop*haloStreaks*1.04*doppler
                  +mix(iceDeep,iceMid,bandBot)*bandBot*haloStreaks*0.92*doppler;
 
   // Volumetric spiralling equatorial accretion disk
   vec2 diskP=vec2(rp.x,rp.y*4.6);
   float dr=length(diskP);
   float diskRing=smoothstep(Rs*0.84,Rs*1.26,dr)*exp(-pow(max(dr-Rs*1.24,0.0)/0.40,1.28));
-  float diskThin=exp(-pow(rp.y/(0.017+0.034*smoothstep(Rs,0.70,abs(rp.x))),2.0));
+  float diskThin=exp(-pow(abs(rp.y/(0.017+0.034*smoothstep(Rs,0.70,abs(rp.x)))),2.0));
   float spiralA=atan(diskP.y,diskP.x)+dr*7.2-spinT*1.05;
   float diskTex=fbm(vec2(cos(spiralA)*2.6,sin(spiralA)*2.6)+vec2(dr*5.8,-spinT*0.36));
-  float fineRings=0.62+0.38*sin(dr*48.0-spinT*2.8+diskTex*5.0);
+  float fineRings=0.72+0.20*sin(dr*75.0-spinT*2.8+diskTex*6.0)+0.08*sin(dr*212.0+diskTex*8.0);
   float diskFilaments=(0.42+0.88*diskTex)*fineRings;
-  float frontPass=smoothstep(0.08,-0.055,rp.y)*smoothstep(Rs*0.64,Rs*1.04,abs(rp.x)+0.22);
+  float frontPass=(1.0-smoothstep(-0.055,0.08,rp.y))*smoothstep(Rs*0.64,Rs*1.04,abs(rp.x)+0.22);
   vec3 diskCol=mix(mix(iceDeep,iceMid,smoothstep(0.16,0.60,diskTex)),iceCore,smoothstep(0.52,0.90,diskRing*diskFilaments)*0.84);
   vec3 diskLight=diskCol*diskRing*diskThin*diskFilaments*1.52*doppler*intensity;
 
@@ -639,8 +676,8 @@
   col*=mix(0.008,1.0,shadow);
 
   // Razor-sharp glowing photon sphere ring
-  float photonRing=exp(-pow((r-Rs*1.012)/0.0062,2.0));
-  float photonHalo=exp(-pow((r-Rs*1.028)/0.026,2.0))*0.36;
+  float photonRing=exp(-pow(abs((r-Rs*1.012)/0.0062),2.0));
+  float photonHalo=exp(-pow(abs((r-Rs*1.028)/0.026),2.0))*0.36;
   col+=(iceCore*photonRing*1.28+iceMid*photonHalo)*doppler*(0.86+0.22*boost);
   col+=diskLight*(0.34+0.66*frontPass)*smoothstep(Rs*0.70,Rs*1.02,r+frontPass*0.18);
   return col;
@@ -1049,7 +1086,7 @@
  function loop(now){
   raf=0
   if(document.hidden||!winFocused||cfg.mode==='minimal'||hasCustomBg()||document.documentElement.classList.contains('kr-cc-open'))return
-  const reduced=cfg.noAnim||document.documentElement.classList.contains('kr-reduced')
+  const reduced=cfg.noAnim||reducedMotion.matches||document.documentElement.classList.contains('kr-reduced')
   if(!reduced && now-lastDrawTs<minFrameMs(now)){
    raf=requestAnimationFrame(loop)
    return
@@ -1063,13 +1100,14 @@
   if(!reduced)raf=requestAnimationFrame(loop)
  }
  function syncLoop(){
+  if(worldDock)worldDock.refresh()
   if(raf){cancelAnimationFrame(raf);raf=0}
   resize()
   if(cfg.mode==='minimal'||hasCustomBg()||document.documentElement.classList.contains('kr-cc-open')){
    canvas.style.display='none';return
   }
   canvas.style.display='block'
-  const reduced=cfg.noAnim||document.documentElement.classList.contains('kr-reduced')
+  const reduced=cfg.noAnim||reducedMotion.matches||document.documentElement.classList.contains('kr-reduced')
   if(reduced||document.hidden||!winFocused){drawFrame(lastTime);return}
   raf=requestAnimationFrame(loop)
  }
@@ -1088,6 +1126,19 @@
  new MutationObserver(()=>syncLoop()).observe(document.body,{attributes:true,attributeFilter:['style']})
  syncLoop()
 
+ function revealWorld(){
+  worldReveal?.cancel()
+  if(canvas.style.display==='none'||cfg.noAnim||reducedMotion.matches||document.hidden||document.documentElement.classList.contains('kr-reduced'))return
+  worldReveal=canvas.animate([{opacity:.35},{opacity:1}],{duration:380,easing:'cubic-bezier(.22,1,.36,1)'})
+ }
+ reducedMotion.addEventListener('change',syncLoop)
+ window.addEventListener('storage',event=>{
+  if(event.key!==STORE_KEY||event.storageArea!==localStorage)return
+  const previousMode=cfg.mode
+  cfg=loadCfg();applyThemeVars();syncLoop()
+  if(previousMode!==cfg.mode)revealWorld()
+  if(dlg.open)paintAtmo()
+ })
  window.krAtmosphere={
   ACCENTS,
   WORLD_ACCENTS,
@@ -1096,6 +1147,7 @@
   getSeason:()=>detectCalendarSeason(),
   renderPreview:renderWorldSnapshot,
   set:(patch)=>{
+   const previousMode=cfg.mode
    if(patch.mode&&VALID_MODES.includes(patch.mode)){
     cfg.mode=patch.mode
     if(cfg.autoAccent)cfg.accent=WORLD_ACCENTS[cfg.mode]||'#5BB6F5'
@@ -1114,6 +1166,14 @@
    if(Number.isFinite(patch.opacity))cfg.opacity=Math.max(15,Math.min(100,Math.round(patch.opacity)))
    if(typeof patch.compact==='boolean')cfg.compact=patch.compact
    saveCfg();syncLoop()
+   if(previousMode!==cfg.mode)revealWorld()
+   // Only an explicit appearance selection may update the native window.
+   if ((patch.mode || patch.accent || typeof patch.autoAccent === "boolean") && window.krApplyAccent) {
+    const palette=ACCENTS.find(a=>a.hex===cfg.accent)
+    if(palette) window.krApplyAccent(parseInt(palette.hi.slice(1),16)).catch(()=>{
+     console.warn("KRbrowser: window theme controlled by policy or extension")
+    })
+   }
   },
   setMode:(mode)=>window.krAtmosphere.set({mode}),
   setSeason:(season)=>window.krAtmosphere.set({season}),
@@ -1133,9 +1193,9 @@
  const dlg=document.createElement('dialog')
  dlg.id='krAtmoDlg'
  const form=document.createElement('form');form.method='dialog'
- const h2=document.createElement('h2');h2.textContent=t('Космические миры · Orbital Glass','Cosmic Worlds · Orbital Glass')
+ const h2=document.createElement('h2');h2.textContent=t('Космические миры','Cosmic worlds')
  const sub=document.createElement('p');sub.className='kr-atmo-sub'
- sub.textContent=t('Выбери орбитальную сцену или открой Персонализацию для настройки качества графики и акцента.','Choose an orbital scene or open Personalization for graphics quality and accent.')
+ sub.textContent=t('Выбери фон. Цвет окна и качество графики можно изменить в персонализации.','Choose a background. Adjust window color and graphics quality in Personalization.')
  const grid=document.createElement('div');grid.className='kr-atmo-grid'
  const modes=[
   ['earth',t('Земля','Earth'),t('2K NASA · облака и огни','2K NASA · clouds & lights')],
@@ -1180,12 +1240,56 @@
  function paintAtmo(){
   for(const c of modeCards){
    c.el.classList.toggle('active',c.id===cfg.mode)
+   c.el.setAttribute('aria-pressed',String(c.id===cfg.mode))
    renderWorldSnapshot(c.canvas,c.id,2.0,1.2)
   }
   animCb.checked=!cfg.noAnim
  }
  texListeners.push(()=>{if(dlg.open)paintAtmo()})
  window.krOpenAtmosphere=()=>{paintAtmo();dlg.showModal()}
+ // New-tab world selector. Do not replace a custom photo or cover shortcuts.
+ const dock=document.createElement('div')
+ dock.id='krWorldDock'
+ dock.setAttribute('role','group')
+ dock.setAttribute('aria-label',t('Миры','Worlds'))
+ function worldControl(direction,label){
+  const button=document.createElement('button')
+  button.type='button'
+  button.title=label
+  button.setAttribute('aria-label',label)
+  if(direction){
+   const ns='http://www.w3.org/2000/svg'
+   const svg=document.createElementNS(ns,'svg')
+   svg.setAttribute('viewBox','0 0 24 24')
+   svg.setAttribute('aria-hidden','true')
+   const path=document.createElementNS(ns,'path')
+   path.setAttribute('d',direction>0?'M9 5l7 7-7 7':'M15 5l-7 7 7 7')
+   svg.append(path)
+   button.append(svg)
+   button.onclick=()=>{
+    const scenes=modes.filter(([id])=>id!=='minimal')
+    const index=scenes.findIndex(([id])=>id===cfg.mode)
+    window.krAtmosphere.setMode(scenes[(index+direction+scenes.length)%scenes.length][0])
+   }
+  }else button.onclick=window.krOpenAtmosphere
+  dock.append(button)
+  return button
+ }
+ worldControl(-1,t('Предыдущий мир','Previous world'))
+ const currentWorld=worldControl(0,t('Выбрать мир','Choose world'))
+ currentWorld.setAttribute('aria-live','polite')
+ worldControl(1,t('Следующий мир','Next world'))
+ document.body.append(dock)
+ worldDock={refresh(){
+  const name=modes.find(([id])=>id===cfg.mode)?.[1]||''
+  if(currentWorld.textContent!==name){
+   currentWorld.textContent=name
+   currentWorld.setAttribute('aria-label',currentWorld.title+' · '+name)
+  }
+  dock.hidden=hasCustomBg()||cfg.mode==='minimal'
+ }}
+ worldDock.refresh()
+
  const atmoBtn=document.getElementById('krAtmoOpen')
  if(atmoBtn)atmoBtn.onclick=window.krOpenAtmosphere
 })()

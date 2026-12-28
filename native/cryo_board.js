@@ -107,6 +107,28 @@
   return s
  }
 
+ // Keep the native select for keyboard navigation and its browser popup.
+ const search=document.getElementById('search')
+ const engine=document.getElementById('engine')
+ const submit=search?.querySelector('button')
+ if(engine&&submit){
+  const picker=document.createElement('span')
+  picker.className='kr-engine-picker'
+  const arrow=mkSvg([['path',{d:'M4 12h16M13 5l7 7-7 7'}]])
+  const chevron=mkSvg([['path',{d:'m6 9 6 6 6-6'}]])
+  for(const icon of [arrow,chevron]){
+   icon.setAttribute('stroke-width','1.9')
+   icon.setAttribute('aria-hidden','true')
+  }
+  engine.setAttribute('aria-label',isEn?'Search engine':'Поисковая система')
+  engine.before(picker)
+  picker.append(engine,chevron)
+  submit.type='submit'
+  submit.className='kr-search-go'
+  submit.title=isEn?'Search or open address':'Найти или открыть адрес'
+  submit.setAttribute('aria-label',submit.title)
+  submit.replaceChildren(arrow)
+ }
  const quickWorlds=document.createElement('button')
  quickWorlds.id='krQuickWorlds';quickWorlds.type='button'
  quickWorlds.className='kr-header-pill'
