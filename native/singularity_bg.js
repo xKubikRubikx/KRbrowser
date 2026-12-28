@@ -445,16 +445,16 @@
   vec2 starUv=(uv-0.5)*vec2(aspect,1.0)+m*0.011*(1.0-step(0.5,preview));
   col+=starLayer(starUv,13.0,3.7,t)*0.72+starLayer(starUv+vec2(0.19,-0.22),25.0,8.1,t)*0.42;
 
-  float tiltZ=-0.295;
+  float tiltZ=-0.278;
   float cz=cos(tiltZ),sz=sin(tiltZ);
   vec2 pr=mat2(cz,-sz,sz,cz)*p;
 
   // Oblate gas giant factor (Saturn is ~10% wider at equator than poles!)
   vec2 oblateP=vec2(pr.x,pr.y*1.08);
-  float ringTilt=0.255;
+  float ringTilt=0.239;
   vec2 rp=vec2(pr.x,pr.y/ringTilt);
   float rr=length(rp);
-  float rInner=R*1.24,rOuter=R*2.36;
+  float rInner=R*1.24,rOuter=R*2.29;
   bool inRing=(rr>rInner && rr<rOuter);
   bool frontRing=(pr.y<0.0);
 
@@ -483,7 +483,7 @@
    float fadeIn=smoothstep(0.0,0.04,rn);
    float fadeOut=1.0-smoothstep(0.976,1.0,rn);
    float gap=smoothstep(0.012,0.021,abs(rn-0.636));
-   rBase*=mix(0.08,1.0,gap)*vec3(1.68,1.46,1.25);
+   rBase*=mix(0.08,1.0,gap)*vec3(1.84,1.59,1.35);
    rBase+=vec3(0.28,0.215,0.15)*exp(-abs(rn-0.615)*320.0);
    // Accurate cylindrical planet shadow cast onto back-right rings
    vec2 shadowDir=normalize(vec2(0.72,0.38));
@@ -512,27 +512,42 @@
    vec3 n=vec3(oblateP,z)/R;
    float lon=atan(n.x,n.z)+t*0.010;
    float lat=asin(clamp(n.y,-1.0,1.0));
-   // Differential rotation, with extra turbulent detail only at higher tiers.
+   // Advect cloud filaments around moving storm cells in longitude/latitude.
+   // Work in the periodic longitude domain so a full turn has no visible seam.
    float jet=lon+0.024*sin(lat*27.0+t*0.045);
-   vec2 wind=vec2(sin(jet)*9.0,lat*38.0);
-   float warp=noise(wind)-0.5;
+   float belt=lat;
+   float cloud=0.0;
    if(intensity>0.9 && preview<0.5){
-    warp+=0.52*(fbm3(wind*2.8+vec2(warp*2.0,0.0))-0.45);
+    vec2 flow=vec2(sin(jet)*11.0,lat*34.0);
+    vec2 eddy=vec2(sin(lon+0.57)*0.62,lat-0.51);
+    float dist=length(eddy);
+    float weight=exp(-dist*dist*94.0)*smoothstep(0.0,0.55,cos(lon+0.57));
+    float turn=weight*3.9;
+    vec2 rolled=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*eddy;
+    flow+=vec2(19.0,35.0)*(rolled-eddy);
+    vec2 swirl=vec2(noise(flow*0.82),noise(flow*1.12+vec2(7.9,1.4)))-0.5;
+    float lace=fbm3(flow*2.5+swirl*3.8)-0.44;
+    belt+=0.044*swirl.y+0.018*lace+(rolled.y-eddy.y)*0.72;
+    float storm=cos(230.0*dist+lace*3.0)*weight;
+    cloud=0.27*lace+0.065*storm-0.18*exp(-dist*dist*2200.0)*weight;
+   }else{
+    belt+=0.016*(noise(vec2(sin(jet)*8.0,lat*32.0))-0.5);
    }
-   float belt=lat+0.026*warp;
    vec2 eqUv=vec2(fract(lon/TAU+0.5),clamp(0.5-belt/PI,0.002,0.998));
    vec3 surf=vec3(0.87,0.73,0.54);
    if(u_hasTex>0.5)surf=texture2D(u_tex0,eqUv).rgb;
-   float bands=sin(belt*56.0)+0.52*sin(belt*145.0)+0.26*sin(belt*286.0);
-   surf=surf*vec3(1.19,1.025,0.86)*(1.0+0.057*bands+0.17*warp);
+   float bands=sin(belt*41.0)+0.48*sin(belt*106.0)+0.24*sin(belt*267.0);
+   vec3 pigment=mix(vec3(1.14,0.91,0.74),vec3(1.17,1.065,0.96),0.52+0.38*sin(belt*19.0));
+   surf*=pigment*(1.0+0.052*bands+cloud);
+
    // Intersect the light ray with the inclined ring plane for the cast shadow.
    vec3 axis=vec3(0.0,sqrt(1.0-ringTilt*ringTilt),ringTilt);
    float hit=-dot(n,axis)/dot(sunDir,axis);
    float sr=length(n+sunDir*hit);
-   float shadow=step(0.0,hit)*smoothstep(1.24,1.31,sr)*(1.0-smoothstep(2.28,2.36,sr));
+   float shadow=step(0.0,hit)*smoothstep(1.24,1.31,sr)*(1.0-smoothstep(2.21,2.29,sr));
    float ndl=dot(n,sunDir);
-   float day=smoothstep(-0.22,0.88,ndl);
-   vec3 sphere=surf*(1.0-0.59*shadow)*(0.025+1.17*day);
+   float day=smoothstep(-0.18,0.98,ndl);
+   vec3 sphere=surf*(1.0-0.49*shadow)*(0.017+1.16*day);
    float rim=pow(1.0-clamp(n.z,0.0,1.0),4.0);
    sphere+=amber*rim*(0.085+1.55*glow);
    sphere+=vec3(0.018,0.024,0.038)*(1.0-day);
@@ -543,13 +558,13 @@
   if(inRing && frontRing){
    col=mix(col,ringCol,ringAlpha);
   }
-  vec2 moon=p+vec2(2.17,-0.48)*R;
+  vec2 moon=p+vec2(2.29,-0.49)*R;
   float mr=length(moon)/(R*0.030);
   if(mr<1.0){
    vec2 xy=moon/(R*0.030);
    vec3 mn=vec3(xy,sqrt(max(0.0,1.0-dot(xy,xy))));
-   float ml=max(0.0,dot(mn,normalize(vec3(0.78,0.38,-0.53))));
-   col=mix(col,vec3(0.013)+amber*ml*1.7,1.0-smoothstep(0.84,1.0,mr));
+   float ml=max(0.0,dot(mn,normalize(vec3(-0.68,0.49,-0.56))));
+   col=mix(col,vec3(0.013)+amber*ml*2.35,1.0-smoothstep(0.84,1.0,mr));
   }
 
   return col;
@@ -617,41 +632,41 @@
   // Einstein gravitational lensing distortion of background stars
   float deflect=1.0-(Rs*Rs*1.45)/(r*r+0.0065);
   vec2 lensedP=p*max(deflect,0.14)+m*0.018;
-  float einsteinRing=exp(-pow((r-Rs*1.22)/0.018,2.0))*0.22;
+  float einsteinRing=exp(-pow(abs((r-Rs*1.22)/0.018),2.0))*0.22;
   float horizonMask=smoothstep(Rs*0.97,Rs*1.07,r);
   vec3 stars=starLayer(lensedP,14.0,1.0,t)*0.88+starLayer(lensedP+vec2(0.31,-0.17),26.0,5.3,t)*0.56;
-  col+=(stars+vec3(0.58,0.82,1.0)*einsteinRing)*horizonMask*(0.75+0.32*intensity);
+  col+=(stars+vec3(0.62,0.56,1.0)*einsteinRing)*horizonMask*(0.75+0.32*intensity);
 
   float ang=-0.20;
   vec2 rp=mat2(cos(ang),-sin(ang),sin(ang),cos(ang))*p;
   // Relativistic Doppler beaming (approaching left side brighter & bluer, receding right side dimmer)
-  float doppler=0.76+0.48*smoothstep(0.38,-0.34,rp.x);
+  float doppler=0.76+0.48*(1.0-smoothstep(-0.34,0.38,rp.x));
   vec2 warpP=vec2(rp.x,rp.y*0.95);
   float wr=length(warpP);
 
   // Gravitationally bent upper & lower arches of the far side of the accretion disk
-  float bandTop=exp(-pow((wr-Rs*1.18)/(0.068*intensity),2.0))*smoothstep(-0.04,0.085,rp.y);
-  float bandBot=exp(-pow((wr-Rs*1.12)/(0.050*intensity),2.0))*smoothstep(0.04,-0.085,rp.y)*0.76;
+  float bandTop=exp(-pow(abs((wr-Rs*1.18)/(0.068*intensity)),2.0))*smoothstep(-0.04,0.085,rp.y);
+  float bandBot=exp(-pow(abs((wr-Rs*1.12)/(0.050*intensity)),2.0))*(1.0-smoothstep(-0.085,0.04,rp.y))*0.76;
   float haloAng=atan(rp.y,rp.x)-spinT*0.52;
   float haloFlow=fbm(vec2(cos(haloAng)*2.6,sin(haloAng)*2.6)+vec2(log(max(wr,0.02))*3.6,-spinT*0.28));
   float haloStreaks=0.52+0.78*haloFlow;
 
-  vec3 iceCore=vec3(0.95,0.98,1.00);
-  vec3 iceMid=vec3(0.58,0.84,0.98);
-  vec3 iceDeep=vec3(0.18,0.44,0.68);
-  vec3 lensedArcs=mix(iceMid,iceCore,bandTop)*bandTop*haloStreaks*1.25*doppler
+  vec3 iceCore=vec3(0.99,0.94,1.00);
+  vec3 iceMid=vec3(0.70,0.58,1.00);
+  vec3 iceDeep=vec3(0.26,0.19,0.68);
+  vec3 lensedArcs=mix(iceMid,iceCore,bandTop)*bandTop*haloStreaks*1.04*doppler
                  +mix(iceDeep,iceMid,bandBot)*bandBot*haloStreaks*0.92*doppler;
 
   // Volumetric spiralling equatorial accretion disk
   vec2 diskP=vec2(rp.x,rp.y*4.6);
   float dr=length(diskP);
   float diskRing=smoothstep(Rs*0.84,Rs*1.26,dr)*exp(-pow(max(dr-Rs*1.24,0.0)/0.40,1.28));
-  float diskThin=exp(-pow(rp.y/(0.017+0.034*smoothstep(Rs,0.70,abs(rp.x))),2.0));
+  float diskThin=exp(-pow(abs(rp.y/(0.017+0.034*smoothstep(Rs,0.70,abs(rp.x)))),2.0));
   float spiralA=atan(diskP.y,diskP.x)+dr*7.2-spinT*1.05;
   float diskTex=fbm(vec2(cos(spiralA)*2.6,sin(spiralA)*2.6)+vec2(dr*5.8,-spinT*0.36));
-  float fineRings=0.62+0.38*sin(dr*48.0-spinT*2.8+diskTex*5.0);
+  float fineRings=0.72+0.20*sin(dr*75.0-spinT*2.8+diskTex*6.0)+0.08*sin(dr*212.0+diskTex*8.0);
   float diskFilaments=(0.42+0.88*diskTex)*fineRings;
-  float frontPass=smoothstep(0.08,-0.055,rp.y)*smoothstep(Rs*0.64,Rs*1.04,abs(rp.x)+0.22);
+  float frontPass=(1.0-smoothstep(-0.055,0.08,rp.y))*smoothstep(Rs*0.64,Rs*1.04,abs(rp.x)+0.22);
   vec3 diskCol=mix(mix(iceDeep,iceMid,smoothstep(0.16,0.60,diskTex)),iceCore,smoothstep(0.52,0.90,diskRing*diskFilaments)*0.84);
   vec3 diskLight=diskCol*diskRing*diskThin*diskFilaments*1.52*doppler*intensity;
 
@@ -661,8 +676,8 @@
   col*=mix(0.008,1.0,shadow);
 
   // Razor-sharp glowing photon sphere ring
-  float photonRing=exp(-pow((r-Rs*1.012)/0.0062,2.0));
-  float photonHalo=exp(-pow((r-Rs*1.028)/0.026,2.0))*0.36;
+  float photonRing=exp(-pow(abs((r-Rs*1.012)/0.0062),2.0));
+  float photonHalo=exp(-pow(abs((r-Rs*1.028)/0.026),2.0))*0.36;
   col+=(iceCore*photonRing*1.28+iceMid*photonHalo)*doppler*(0.86+0.22*boost);
   col+=diskLight*(0.34+0.66*frontPass)*smoothstep(Rs*0.70,Rs*1.02,r+frontPass*0.18);
   return col;

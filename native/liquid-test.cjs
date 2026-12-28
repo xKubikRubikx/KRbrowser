@@ -35,6 +35,52 @@ async function inspect(lang) {
     assert.equal(await page.evaluate(() => krAtmosphere.get().accent), '#D8A95A')
     await page.evaluate(() => krAtmosphere.setAutoAccent(true))
     assert.equal(await page.evaluate(() => krAtmosphere.get().accent), '#D97A54')
+    // Verify the real selector and the submit target, including the longest label.
+    assert.equal(await page.locator('#search button svg').count(),1)
+    await page.selectOption('#engine',{index:2})
+    await page.waitForFunction(async()=> (await boardStore.get('engine')).engine===2)
+    assert.equal(await page.locator('#engine').inputValue(),'DuckDuckGo')
+    const arrowSize=await page.locator('.kr-search-go svg').boundingBox()
+    assert(arrowSize.width>=20 && arrowSize.height>=20)
+    await page.setViewportSize({width:360,height:740})
+    await page.waitForTimeout(400)
+    const search=await page.locator('#search').evaluate(el=>({
+      fits:el.scrollWidth<=el.clientWidth+1,
+      hit:el.querySelector('button').getBoundingClientRect().width,
+      box:el.querySelector('#q').clientWidth
+    }))
+    assert(search.fits && search.hit>=34 && search.box>=80,JSON.stringify(search))
+    await page.setViewportSize({width:1280,height:800})
+    await page.selectOption('#engine',{index:0})
+    // Test the visual Add tile separately from the user's actual saved links.
+    const tileCount = n => page.evaluate(async count => {
+      const tiles = Array.from({length:count}, (_,i)=>({
+        id:String(i),url:'https://example.invalid/'+i,name:'Tile '+i
+      }))
+      await boardStore.set({tiles})
+    },n)
+    await tileCount(7)
+    await page.waitForFunction(()=>document.querySelectorAll('#board .tile a').length===7)
+    assert.equal(await page.locator('#board .tile.empty').count(),1)
+    await page.click('#board .tile.empty button')
+    await page.waitForSelector('#edit')
+    await page.keyboard.press('Escape')
+    assert.equal(await page.evaluate(async()=> (await boardStore.get('tiles')).tiles.length),7)
+    await tileCount(8)
+    await page.waitForFunction(()=>document.querySelectorAll('#board .tile a').length===8)
+    assert.equal(await page.locator('#board .tile.empty').count(),0)
+    for (const [width,height] of [[1440,850],[1100,850],[910,850],[1366,620],[1024,590],[425,740]]) {
+      await page.setViewportSize({width,height})
+      await page.waitForTimeout(350)
+      const board=await page.evaluate(()=>({
+        overflow:document.documentElement.scrollWidth-innerWidth,
+        bottom:document.getElementById('board').getBoundingClientRect().bottom,
+        columns:new Set(Array.from(document.querySelectorAll('#board .tile'),n=>n.offsetLeft)).size
+      }))
+      assert(board.overflow<=2,'Board overflow '+width)
+      if(width>=900){assert.equal(board.columns,4,'Board columns '+width);assert(board.bottom<=height,'Board clipped at '+width+'x'+height+' bottom='+board.bottom)}
+    }
+    await page.setViewportSize({width:1280,height:800})
     await page.click('#krQuickWorlds')
     assert.equal(await page.locator('#krAtmoDlg .kr-atmo-card').count(),9)
     assert.equal(await page.locator('#krAtmoDlg [aria-pressed=true]').getAttribute('data-mode'),'mars')

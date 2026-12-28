@@ -179,11 +179,11 @@ edit('chrome/browser/ui/layout_constants.cc',[
  [`    case LayoutConstant::kLocationBarHeight:
       return touch_ui ? 36 : 34;`,
   `    case LayoutConstant::kLocationBarHeight:
-      return touch_ui ? 36 : 34;`],
+      return touch_ui ? 44 : 40;`],
  [`    case LayoutConstant::kTabHeight:
       return 34 + GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap);`,
   `    case LayoutConstant::kTabHeight:
-      return 36 + GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap);`],
+      return 43 + GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap);`],
  [`    case LayoutConstant::kTabStripPadding:
       return 6;`,
   `    case LayoutConstant::kTabStripPadding:
@@ -195,11 +195,11 @@ edit('chrome/browser/ui/layout_constants.cc',[
  [`    case LayoutConstant::kLocationBarMargin:
       return touch_ui ? 12 : 9;`,
   `    case LayoutConstant::kLocationBarMargin:
-      return touch_ui ? 14 : 14;`],
+      return touch_ui ? 16 : 15;`],
  [`    case TOOLBAR_INTERIOR_MARGIN:
       return touch_ui ? gfx::Insets::VH(4, 0) : gfx::Insets::VH(6, 6);`,
   `    case TOOLBAR_INTERIOR_MARGIN:
-      return touch_ui ? gfx::Insets::VH(5, 8) : gfx::Insets::VH(6, 12);`]
+      return touch_ui ? gfx::Insets::VH(6, 8) : gfx::Insets::VH(7, 12);`]
 ])
 
 // ============================================================================
@@ -235,7 +235,18 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
       axis, bg_stops, bg_pos, 3, SkTileMode::kClamp));
   canvas->DrawRect(full, fill);
 
-  // Delicate top glass reflection hairline + subtle bottom content hairline
+  // Soft reflection of the active world along the trailing edge of the toolbar.
+  const auto light = GetColorProvider()->GetColor(ui::kColorSysPrimary);
+  const SkPoint shine_axis[] = {{0.f, 0.f}, {static_cast<float>(full.width()), 0.f}};
+  const SkColor4f shine[] = {SkColor4f::FromColor(SkColorSetA(light, 0)),
+                             SkColor4f::FromColor(SkColorSetA(light, 15)),
+                             SkColor4f::FromColor(SkColorSetA(light, 0))};
+  const SkScalar shine_pos[] = {0.48f, 0.84f, 1.f};
+  cc::PaintFlags reflection;
+  reflection.setShader(cc::PaintShader::MakeLinearGradient(
+      shine_axis, shine, shine_pos, 3, SkTileMode::kClamp));
+  canvas->DrawRect(full, reflection);
+
   cc::PaintFlags top_sheen;
   top_sheen.setColor(SkColorSetA(GetColorProvider()->GetColor(ui::kColorSysPrimary), 38));
   canvas->DrawLine(gfx::PointF(0.f, 0.5f),

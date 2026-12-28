@@ -63,7 +63,7 @@ index a6921243f5..014ebfa57f 100644
 +    // Soft glass refraction gradient inside the floating capsule
 +    const SkPoint v_axis[] = {{0.f, body.y()}, {0.f, body.bottom()}};
 +    const SkColor4f sheen_stops[] = {
-+        {1.f, 1.f, 1.f, focused ? 0.16f : 0.105f},
++        {1.f, 1.f, 1.f, focused ? 0.16f : 0.125f},
 +        {0.84f, 0.86f, 0.9f, 0.018f},
 +        {0.02f, 0.04f, 0.07f, 0.14f}};
 +    const SkScalar sheen_pos[] = {0.f, 0.38f, 1.f};
@@ -77,12 +77,12 @@ index a6921243f5..014ebfa57f 100644
 +    if (stroke_ != SK_ColorTRANSPARENT) {
 +      const SkColor4f rim_stops[] = {
 +          {1.f, 1.f, 1.f, focused ? 0.60f : 0.29f},
-+          SkColor4f::FromColor(SkColorSetA(stroke_, focused ? 222 : 46))};
++          SkColor4f::FromColor(SkColorSetA(stroke_, focused ? 225 : 68))};
 +      const SkScalar rim_pos[] = {0.f, 1.f};
 +      cc::PaintFlags rim;
 +      rim.setAntiAlias(true);
 +      rim.setStyle(cc::PaintFlags::kStroke_Style);
-+      rim.setStrokeWidth(focused ? 1.1f : 0.95f);
++      rim.setStrokeWidth(focused ? 1.25f : 1.0f);
 +      rim.setShader(cc::PaintShader::MakeLinearGradient(
 +          v_axis, rim_stops, rim_pos, 2, SkTileMode::kClamp));
 +      canvas->DrawRoundRect(body, r, rim);
@@ -161,7 +161,7 @@ index eb4c423198..1aecb98098 100644
 +    // KR4: retain the full hit target and the flat edges inside split groups.
 +    if (path_type != TabStyle::PathType::kHitTest) {
 +      const float v_inset = 1.0f * scale;
-+      const float h_inset = 1.0f * scale;
++      const float h_inset = 2.0f * scale;
 +      top += v_inset;
 +      tab_height = std::max(bottom - top, 0.0f);
 +      if (right - left > 24.0f * scale) {
@@ -202,12 +202,12 @@ index eb4c423198..1aecb98098 100644
 +                             ui::kColorSysPrimary)](SkAlpha opacity) {
 +        return SkColor4f::FromColor(SkColorSetA(accent, opacity));
 +      };
-+      const SkColor4f stops[] = {tint(93),
++      const SkColor4f stops[] = {tint(116),
 +                                 {0.22f, 0.22f, 0.23f, 0.86f},
 +                                 {0.087f, 0.09f, 0.10f, 0.92f},
 +                                 tint(20),
 +                                 tint(85)};
-+      const SkScalar offsets[] = {0.f, 0.15f, 0.55f, 0.86f, 1.f};
++      const SkScalar offsets[] = {0.f, 0.23f, 0.62f, 0.88f, 1.f};
 +      cc::PaintFlags finish;
 +      finish.setAntiAlias(true);
 +      finish.setShader(cc::PaintShader::MakeLinearGradient(
@@ -215,9 +215,9 @@ index eb4c423198..1aecb98098 100644
 +      canvas->DrawPath(fill_path, finish);
 +
 +      // Delicate specular glass perimeter rim
-+      const SkColor4f rim_stops[] = {tint(218),
++      const SkColor4f rim_stops[] = {tint(242),
 +                                     tint(85),
-+                                     tint(210)};
++                                     tint(236)};
 +      const SkScalar rim_offsets[] = {0.f, 0.56f, 1.f};
 +      cc::PaintFlags rim;
 +      rim.setAntiAlias(true);
@@ -250,13 +250,13 @@ index eb4c423198..1aecb98098 100644
 +      // A clipped reflection along the lower edge leaves the favicon clear.
 +      if (bounds.width() >= 48.f * scale) {
 +        const SkPoint center = {bounds.centerX(), bounds.bottom() + 8.f * scale};
-+        const SkColor4f glint[] = {tint(138),
++        const SkColor4f glint[] = {tint(104),
 +                                   tint(0)};
 +        const SkScalar pos[] = {0.f, 1.f};
 +        cc::PaintFlags reflected;
 +        reflected.setAntiAlias(true);
 +        reflected.setShader(cc::PaintShader::MakeRadialGradient(
-+            center, 19.f * scale, glint, pos, 2, SkTileMode::kClamp));
++            center, 33.f * scale, glint, pos, 2, SkTileMode::kClamp));
 +        canvas->DrawPath(fill_path, reflected);
 +      }
 +    } else {

@@ -571,3 +571,15 @@ edit('chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc',[
  ['const auto separator_color = [separator_base_color](float opacity) {',
   'const auto separator_color = [separator_base_color](float opacity) {\n    opacity *= SkColorGetA(separator_base_color) / 255.0f;']
 ])
+
+// Match the board's add control to the quick-access tiles. Never put actions in
+// the saved tile list, folder counts or drag targets.
+edit('chrome/browser/resources/kr/home.js',[
+ ["if(!data.tiles.length){let box=el('div',grid);box.className='tile empty';let b=el('button',box);el('b',b,'＋');el('span',b,tr('Первый сайт','First site'));b.onclick=()=>edit()}",
+  "if(!data.tiles.length||(!g&&groups.size===1&&grid.children.length<8)){\n"+
+  " const box=el('div',grid);box.className='tile empty'\n"+
+  " const b=el('button',box);b.type='button';b.setAttribute('aria-label',tr('Добавить сайт','Add site'))\n"+
+  " el('b',b,'＋').setAttribute('aria-hidden','true')\n"+
+  " el('span',b,data.tiles.length?tr('Добавить','Add'):tr('Первый сайт','First site'))\n"+
+  " b.onclick=()=>edit()\n}"]
+])
