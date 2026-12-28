@@ -107,7 +107,8 @@ MSI 0.6.0 в release и outputs. Следующий этап §12, ограни�
 
 ## 3.2.12 · Панель закладок на всех вкладках по умолчанию
 
-Изменено значение по умолчанию для ookmarks::prefs::kShowBookmarkBar (	rue) и ookmarks::prefs::kBookmarkBarVisibilityState (kAlwaysShow) в components/bookmarks/browser/bookmark_utils.cc (через 
-ative/polish.cjs + 
-ative/files.json) и 
-ative/kr_settings.h. Панель закладок теперь остаётся видимой при переходе с новой вкладки на любые сайты (YouTube и т.д.), а пользовательский выбор скрытия (Ctrl+Shift+B, ПКМ или Центр управления → Оформление) полностью сохраняется после перезапуска.
+Изменено значение по умолчанию для `bookmarks::prefs::kShowBookmarkBar` (`true`) и `bookmarks::prefs::kBookmarkBarVisibilityState` (`kAlwaysShow`) в `components/bookmarks/browser/bookmark_utils.cc` (через `native/polish.cjs` + `native/files.json`) и `native/kr_settings.h`. Панель закладок остаётся видимой на всех вкладках по умолчанию с возможностью отключения (`Ctrl+Shift+B`, ПКМ или Настройки).
+
+## 3.2.13 · Адаптивная локализация (RU / EN + многоязычность Chromium)
+
+Реализована полная адаптивная локализация всех компонентов KRbrowser (`native/Launcher.cs`, `installer/Setup.cs`, `installer/generate.cjs`, `native/kr_settings.h`, `native/updater.cjs`, `native/independence.cjs`, `native/translate.h`, `native/auto_import.h`, `native/vot.cjs`, `native/updater.js`, `native/network.js`, `native/control_center.js`, `app/kr/home.html`, `app/kr/home.js`). Убраны захардкоженные `--lang=ru`, внедрены автоопределение языка Windows при первом запуске (`ru` → русский, остальные → английский), единый `window.krI18n` через `$i18n{language}`, ручной выбор `Автоматически / Русский / English` с кнопкой перезапуска (`kr-relaunch`), локализация `Setup.exe` и `SilentUpdateForm`, исправлена утечка в английском `chromium_strings.grd`. Пройдены `native/i18n-test.cjs`, `native/smoke.cjs`, визуальный контроль EN/RU `Setup.exe`, аудит MSI (280 файлов, 0 `--lang=ru`) и подпись ECDSA P-256.
