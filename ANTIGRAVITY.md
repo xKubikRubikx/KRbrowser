@@ -1,7 +1,11 @@
-# KRbrowser 3.2.12 · Передача проекта
+# KRbrowser 3.2.13 · Передача проекта
 
-Перед работой сверь VERSION, git status, git log -1 и последний релиз на GitHub. История PROGRESS.md и TESTS.md содержит и старые этапы. Для 3.2.12 смотри последние записи. Не откатывай изменения, сделанные после 3.2.8.
+Перед работой сверь VERSION, git status, git log -1 и последний релиз на GitHub. История PROGRESS.md и TESTS.md содержит и старые этапы. Для 3.2.13 смотри последние записи. Не откатывай изменения, сделанные после 3.2.8.
 
+- В 3.2.13 реализована полноценная адаптивная локализация RU / EN:
+  - Убраны захардкоженные `--lang=ru` из `native/Launcher.cs`, `installer/Setup.cs` и `installer/generate.cjs`. При первом запуске язык определяется по Windows UI Culture (`ru` → `"ru"`, английский и все остальные языки → `"en-US"`), с сохранением штатной многоязычности Chromium (`50+` `.pak` локалей в `chrome://settings/languages`).
+  - Единый расширяемый слой локализации: C++ (`native/kr_settings.h` `DetectWindowsUiLang` / `IsSupportedUiLang` / `ResolveUiLang` / `kr.ui_lang` + `Local State` `intl.app_locale` + `kr-relaunch`), WebUI (`app/kr/home.html` `$i18n{language}` + `app/kr/home.js` `window.krI18n`), Центр управления (`native/control_center.js` выбор `auto` / `ru` / `en` + кнопка перезапуска), переводчик (`native/translate.h`), импорт (`native/auto_import.h`), VPN (`native/network.js`), обновлятор (`native/updater.js`), VOT (`native/vot.cjs`), английский `chromium_strings.grd` (`native/independence.cjs`) и установщик/автообновлятор (`installer/Setup.cs` с поддержкой `--lang=en`/`--lang=ru` для проверки).
+  - Добавлен постоянный живой тест `native/i18n-test.cjs` (проверяет `--lang=en` с 0 утечек кириллицы по всем 14 разделам + VPN + `chrome://settings`, `--lang=ru`, `--lang=de` fallback на английский при немецком Chromium, и ручное переключение с сохранением в `Local State` без `--lang`).
 - В 3.2.12 панель закладок (`bookmarks::prefs::kShowBookmarkBar` / `kBookmarkBarVisibilityState` в `components/bookmarks/browser/bookmark_utils.cc` через `native/polish.cjs` и `native/kr_settings.h`) включена **по умолчанию на всех вкладках** (`true` / `kAlwaysShow`), с полным сохранением возможности отключить её в любой момент (`Ctrl+Shift+B`, ПКМ или Центр управления → Оформление).
 
 ## Media Hunter Audio 2.1 (DASH / VK / okcdn.ru) и Suno

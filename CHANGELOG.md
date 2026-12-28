@@ -326,3 +326,18 @@
 - **Релизные артефакты (`dist/`)**:
   - `KRbrowser-Setup-3.2.12-x64.exe` (266.9 MiB, `FileVersion 3.2.12.0`, SHA-256 `8D1314018245EB2ECD73E775286FD3BB6E52186934C2D3C496CA32EEED190572`)
   - `KRbrowser-Portable-3.2.12-x64.zip` (`FileVersion 3.2.12.0`, SHA-256 `4C93115C6D8506182F22A53243372A0EDBFBFE02AD1BF5C07C82C5F543D81E9B`)
+
+
+# 3.2.13 — Полноценная адаптивная локализация (RU / EN + штатная многоязычность Chromium)
+- **Автоматическое определение языка Windows при первом запуске (`native/Launcher.cs`, `installer/Setup.cs`, `installer/generate.cjs`, `native/kr_settings.h`)**:
+  - Полностью убраны захардкоженные флаги `--lang=ru` из лаунчера, установщика и ярлыков MSI.
+  - На русскоязычной Windows (`ru`) интерфейс KRbrowser автоматически запускается на **русском** (`app_locale = "ru"`); на англоязычной и любых других неподдерживаемых языках Windows — на чистом **английском** (`app_locale = "en-US"`), без примеси русского.
+  - Полностью сохранена штатная многоязычность Chromium (`50+` локалей `.pak` в `chrome://settings/languages`): при выборе в Chromium другого языка (например, немецкого `de`) нативный интерфейс Chromium работает на этом языке, а собственные компоненты KRbrowser чисто откатываются на английский.
+- **Единый расширяемый механизм локализации и ручной выбор в настройках (`app/kr/home.html`, `app/kr/home.js`, `native/control_center.js`, `native/updater.cjs`, `native/independence.cjs`)**:
+  - Внедрён единый модуль `window.krI18n` (`KR_I18N_SUPPORTED = ['ru', 'en']`) с чтением реального `app_locale` Chromium напрямую через `$i18n{language}` (независимо от `Accept-Language` сайтов — полностью исключает смешение языков!).
+  - В Центре управления → **«Языки» / «Languages»** добавлен ручной выбор (**Автоматически (язык Windows)**, **Русский**, **English**) с записью в `kr.ui_lang` + `Local State` (`intl.app_locale`) и кнопкой **`↻ Перезапустить KRbrowser` / `↻ Restart KRbrowser`** (`kr-relaunch` → `chrome::AttemptRestart()`), плюс английские ключевые слова поиска по всем 14 разделам.
+- **Полная локализация всех собственных компонентов без утечек кириллицы**:
+  - Локализованы переводчик выделенного текста (`native/translate.h` — все 12 строк и ошибок), установщик и тихий автообновлятор (`installer/Setup.cs` — `SetupForm`, `SilentUpdateForm`, ошибки и `--lang=en`/`--lang=ru` для проверки), импорт закладок (`native/auto_import.h`), панель VPN (`native/network.js`), диалог обновлений (`native/updater.js`), подсказка VOT (`native/vot.cjs`), строка прогресса обновлений (`native/control_center.js`) и английский `chromium_strings.grd` (`native/independence.cjs`, устранена утечка «Профиль KRbrowser» в английском `chrome://settings`).
+- **Релизные артефакты (`dist/`)**:
+  - `KRbrowser-Setup-3.2.13-x64.exe` (266.9 MiB, `FileVersion 3.2.13.0`, SHA-256 `DA72111E9652AB5304D8D00E45D94B57F89BB3FA5EB99F5590BE90F5A2AEDB59`)
+  - `KRbrowser-Portable-3.2.13-x64.zip` (`FileVersion 3.2.13.0`, SHA-256 `0929CA8931D658BDF0A9B962FD5957D9179B2FE8686BD97D2903826411018D6F`)

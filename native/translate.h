@@ -233,10 +233,11 @@ class KrTranslate final : public content::WebContentsObserver,
       l->SetAutoColorReadabilityEnabled(false);
       l->SetEnabledColor(color);
     };
+    const bool ui_ru = base::i18n::GetConfiguredLocale().starts_with("ru");
     if (!detail) {
-      button(body, u"  Перевести  ", "open", false);
+      button(body, ui_ru ? u"  Перевести  " : u"  Translate  ", "open", false);
     } else {
-      const std::string title_prefix = provider_.empty() ? "Перевод" : provider_;
+      const std::string title_prefix = provider_.empty() ? (ui_ru ? "Перевод" : "Translate") : provider_;
       bubble_->SetTitle(base::UTF8ToUTF16(title_prefix + " · " + source_ + " → " + target_));
       auto* row = body->AddChildView(std::make_unique<views::View>());
       row->SetLayoutManager(std::make_unique<views::BoxLayout>(
@@ -247,19 +248,22 @@ class KrTranslate final : public content::WebContentsObserver,
       if (!result_.empty()) {
         label(base::UTF8ToUTF16(result_), SkColorSetRGB(242, 248, 253), 14);
         if (!provider_.empty()) {
-          label(u"Сервис: " + base::UTF8ToUTF16(provider_), SkColorSetRGB(130, 152, 174), 1);
+          label((ui_ru ? u"Сервис: " : u"Service: ") + base::UTF8ToUTF16(provider_),
+                SkColorSetRGB(130, 152, 174), 1);
         }
         auto* acts = body->AddChildView(std::make_unique<views::View>());
         acts->SetLayoutManager(std::make_unique<views::BoxLayout>(
             views::BoxLayout::Orientation::kHorizontal, gfx::Insets(), 6));
-        button(acts, copied_ ? u"✓ Скопировано" : u"Копировать", "copy", true);
-        if (editable_) button(acts, u"Заменить", "replace");
+        button(acts, copied_ ? (ui_ru ? u"✓ Скопировано" : u"✓ Copied")
+                             : (ui_ru ? u"Копировать" : u"Copy"), "copy", true);
+        if (editable_) button(acts, ui_ru ? u"Заменить" : u"Replace", "replace");
       } else if (loader_) {
-        label(status_.empty() ? u"Перевожу…" : status_, SkColorSetRGB(154, 210, 245), 2);
+        label(status_.empty() ? (ui_ru ? u"Перевожу…" : u"Translating…") : status_,
+              SkColorSetRGB(154, 210, 245), 2);
       } else {
         label(base::UTF8ToUTF16(original_), SkColorSetRGB(145, 166, 188), 4);
         if (!error_.empty()) label(error_, SkColorSetRGB(255, 178, 166), 3);
-        button(body, u"Повторить перевод", "send", true);
+        button(body, ui_ru ? u"Повторить перевод" : u"Retry translation", "send", true);
       }
     }
     widget_ = views::BubbleDialogDelegate::CreateBubble(bubble_.get(),
@@ -313,9 +317,10 @@ class KrTranslate final : public content::WebContentsObserver,
     Render(true);
   }
   void SendPrimary() {
+    const bool ui_ru = base::i18n::GetConfiguredLocale().starts_with("ru");
     keep_open_while_loading_ = true;
     provider_.clear();
-    status_ = u"Перевожу…";
+    status_ = ui_ru ? u"Перевожу…" : u"Translating…";
     auto request = std::make_unique<network::ResourceRequest>();
     request->url = GURL("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=" +
         target_ + "&dt=t&q=" + base::EscapeQueryParamValue(original_, false));
@@ -346,6 +351,7 @@ class KrTranslate final : public content::WebContentsObserver,
   void ReceivePrimary(std::optional<std::string> body) {
     loader_.reset();
     if (!Valid()) return Reset();
+    const bool ui_ru = base::i18n::GetConfiguredLocale().starts_with("ru");
     if (body) {
       auto parsed = base::JSONReader::Read(*body, base::JSON_PARSE_RFC);
       if (parsed && parsed->is_list() && !parsed->GetList().empty() &&
@@ -372,7 +378,9 @@ class KrTranslate final : public content::WebContentsObserver,
     // Automatic UTF-8 safe chunked fallback to MyMemory (only if enabled in settings)
     if (!FallbackAllowed()) {
       keep_open_while_loading_ = false;
-      error_ = u"Google Translate недоступен, а резервный MyMemory отключён в настройках.";
+      error_ = ui_ru
+          ? u"Google Translate недоступен, а резервный MyMemory отключён в настройках."
+          : u"Google Translate is unavailable and MyMemory fallback is disabled in settings.";
       Render(true);
       return;
     }
@@ -381,13 +389,16 @@ class KrTranslate final : public content::WebContentsObserver,
     fallback_index_ = 0;
     if (fallback_chunks_.empty() || fallback_chunks_.size() > 20) {
       keep_open_while_loading_ = false;
-      error_ = u"Текст слишком длинный для резервного перевода. Исходный текст не изменён.";
+      error_ = ui_ru
+          ? u"Текст слишком длинный для резервного перевода. Исходный текст не изменён."
+          : u"Text is too long for fallback translation. Original text was not changed.";
       Render(true);
       return;
     }
     SendNextFallbackChunk();
   }
   void SendNextFallbackChunk() {
+    const bool ui_ru = base::i18n::GetConfiguredLocale().starts_with("ru");
     while (fallback_index_ < fallback_chunks_.size() &&
            fallback_chunks_[fallback_index_].text.empty()) {
       fallback_built_ += fallback_chunks_[fallback_index_].sep;
@@ -399,18 +410,20 @@ class KrTranslate final : public content::WebContentsObserver,
         provider_ = "MyMemory";
         result_ = std::move(fallback_built_);
       } else {
-        error_ = u"Не удалось перевести текст. Проверь подключение к сети или VPN.";
+        error_ = ui_ru
+            ? u"Не удалось перевести текст. Проверь подключение к сети или VPN."
+            : u"Could not translate text. Check your network or VPN connection.";
       }
       Render(true);
       return;
     }
     if (fallback_chunks_.size() > 1) {
-      status_ = u"Перевожу через MyMemory (" +
+      status_ = (ui_ru ? u"Перевожу через MyMemory (" : u"Translating via MyMemory (") +
           base::NumberToString16(fallback_index_ + 1) + u"/" +
           base::NumberToString16(fallback_chunks_.size()) + u")…";
       Render(true);
     } else {
-      status_ = u"Перевожу через MyMemory…";
+      status_ = ui_ru ? u"Перевожу через MyMemory…" : u"Translating via MyMemory…";
     }
     auto request = std::make_unique<network::ResourceRequest>();
     request->url = GURL("https://api.mymemory.translated.net/get?q=" +
@@ -443,6 +456,7 @@ class KrTranslate final : public content::WebContentsObserver,
   void ReceiveFallbackChunk(std::optional<std::string> body) {
     loader_.reset();
     if (!Valid()) return Reset();
+    const bool ui_ru = base::i18n::GetConfiguredLocale().starts_with("ru");
     auto json = body ? base::JSONReader::ReadDict(*body, base::JSON_PARSE_RFC) : std::nullopt;
     bool status_ok = false;
     if (json) {
@@ -456,7 +470,9 @@ class KrTranslate final : public content::WebContentsObserver,
       result_.clear();
       fallback_built_.clear();
       fallback_chunks_.clear();
-      error_ = u"Не удалось полностью перевести текст через MyMemory — исходный текст не изменён.";
+      error_ = ui_ru
+          ? u"Не удалось полностью перевести текст через MyMemory — исходный текст не изменён."
+          : u"Could not complete translation via MyMemory — original text was not changed.";
       Render(true);
       return;
     }

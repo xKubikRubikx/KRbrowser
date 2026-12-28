@@ -15,7 +15,7 @@ function edit(name,changes){
 
 edit('chrome/browser/net/profile_network_context_service.cc',[
  ['  registry->RegisterDictionaryPref("kr.video_translate");',
-  '  registry->RegisterDictionaryPref("kr.video_translate");\n  registry->RegisterStringPref("kr.smart_layout", "auto");\n  registry->RegisterStringPref("kr.selection_translate", "smart");\n  registry->RegisterStringPref("kr.update_manifest", "https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/update-manifest.json");\n  registry->RegisterBooleanPref("kr.update_auto_check", true);\n  registry->RegisterStringPref("kr.update_available_version", "");\n  registry->RegisterStringPref("kr.update_available_url", "");\n  registry->RegisterDoublePref("kr.update_last_check", 0.0);']
+  '  registry->RegisterDictionaryPref("kr.video_translate");\n  registry->RegisterStringPref("kr.ui_lang", "auto");\n  registry->RegisterStringPref("kr.smart_layout", "auto");\n  registry->RegisterStringPref("kr.selection_translate", "smart");\n  registry->RegisterStringPref("kr.update_manifest", "https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/update-manifest.json");\n  registry->RegisterBooleanPref("kr.update_auto_check", true);\n  registry->RegisterStringPref("kr.update_available_version", "");\n  registry->RegisterStringPref("kr.update_available_url", "");\n  registry->RegisterDoublePref("kr.update_last_check", 0.0);']
 ])
 
 edit('chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn',[

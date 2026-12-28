@@ -241,6 +241,8 @@ edit('chrome/browser/ui/chrome_pages.cc',[
 // 2. KRbrowser Control Center PrefService Backend & kr:// Origin Check
 // ============================================================================
 edit('chrome/browser/ui/webui/new_tab_page_third_party/kr_network.cc',[
+ ['#include "base/strings/utf_string_conversions.h"',
+  '#include "base/i18n/rtl.h"\n#include "base/strings/utf_string_conversions.h"'],
  [`    const bool is_kr_ntp =
         tab_url.EqualsIgnoringRef(GURL(chrome::kChromeUINewTabPageThirdPartyURL)) ||
         tab_url.EqualsIgnoringRef(GURL(chrome::kChromeUINewTabURL));`,
@@ -254,7 +256,7 @@ edit('chrome/browser/ui/webui/new_tab_page_third_party/kr_network.cc',[
   fs.readFileSync(path.join(__dirname,'kr_settings.h'),'utf8').replaceAll('\r\n','\n')+'\n  void OnCommand(const base::ListValue& args) {'],
  ['*op != "import-detect"', '*op != "import-detect" && *op != "kr-settings-read"'],
  ['    if (*op=="import-detect" || *op=="import-browser") return AutoImport(token,profile,cmd,*op=="import-browser");',
-  '    if (*op=="kr-settings-read" || *op=="kr-settings-set") return KrSettings(token,profile,cmd,*op=="kr-settings-set");\n    if (*op=="import-detect" || *op=="import-browser") return AutoImport(token,profile,cmd,*op=="import-browser");']
+  '    if (*op=="kr-relaunch") { Reply(token, base::DictValue().Set("ok", true)); chrome::AttemptRestart(); return; }\n    if (*op=="kr-settings-read" || *op=="kr-settings-set") return KrSettings(token,profile,cmd,*op=="kr-settings-set");\n    if (*op=="import-detect" || *op=="import-browser") return AutoImport(token,profile,cmd,*op=="import-browser");']
 ])
 
 // ============================================================================
@@ -527,7 +529,7 @@ rebrandRuXtb('chrome/app/resources/generated_resources_ru.xtb')
   }
   if(/open source|The Chromium Authors|ChromiumOS|Chromium OS|Chrome Web Store|Chrome for Testing/i.test(line))return line
   if(line.trim().startsWith('<message ')||line.trim().startsWith('<!--'))return line
-  return line.replace(/\bChromium\b/g,'KRbrowser').replaceAll('Your KRbrowser','Профиль KRbrowser')
+  return line.replace(/\bChromium\b/g,'KRbrowser').replaceAll('Your KRbrowser','KRbrowser profile')
  })
  fs.writeFileSync(file,out.join('\n'))
 }

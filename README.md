@@ -4,168 +4,197 @@
 
 # KRbrowser · Orbital Glass Final
 
-**Твой интернет. Твои правила.** · **Your Internet. Your Rules.**
+**Your Internet. Your Rules.** · **Твой интернет. Твои правила.**
 
-[![Version](https://img.shields.io/badge/Version-3.2.12-5BB6F5?style=for-the-badge)](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
+[![Version](https://img.shields.io/badge/Version-3.2.13-5BB6F5?style=for-the-badge)](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
 [![Chromium](https://img.shields.io/badge/Chromium-159.0.8154.107-1A2738?style=for-the-badge)](https://www.chromium.org/)
 [![Platform](https://img.shields.io/badge/Windows-x64-0D1520?style=for-the-badge)](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
+[![Languages](https://img.shields.io/badge/Languages-EN%20%7C%20RU%20%2B%2050%2B-6E7AF2?style=for-the-badge)](#-english)
 [![License](https://img.shields.io/badge/License-MIT-3AAFA1?style=for-the-badge)](LICENSE)
 
-[**🇷🇺 Русский**](#-русский) · [**🇬🇧 English**](#-english) · [**⬇ Скачать / Download v3.2.12**](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
+[**🇬🇧 English**](#-english) · [**🇷🇺 Русский**](#-русский) · [**⬇ Download / Скачать v3.2.13**](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
 
 <br />
 
-<img src="docs/screenshots/01-earth.png" alt="KRbrowser 3.2.0 Orbital Glass — Earth 2K" width="960" />
+<img src="docs/screenshots/01-earth.png" alt="KRbrowser Orbital Glass — Earth 2K" width="960" />
 
 </div>
 
 ---
 
-## 🇷🇺 Русский
+## 🇬🇧 English
 
-**KRbrowser** — самостоятельный настольный браузер для Windows x64 от **Kubik Rubik**, собранный на базе свежего движка **Chromium 159** (`proprietary_codecs = true`, H.264/AAC/VP9/AV1/Opus) с собственной нативной оболочкой **Orbital Glass**, 2K-планетами NASA, встроенным VPN, нативной защитой от трекинга, загрузчиком видео прямо из лент и мгновенным переводом текста.
+**KRbrowser** is an independent desktop web browser for Windows x64 by **Kubik Rubik**, built directly on **Chromium 159** (`proprietary_codecs = true`, H.264/AAC/VP9/AV1/Opus) with a custom native **Orbital Glass** UI shell, 2K NASA planetary worlds, **adaptive English / Russian localization**, built-in VPN, native anti-fingerprinting, Media Hunter video & audio downloader, and instant 1-click translation.
 
-Никакой телеметрии Google, навязанных аккаунтов, рекламы и «ИИ-помощников» в адресной строке — только скорость, красота и контроль над интернетом.
+Zero Google telemetry, no forced browser accounts, no ads, and no AI clutter in the omnibox — just speed, visual craft, and full control over your browsing.
 
-### ⬇ Быстрая установка
+### ⬇ Quick Download
 
-Перейди в [**Releases → v3.2.10**](https://github.com/xKubikRubikx/KRbrowser/releases/latest) и выбери нужный вариант:
-- **`KRbrowser-Setup-3.2.10-x64.exe`** *(рекомендуется)* — однофайловый установщик Windows x64:
-  - не требует прав администратора;
-  - сохраняет все данные (`Data`), закладки, табло, авторизации и VPN при обновлении поверх старой версии;
-  - не меняет браузер по умолчанию без твоего согласия;
-  - поддерживает выбор папки и чистое удаление через Windows.
-- **`KRbrowser-Portable-3.2.10-x64.zip`** — портативная версия (профиль хранится в папке `Data` рядом с `KRbrowser.exe`).
+Head to [**Releases → v3.2.13**](https://github.com/xKubikRubikx/KRbrowser/releases/latest) and choose your package:
+- **`KRbrowser-Setup-3.2.13-x64.exe`** *(recommended)* — single-file Windows x64 installer:
+  - automatically adapts to your Windows language (Russian on Russian Windows, English on English and all other Windows locales);
+  - requires no administrator rights;
+  - preserves your existing `Data` profile, bookmarks, speed dial, logins, extensions, and VPN on upgrades;
+  - never hijacks your default browser without permission;
+  - supports custom install paths and clean Windows uninstall.
+- **`KRbrowser-Portable-3.2.13-x64.zip`** — portable build with a self-contained `Data` folder next to `KRbrowser.exe`.
 
 > [!NOTE]
-> При первом запуске Windows SmartScreen может показать «Неизвестный издатель», так как сборка не подписана платным коммерческим EV-сертификатом Windows (самоподписанные сертификаты в систему намеренно не ставятся). Нажми **«Подробнее» → «Выполнить в любом случае»**. Проверить подлинность файлов всегда можно по [SHA256.txt](https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/SHA256.txt).
+> Binaries are not signed with a commercial Authenticode EV certificate (self-signed certificates are intentionally never installed into Windows), so Windows SmartScreen may show an "Unknown publisher" prompt on first launch. Click **More info → Run anyway**. Always verify downloads against [SHA256.txt](https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/SHA256.txt).
 
 ---
 
-### ✨ Галерея Orbital Glass Final
+### ✨ Orbital Glass Gallery
 
 <table>
   <tr>
     <td width="50%">
-      <img src="docs/screenshots/02-mars.png" alt="Марс 2K" />
-      <p align="center"><b>Марс 2K</b> · рельеф, кратеры и авто-акцент (охра)</p>
+      <img src="docs/screenshots/02-mars.png" alt="Mars 2K" />
+      <p align="center"><b>Mars 2K</b> · crater relief, canyons &amp; auto-matched ochre accent</p>
     </td>
     <td width="50%">
-      <img src="docs/screenshots/03-saturn.png" alt="Сатурн 2K" />
-      <p align="center"><b>Сатурн 2K</b> · многослойные кольца, тени и золотой акцент</p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <img src="docs/screenshots/04-singularity.png" alt="Сингулярность" />
-      <p align="center"><b>Сингулярность</b> · чёрная дыра и гравитационное линзирование</p>
-    </td>
-    <td width="50%">
-      <img src="docs/screenshots/05-tabs-chrome.png" alt="Вкладки и табло на 100 сайтов" />
-      <p align="center"><b>Нативная рамка Orbital Glass</b> · объёмные вкладки и табло на 100 сайтов</p>
+      <img src="docs/screenshots/03-saturn.png" alt="Saturn 2K" />
+      <p align="center"><b>Saturn 2K</b> · multi-layer rings, Cassini gap &amp; solar gold accent</p>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="docs/screenshots/06-personalization.png" alt="Персонализация" />
-      <p align="center"><b>Центр управления (14 разделов)</b> · 3D-миры, качество и акценты</p>
+      <img src="docs/screenshots/04-singularity.png" alt="Singularity" />
+      <p align="center"><b>Singularity</b> · black hole with gravitational lensing &amp; accretion disk</p>
     </td>
     <td width="50%">
-      <img src="docs/screenshots/07-vpn.png" alt="Выдвижная панель VPN" />
-      <p align="center"><b>Встроенный VPN (KRNet)</b> · выдвижная панель прямо из тулбара</p>
+      <img src="docs/screenshots/05-tabs-chrome.png" alt="Tabs and 100-tile Speed Dial" />
+      <p align="center"><b>Native Orbital Glass Frame</b> · volumetric glass tabs &amp; 100-tile Speed Dial</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/screenshots/06-personalization.png" alt="Control Center Personalization" />
+      <p align="center"><b>Control Center (14 sections)</b> · 3D worlds, quality tiers &amp; accents</p>
+    </td>
+    <td width="50%">
+      <img src="docs/screenshots/07-vpn.png" alt="Built-in VPN Panel" />
+      <p align="center"><b>Built-in VPN (KRNet)</b> · toolbar dropdown panel with live ping</p>
     </td>
   </tr>
   <tr>
     <td colspan="2" align="center">
-      <img src="docs/screenshots/08-control-menu.png" alt="Нативное меню KR" width="76%" />
-      <p align="center"><b>Меню управления <code>✦ KR</code></b> · сплит-экран, громкость вкладок, лимит загрузок, скриншоты и панель сайтов</p>
+      <img src="docs/screenshots/08-control-menu.png" alt="Native KR Control Menu" width="76%" />
+      <p align="center"><b><code>✦ KR</code> Control Menu</b> · split screen, per-tab volume, download rate limiter, screenshots &amp; pinned sidebar</p>
     </td>
   </tr>
 </table>
 
 ---
 
-### 🚀 Все возможности и фишки
+### 🌟 Key Features
 
-#### 1. Дизайн Orbital Glass Final (нативный Chromium Views/Skia)
-- **Собственная рама браузера:** глубокая бесшовная графитовая поверхность, 3D-куб KR слева в полосе вкладок, объёмная активная вкладка-капсула с верхней световой гранью и светящейся каплей, спокойные читаемые неактивные вкладки, плавающая адресная строка со сдержанным фокусом.
-- **2K планеты NASA & WebGL-миры (100% оффлайн):**
-  - **Земля** — реальные 2K материки, океаны с физическим бликом, отдельный вращающийся слой облаков с тенями, ночные огни городов на тёмной стороне, тонкая голубая атмосфера и мягкий рассвет без белой засветки.
-  - **Марс** — 2K рельеф с объёмными кратерами и каньонами, полярная шапка и пылевая атмосфера.
-  - **Сатурн** — сплюснутый газовый гигант, многослойные кольца со щелью Кассини и естественными тенями.
-  - **Сингулярность** — чёрная дыра с кольцом Эйнштейна, гравитационным линзированием звёзд и объёмным аккреционным диском.
-  - **Солнце**, **Затмение**, **Морозный космос**, **Глубокий космос**, **Статичный фон** и **свои обои**.
-- **Умная персонализация:** 3 уровня качества графики (**Экономичное / Сбалансированное / Ультра**), **автоподбор акцентного цвета под планету** с ручным переопределением, ползунок прозрачности стекла, сезонные эффекты и **0% нагрузки GPU** при скрытой вкладке или отключённой анимации.
-- **Безлимитное Табло:** группы, папки, перетаскивание, пользовательские иконки, аккуратный 2-строчный перенос длинных названий и автоматический компактный режим для 100+ сайтов (проверено на DPI 100%, 125%, 150%).
-- **Собственные адреса и Центр управления (14 разделов):** `kr://settings`, `kr://vpn`, `kr://about`, `kr://history`, `kr://downloads`, `kr://bookmarks`, `kr://extensions`, `kr://flags`, `kr://passwords` (при полной совместимости со всеми `chrome://` адресами и расширениями Chrome Web Store).
+#### 1. Adaptive Localization (New in 3.2.13)
+- **Automatic Windows language detection on first launch:** Russian Windows automatically starts in **Russian**; English and all other unsupported Windows locales automatically start in **English** with zero mixed-language UI.
+- **Unified across every KRbrowser component:** Start Page, 14-section Control Center, VPN panel, Media Hunter, 1-click selected-text translator, native menus, notifications, `Setup.exe`, silent auto-updater, and launcher all follow a single extensible locale mechanism.
+- **Manual switching & full Chromium multi-language support:** Switch between **Automatic (Windows language)**, **Russian**, and **English** in `kr://settings` → **Languages** with a 1-click restart button, while keeping all 50+ native Chromium `.pak` locales available in `chrome://settings/languages`.
 
-#### 2. Встроенный VPN `KRNet` (`sing-box 1.14.9`)
-- **Автономный single-file модуль** — установка `.NET Runtime` не требуется, VPN работает строго внутри KRbrowser, не ломая остальную систему.
-- **Подписки и протоколы:** V2Ray/Base64, Sing-box JSON, Clash/Mihomo YAML; поддержка **VLESS Reality**, **Hysteria2** (включая port-hopping `mport`), **Trojan**, **Shadowsocks**, **VMess**, SOCKS5/HTTP.
-- **Защита от утечек:** туннельный пинг серверов, выбор стран в 1 клик, раздельная маршрутизация по доменам, **Fail-Closed Kill Switch**, зашифрованный DoH DNS, защита WebRTC (`disable_non_proxied_udp`), хранение ключей в Windows DPAPI и обновление подписок строго через VPN при активном туннеле.
+#### 2. Native Orbital Glass Shell & 2K NASA 3D Worlds
+- **Custom native Chromium Views/Skia chrome:** Seamless deep-graphite frame, isometric 3D KR Cube in the tab strip, volumetric frosted active tab capsule with luminous top reflection & orbital light drop, calm readable inactive tabs, floating omnibox with restrained focus ring, and Bookmarks Bar visible on all tabs by default (toggleable via `Ctrl+Shift+B` or Settings).
+- **2K NASA 3D Worlds (100% offline in `resources.pak`):** WebGL **Earth** (continents, ocean specular glint, drifting clouds with shadows, Black Marble city lights, thin Rayleigh atmosphere & gentle sunrise), **Mars** (2K normal-bump relief & dusty horizon), **Saturn** (oblate gas giant, multi-layer Cassini rings & cast shadows), **Singularity** (black hole with Einstein lensing), **Sun** (2K plasma & prominences), **Eclipse**, **Frozen Space**, **Deep Space**, **Minimal**, and custom wallpapers.
+- **Smart Personalization & GPU Efficiency:** 3 graphics quality tiers (**Eco / Balanced / Ultra**), **automatic planet-matched UI accent color** with manual override, glass opacity slider, seasonal particles, lazy 2K texture decoding with immediate eviction, and **0% GPU usage** in hidden tabs or static mode.
+- **Unlimited Speed Dial & `kr://` Control Center (14 sections):** Groups, folders, drag-and-drop, custom icons, clean 2-line wrapping, auto-compact layout tested up to 100+ tiles across 100%, 125%, and 150% Windows DPI scaling, plus `kr://settings`, `kr://vpn`, `kr://about`, `kr://history`, `kr://downloads`, `kr://bookmarks`, `kr://extensions`, `kr://flags`, `kr://passwords` (100% compatible with `chrome://` & Chrome Web Store).
 
-#### 3. Нативная приватность и блокировщик рекламы
-- **KR Privacy Shield (на уровне Blink/Chromium):** 3 режима (**Стандартный / Усиленная / Максимальная приватность**) + исключения по сайтам. Детерминированный per-site farbling Canvas/Audio/WebGL (без поломки GPU и видеозвонков WebRTC), скрытие модели GPU, стандартизация CPU/RAM/шрифтов/экрана, скрытие Battery/NetInfo/Speech и Global Privacy Control (`Sec-GPC: 1`).
-- **Блокировщик KRShield:** нативный сетевой фильтр (97 073 домена EasyList/EasyPrivacy) + кешируемая косметика Blink и быстрое исключение текущего сайта.
-- **Независимость от сервисов Google:** вырезаны телеметрия, «Я и Google», «ИИ в Chrome», промо синхронизации, кнопка AI Mode и фоновые процессы после закрытия. Сохранены Safe Browsing, песочница Chromium, проверка сертификатов (плюс опциональные российские сертификаты НУЦ Минцифры с привязкой к точному домену), Chrome Web Store и полный доступ к YouTube/Google/Gmail.
+#### 3. Built-in VPN `KRNet` (`sing-box 1.14.9`)
+- **Self-contained single-file engine:** No `.NET Runtime` required; VPN applies strictly inside KRbrowser without altering Windows network settings.
+- **Subscriptions & Protocols:** V2Ray/Base64, Sing-box JSON & Clash/Mihomo YAML subscriptions; **VLESS Reality**, **Hysteria2** (including `mport` port-hopping), **Trojan**, **Shadowsocks**, **VMess**, SOCKS5/HTTP.
+- **Leak Protection:** Real tunnel ping, 1-click country switching, domain split-routing, **Fail-Closed Kill Switch**, encrypted DoH DNS, WebRTC leak protection (`disable_non_proxied_udp`), Windows DPAPI encrypted key storage, and subscription updates routed through the active tunnel.
 
-#### 4. Медиа, перевод и удобство на каждый день
-- **Suno.** Наведи курсор на песню или нижний плеер и выбери **♪ Аудио → Скачать MP3 · yadown.ru**. После клика сервис получит публичную ссылку на песню без параметров и cookies Suno. Используй для своих треков и музыки, которую разрешено скачивать.
-- **Скачивание видео прямо из лент (Media Hunter):** ненавязчивая полупрозрачная мини-иконка **`↓`** (28×28 px) в правом верхнем углу видео, которая сама исчезает через 1.6 с бездействия мыши (не отвлекает от просмотра), плавно раскрывается в **`↓ Скачать`** только при наведении на саму иконку и позволяет скрыть её на выбранном сайте. Выбор качества: прямое видео / MP4 Лучшее / 720p / M4A аудио через встроенные `yt-dlp` + `FFmpeg` с соблюдением VPN/Kill Switch; также всегда доступна кнопка `↓ HD` в тулбаре.
-- **Мгновенный перевод выделения в 1 клик:** выделил текст (до 2000 символов) → нажал **`Перевести`** → сразу получил перевод без лишних окон, с указанием сервиса (`Google Translate` / `MyMemory`), UTF-8-безопасным разбиением длинных текстов без обрезки, копированием и заменой в полях ввода с откатом `Ctrl+Z`.
-- **Закадровый перевод видео (`文A`):** работает «из коробки» на облачном MyMemory для публичных субтитров с озвучкой Windows SAPI, приглушением оригинала и субтитрами + поддержка собственного VOT-сервера.
-- **Умная раскладка клавиатуры (`EN ↔ RU`, новинка 3.2.1):** забыл переключить раскладку (`ghbdtn rfr ltkf`) — KRbrowser сам аккуратно исправит в `привет как дела` на стартовой и в обычных полях на сайтах, не трогая пароли, почту, URL, код и реальные английские слова (`github`, `youtube`, `google` и др.). 3 режима в «Поиск и перевод» (**Автоисправление / Только подсказка Tab / Выключено**), ручное переключение **`Alt+Shift+R`** или **`Pause`**, мгновенная отмена **`Ctrl+Z`**.
-- **Оптимизация ОЗУ и CPU (новинка 3.2.1):** ленивая декодировка 2K-текстур только активного мира с мгновенным `ImageBitmap.close()` и выгрузкой неиспользуемых WebGL-текстур, адаптивный FPS и пауза при потере фокуса, отказ от лишних per-tile GPU blur-проходов и нулевая инъекция видео-оверлея на обычных текстовых сайтах (ОЗУ стартовой вкладки `-54%`, CPU стартовой `-75%`, потребление на 4 вкладках `-60 МБ` / `-27%` CPU).
-- **Продуктивность в меню `✦ KR`:** Split Screen (два сайта рядом или друг над другом, 50/50, 70/30), громкость каждой вкладки 0–200%, скриншоты области / экрана / всей страницы, боковая панель закреплённых сайтов, лимит скорости и автосортировка загрузок по категориям, усыпление неактивных вкладок (Memory Saver).
-- **Перенос данных и шифрованный бэкап `KRBOARD2`:** автоимпорт Табло, закладок и истории из Яндекс Браузера, Chrome, Edge, Brave и Opera с выбором профиля (без чтения до твоего согласия) + резервная копия AES-256-GCM (PBKDF2 600 000 итераций) для Табло, закладок, вкладок, истории и настроек.
+#### 4. Native Privacy & Ad Blocking
+- **KR Privacy Shield (native in Blink/Chromium):** 3 tiers (**Standard / Enhanced / Maximum Privacy**) + per-site exceptions. Deterministic per-site Canvas/Audio/WebGL farbling (keeps GPU acceleration & WebRTC calls working), GPU renderer masking, hardware/font standardization, and Global Privacy Control (`Sec-GPC: 1`).
+- **KRShield Ad Blocker:** Native network filter (97,073 EasyList/EasyPrivacy domains) + cached Blink cosmetics + 1-click site allowlist.
+- **Google-Independent & Secure:** Google telemetry, browser sign-in, Chrome AI clutter, and post-exit background processes are disabled while keeping Chromium's sandbox, Safe Browsing, TLS certificate checks, automatic broken-bookmarks recovery on startup, and full Chrome Web Store compatibility.
+
+#### 5. Media Hunter, Translation & Everyday Productivity
+- **Media Hunter (Video & Audio):** Unobtrusive floating **`↓`** / **`♪`** Glass pill on videos and audio players in feeds (auto-fades after 1.6 s of mouse inactivity, expandable on hover, hideable per site) + toolbar `↓ HD` button. Supports direct MP4/WebM/MP3/M4A/FLAC/WAV/OGG, full unencrypted DASH/HLS audio assembly with initialization segment & FFmpeg muxing, and `yt-dlp` up to 4K/8K MP4 or MP3/M4A while strictly honoring VPN & Kill Switch.
+- **Suno Integration:** Hover over a song or the bottom player and select **Audio → Download MP3 · yadown.ru**. Clicking sends only the canonical public song URL without query parameters or Suno cookies. Use only for tracks you have permission to download.
+- **Instant 1-Click Selected-Text Translator:** Select text (up to 2,000 chars) → click **Translate** → instant inline translation with provider badge (`Google Translate` / `MyMemory`), UTF-8-safe chunking without truncation on fallback, copy button, and editable replacement with `Ctrl+Z` undo.
+- **Video Voice-Over Translate (`文A`):** Built-in subtitle & speech voice-over translation out of the box (plus custom VOT server support).
+- **Smart Keyboard Layout Fixer (`EN ↔ RU`):** Automatically fixes mistyped layout (`ghbdtn rfr ltkf` → `привет как дела`) while skipping passwords, emails, URLs, code, and valid English words (`Alt+Shift+R` / `Pause` manual flip, `Ctrl+Z` undo).
+- **Productivity & Encrypted Backups (`KRBOARD2`):** Split Screen, per-tab volume (0–200%), screenshots, pinned sidebar, download speed limiter & auto-sorting, Memory Saver, AES-256-GCM encrypted backups (PBKDF2 600,000 iterations), and privacy-safe 1-click auto-import from Yandex Browser, Chrome, Edge, Brave, and Opera.
 
 ---
 
-### 🔄 Обновления прямо с GitHub (ECDSA P-256 + SHA-256)
+### 🔄 Signed GitHub Updates (ECDSA P-256 + SHA-256)
 
-KRbrowser никогда не ставит обновления втихую — все релизы защищены криптографической подписью **ECDSA P-256** (BoringSSL) + проверкой **SHA-256**. При выходе новой подписанной версии браузер тихо (при запуске и каждые 30 минут на любом сайте, отключаемо в «О KRbrowser») проверяет манифест GitHub Releases и включает **мягко мигающую кнопку `↑ Обнова`** прямо в верхнем тулбаре (видна на любом сайте!).
+KRbrowser checks the signed GitHub Releases manifest quietly on startup and every 15 minutes (toggleable in **About KRbrowser**). Every release manifest is verified with **ECDSA P-256** (BoringSSL) + **SHA-256**.
 
-1. Нажми на мигающую **`↑ Обнова`** в тулбаре или открой **`kr://settings`** → **«О KRbrowser»**.
-2. Нажми **«↻ Обновить и перезапустить»** — браузер сам скачает установщик в `%TEMP%` с живым прогрессом, проверит цифровую подпись **ECDSA P-256** и **SHA-256**, тихо обновится поверх (сохранив все данные, пароли, закладки, табло и VPN), откроется обратно и сам удалит временные файлы после запуска! *(Также всегда доступна кнопка ручного скачивания `.exe`.)*
-3. Для портативной сборки безопасное атомарное обновление с откатом и сохранением `Data` выполняется командой:
+1. When an update is available, a softly pulsing **`↑ Update`** button appears in the top toolbar on any site.
+2. Click **`↑ Update`** → **`↻ Update & restart`** — KRbrowser downloads the signed installer to `%TEMP%`, verifies ECDSA P-256 + SHA-256, silently upgrades in place while preserving your `Data` profile, relaunches, and cleans up temporary files automatically.
+3. For portable builds, atomic rollback updates are available via `native/update-apply.ps1`:
    ```powershell
    pwsh -NoProfile -ExecutionPolicy Bypass -File native\update-apply.ps1 `
      -InstallDir "C:\Path\To\KRbrowser" `
      -ZipPath "KRbrowser-Portable-3.x.x-x64.zip" `
      -ManifestPath "update-manifest.json"
    ```
-   *(Установленную через Setup EXE версию достаточно просто обновить запуском нового `KRbrowser-Setup-3.x.x-x64.exe` поверх.)*
 
 ---
 
-## 🇬🇧 English
+## 🇷🇺 Русский
 
-**KRbrowser** is an independent desktop web browser for Windows x64 by **Kubik Rubik**, built directly on **Chromium 159** (`proprietary_codecs = true`, H.264/AAC/VP9/AV1/Opus) with a custom native **Orbital Glass** UI shell, 2K NASA planetary worlds, built-in VPN, native anti-fingerprinting, per-video feed downloader, and instant 1-click translation.
+**KRbrowser** — самостоятельный настольный браузер для Windows x64 от **Kubik Rubik**, собранный на базе свежего движка **Chromium 159** (`proprietary_codecs = true`, H.264/AAC/VP9/AV1/Opus) с собственной нативной оболочкой **Orbital Glass**, 2K-планетами NASA, **адаптивной локализацией (RU / EN)**, встроенным VPN, нативной защитой от трекинга, загрузчиком видео и аудио Media Hunter и мгновенным переводом текста.
 
-Zero Google telemetry, no forced browser accounts, no ads, and no AI clutter in the omnibox — just speed, visual craft, and control over your browsing.
+Никакой телеметрии Google, навязанных аккаунтов, рекламы и «ИИ-помощников» в адресной строке — только скорость, красота и контроль над интернетом.
 
-### ⬇ Quick Download
+### ⬇ Быстрая установка
 
-Head to [**Releases → v3.2.10**](https://github.com/xKubikRubikx/KRbrowser/releases/latest):
-- **`KRbrowser-Setup-3.2.10-x64.exe`** *(recommended)* — single-file Windows x64 installer (no admin rights required, preserves your `Data` profile on upgrades, never hijacks default browser, supports custom install folder and clean uninstall).
-- **`KRbrowser-Portable-3.2.10-x64.zip`** — portable build with self-contained `Data` folder next to `KRbrowser.exe`.
+Перейди в [**Releases → v3.2.13**](https://github.com/xKubikRubikx/KRbrowser/releases/latest) и выбери нужный вариант:
+- **`KRbrowser-Setup-3.2.13-x64.exe`** *(рекомендуется)* — однофайловый установщик Windows x64:
+  - автоматически подстраивается под язык Windows (русский для русскоязычной Windows, английский для английской и остальных языков);
+  - не требует прав администратора;
+  - сохраняет все данные (`Data`), закладки, табло, авторизации, расширения и VPN при обновлении поверх старой версии;
+  - не меняет браузер по умолчанию без твоего согласия;
+  - поддерживает выбор папки и чистое удаление через Windows.
+- **`KRbrowser-Portable-3.2.13-x64.zip`** — портативная версия (профиль хранится в папке `Data` рядом с `KRbrowser.exe`).
 
 > [!NOTE]
-> Binaries are not signed with a commercial Authenticode EV certificate (self-signed certificates are intentionally never installed into Windows), so Windows SmartScreen may show an "Unknown publisher" prompt on first launch. Always verify downloads against [SHA256.txt](https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/SHA256.txt).
+> При первом запуске Windows SmartScreen может показать «Неизвестный издатель», так как сборка не подписана платным коммерческим EV-сертификатом Windows (самоподписанные сертификаты в систему намеренно не ставятся). Нажми **«Подробнее» → «Выполнить в любом случае»**. Проверить подлинность файлов всегда можно по [SHA256.txt](https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/SHA256.txt).
 
-### 🌟 Key Features
+---
 
-- **Native Orbital Glass Shell (Views / Skia / ColorMixer):** Seamless deep-graphite frame, isometric 3D KR Cube in the tab strip, volumetric frosted active tab capsule with luminous top reflection & orbital light drop, calm readable inactive tabs, floating omnibox with restrained focus ring, and a 14-section native Control Center (`kr://settings`) plus `kr://` internal URLs (`kr://vpn`, `kr://about`, `kr://history`, `kr://downloads`, `kr://bookmarks`, `kr://extensions`, `kr://flags`, `kr://passwords`) with full `chrome://` & Chrome Web Store compatibility.
-- **2K NASA 3D Worlds (100% Offline in `resources.pak`):** WebGL **Earth** (continents, ocean specular glint, separate drifting clouds with shadows, Black Marble city lights, thin Rayleigh atmosphere & gentle sunrise), **Mars** (2K crater/canyon normal-bump relief & dusty horizon), **Saturn** (oblate gas giant, multi-layer Cassini rings & cast shadows), **Singularity** (Gargantua black hole with Einstein lensing), **Sun** (2K plasma & prominences), **Eclipse**, **Frozen Space**, **Deep Space**, **Minimal**, and custom wallpapers. Includes **3 graphics quality tiers** (`Eco / Balanced / Ultra`), **automatic planet-matched UI accent color** with manual override, glass opacity slider, seasonal particles, and automatic **0% GPU pause** in hidden tabs.
-- **Unlimited Speed Dial Board:** Groups, folders, drag-and-drop, custom icons, clean 2-line wrapping for long titles, auto-compact dense layout tested up to 100+ tiles across 100%, 125%, and 150% Windows DPI scaling.
-- **Built-in VPN `KRNet` (`sing-box 1.14.9`):** Self-contained single-file engine (no `.NET Runtime` needed), toolbar dropdown panel, V2Ray/Base64, Sing-box JSON & Clash/Mihomo YAML subscriptions, VLESS Reality, Hysteria2 (including `mport` hopping), Trojan, Shadowsocks, VMess, real tunnel ping, split routing, Fail-Closed Kill Switch, encrypted DoH DNS, WebRTC leak protection, and Windows DPAPI encrypted key storage.
-- **Native Privacy & Ad Blocking:** **KR Privacy Shield** directly in Blink/Chromium (3 tiers + per-site exceptions, deterministic per-site Canvas/Audio/WebGL farbling keeping GPU & WebRTC calls working, hardware/font standardization, `Sec-GPC: 1`) + **KRShield** native network blocker (97,073 EasyList/EasyPrivacy domains + Blink cosmetics). Google telemetry, browser sign-in, Chrome AI, and post-exit background processes are disabled while keeping Chromium sandbox, Safe Browsing, TLS checks, and full access to Google sites & Chrome Web Store.
-- **Suno.** Hover over a song or the bottom player and select **Audio → Download MP3 · yadown.ru**. Clicking sends the public song link without query parameters or Suno cookies to yadown.ru. Use only for music you have permission to download.
-- **Media Hunter & Translators:** Floating **`↓ Скачать`** Glass pill on every `<video>` in social feeds (closed Shadow DOM, per-document 128-bit nonce, direct MP4/WebM or `yt-dlp` + `FFmpeg` with Job Object cleanup & VPN routing) + toolbar `↓ HD`; **instant 1-click text selection translation** (up to 2000 chars, UTF-8-safe chunking without truncation on fallback, service indicator, toggleable MyMemory fallback, editable replacement with `Ctrl+Z`); and built-in **video voice-over translation (`文A`)**.
-- **Encrypted Backups (`KRBOARD2`) & Auto-Import:** AES-256-GCM + PBKDF2 (600,000 iterations) covering Speed Dial, bookmarks, tabs, history (up to 60,000 entries), rules, audio/theme/privacy settings with explicit opt-in guards for custom CA roots and translation providers; privacy-safe per-profile import from Yandex Browser, Chrome, Edge, Brave, and Opera.
-- **Smart Keyboard Layout Fixer (`EN ↔ RU`, new in 3.2.1):** Automatically fixes mistyped Russian/English layout (`ghbdtn rfr ltkf` → `привет как дела`) on the New Tab search box and regular web forms while strictly skipping passwords, emails, URLs, code editors, and real English words. Configurable (`Auto / Suggestion Pill (Tab) / Off`), manual flip via `Alt+Shift+R` or `Pause`, instant `Ctrl+Z` undo.
-- **Memory & CPU Optimization (new in 3.2.1):** On-demand 2K planet texture decoding with immediate `ImageBitmap.close()` & GPU texture eviction, adaptive FPS with focus-loss auto-pause, zero per-tile GPU blur passes, and zero video-overlay injection on non-video pages (`-54%` NTP renderer RAM, `-75%` NTP CPU, `-60 MB` / `-27%` CPU on 4 tabs).
-- **Signed Update Notifications (ECDSA P-256 + SHA-256):** Quiet 6-hour toggleable check of the signed GitHub Releases feed highlights **`✦ KR · ↑`** in the toolbar, shows an Orbital Glass **`↑ Update`** pill on the New Tab page, and provides 1-click installer download in `kr://settings` → About (plus atomic rollback via `native/update-apply.ps1`).
+### 🚀 Все возможности и фишки
+
+#### 1. Полноценная адаптивная локализация (новинка 3.2.13)
+- **Автоопределение языка Windows при первом запуске:** на русскоязычной Windows сразу включается русский интерфейс, на англоязычной и любых других неподдерживаемых языках — чистый английский без смешения языков.
+- **Единый язык во всех компонентах KRbrowser:** стартовая страница, Центр управления (14 разделов), VPN, Media Hunter, переводчик выделения, нативные меню, уведомления, установщик `Setup.exe`, тихий обновлятор и лаунчер работают через единый расширяемый механизм локализации.
+- **Ручной выбор и многоязычность Chromium:** в `kr://settings` → **«Языки»** доступно переключение (**Автоматически / Русский / English**) с кнопкой быстрого перезапуска, при этом полностью сохранена штатная многоязычность Chromium (50+ языков в `chrome://settings/languages`).
+
+#### 2. Дизайн Orbital Glass Final (нативный Chromium Views/Skia)
+- **Собственная рама браузера:** глубокая бесшовная графитовая поверхность, 3D-куб KR слева в полосе вкладок, объёмная активная вкладка-капсула с верхней световой гранью и светящейся каплей, спокойные читаемые неактивные вкладки, плавающая адресная строка со сдержанным фокусом и панель закладок на всех вкладках по умолчанию (можно скрыть через `Ctrl+Shift+B` или Настройки).
+- **2K планеты NASA & WebGL-миры (100% оффлайн):** **Земля** (реальные 2K материки, океаны, динамические облака с тенями, ночные огни городов и мягкий рассвет), **Марс**, **Сатурн** (многослойные кольца со щелью Кассини и тенями), **Сингулярность** (чёрная дыра с гравитационным линзированием), **Солнце**, **Затмение**, **Морозный и Глубокий космос**, **Статичный фон** и **свои обои**.
+- **Умная персонализация и экономия GPU:** 3 уровня качества графики (**Экономичное / Сбалансированное / Ультра**), **автоподбор акцентного цвета под планету** с ручным переопределением, прозрачность стекла, сезонные эффекты и **0% нагрузки GPU** при скрытой вкладке или отключённой анимации.
+- **Безлимитное Табло и Центр управления (14 разделов):** группы, папки, перетаскивание, свои иконки, компактный режим для 100+ сайтов (DPI 100%/125%/150%), адреса `kr://settings`, `kr://vpn`, `kr://about`, `kr://history`, `kr://downloads`, `kr://bookmarks`, `kr://extensions`, `kr://flags`, `kr://passwords` (полная совместимость с `chrome://` и Chrome Web Store).
+
+#### 3. Встроенный VPN `KRNet` (`sing-box 1.14.9`)
+- **Автономный single-file модуль** — установка `.NET Runtime` не требуется, VPN работает строго внутри KRbrowser, не ломая сеть Windows.
+- **Подписки и протоколы:** V2Ray/Base64, Sing-box JSON, Clash/Mihomo YAML; **VLESS Reality**, **Hysteria2** (`mport`), **Trojan**, **Shadowsocks**, **VMess**, SOCKS5/HTTP.
+- **Защита от утечек:** туннельный пинг, выбор стран в 1 клик, раздельная маршрутизация по доменам, **Fail-Closed Kill Switch**, шифрованный DoH DNS, защита WebRTC и хранение ключей в Windows DPAPI.
+
+#### 4. Нативная приватность, безопасность и блокировщик рекламы
+- **KR Privacy Shield (нативно в Blink/Chromium):** 3 режима (**Стандартный / Усиленная / Максимальная приватность**) + исключения по сайтам, детерминированный per-site farbling Canvas/Audio/WebGL без поломки GPU и звонков, `Sec-GPC: 1`.
+- **Блокировщик KRShield:** нативный сетевой фильтр (97 073 домена EasyList/EasyPrivacy) + косметика Blink + исключение текущего сайта в 1 клик.
+- **Независимость и надёжность:** без телеметрии Google, навязанных аккаунтов и фоновых процессов после закрытия; сохранены песочница Chromium, Safe Browsing, проверка TLS-сертификатов, автовосстановление повреждённых закладок при запуске и Chrome Web Store.
+
+#### 5. Media Hunter, перевод и удобство на каждый день
+- **Media Hunter (Видео и Аудио):** ненавязчивая плавающая иконка **`↓`** / **`♪`** у видео и треков в лентах (исчезает через 1.6 с бездействия мыши, раскрывается при наведении, отключается на выбранном сайте) + кнопка `↓ HD` в тулбаре. Прямые файлы, полная сборка незашифрованных DASH/HLS-аудиопотоков (включая init-сегмент и FFmpeg) и `yt-dlp` до 4K/8K MP4 или MP3/M4A с соблюдением VPN и Kill Switch.
+- **Suno:** наведи курсор на песню или нижний плеер и выбери **♪ Аудио → Скачать MP3 · yadown.ru** (передаётся только публичная ссылка без параметров и cookies Suno; используй для своих треков и разрешённой музыки).
+- **Мгновенный перевод выделения в 1 клик:** выделил текст (до 2000 символов) → нажал **Перевести** → сразу получил перевод с указанием сервиса (`Google Translate` / `MyMemory`), безопасным разбиением длинных текстов без обрезки и заменой в полях ввода с `Ctrl+Z`.
+- **Закадровый перевод видео (`文A`), умная раскладка (`EN ↔ RU`), Split Screen, громкость вкладок 0–200%, скриншоты, лимит загрузок, автоимпорт (Яндекс, Chrome, Edge, Brave, Opera) и шифрованный бэкап `KRBOARD2` (AES-256-GCM).**
+
+---
+
+### 🔄 Обновления прямо с GitHub (ECDSA P-256 + SHA-256)
+
+KRbrowser тихо проверяет подписанный манифест GitHub Releases при запуске и каждые 15 минут на любом сайте (можно отключить в «О KRbrowser»). При выходе новой версии в верхнем тулбаре начинает мягко мигать кнопка **`↑ Обнова`**.
+
+1. Нажми на **`↑ Обнова`** в тулбаре → **«↻ Обновить и перезапустить»** — браузер сам скачает установщик в `%TEMP%`, проверит подпись **ECDSA P-256** и **SHA-256**, тихо обновится поверх с сохранением профиля `Data`, перезапустится и удалит временные файлы.
+2. Для портативной сборки доступно атомарное обновление с откатом через `native\update-apply.ps1`.
 
 ---
 

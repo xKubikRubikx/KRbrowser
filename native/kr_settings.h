@@ -1,3 +1,25 @@
+  static std::string DetectWindowsUiLang() {
+#if BUILDFLAG(IS_WIN)
+    const LANGID lid = ::GetUserDefaultUILanguage();
+    if (PRIMARYLANGID(lid) == LANG_RUSSIAN) return "ru";
+#endif
+    return "en";
+  }
+
+  static bool IsSupportedUiLang(std::string_view lang) {
+    return lang == "ru" || lang == "en";
+  }
+
+  static std::string ResolveUiLang(std::string_view mode) {
+    if (IsSupportedUiLang(mode)) return std::string(mode);
+    return DetectWindowsUiLang();
+  }
+
+  static std::string ToChromiumAppLocale(std::string_view lang) {
+    if (lang == "ru") return "ru";
+    return "en-US";
+  }
+
   void KrSettings(int token, Profile* profile, const base::DictValue& cmd, bool write) {
     auto* prefs = profile->GetPrefs();
     auto* local = g_browser_process ? g_browser_process->local_state() : nullptr;
@@ -38,6 +60,18 @@
             prefs->FindPreference("session.restore_on_startup") &&
             prefs->IsUserModifiablePreference("session.restore_on_startup")) {
           prefs->SetInteger("session.restore_on_startup", *startup);
+        }
+      }
+      if (const auto* ul = cmd.FindString("uiLang")) {
+        if ((*ul == "auto" || IsSupportedUiLang(*ul)) &&
+            prefs->FindPreference("kr.ui_lang") &&
+            prefs->IsUserModifiablePreference("kr.ui_lang")) {
+          prefs->SetString("kr.ui_lang", *ul);
+          const std::string resolved = ResolveUiLang(*ul);
+          if (local && local->FindPreference("intl.app_locale") &&
+              local->IsUserModifiablePreference("intl.app_locale")) {
+            local->SetString("intl.app_locale", ToChromiumAppLocale(resolved));
+          }
         }
       }
       if (const auto* langs = cmd.FindString("acceptLanguages")) {
@@ -121,7 +155,16 @@
     out.Set("urlMetrics", read_bool(prefs, "url_keyed_anonymized_data_collection.enabled", false));
     out.Set("reducedMotion", read_bool(prefs, "kr.reduced_motion", false));
     out.Set("restoreOnStartup", read_int(prefs, "session.restore_on_startup", 5));
-    out.Set("acceptLanguages", read_str(prefs, "intl.accept_languages", "ru-RU,ru,en-US,en"));
+    const std::string sys_lang = DetectWindowsUiLang();
+    const std::string ui_lang = read_str(prefs, "kr.ui_lang", "auto");
+    const std::string cfg_locale = base::i18n::GetConfiguredLocale();
+    const std::string eff_lang = cfg_locale.starts_with("ru") ? "ru" : "en";
+    const std::string default_accept = (eff_lang == "ru") ? "ru-RU,ru,en-US,en" : "en-US,en";
+    out.Set("uiLang", ui_lang);
+    out.Set("effectiveLang", eff_lang);
+    out.Set("systemLang", sys_lang);
+    out.Set("appLocale", read_str(local, "intl.app_locale", cfg_locale.c_str()));
+    out.Set("acceptLanguages", read_str(prefs, "intl.accept_languages", default_accept.c_str()));
     out.Set("smartLayout", read_str(prefs, "kr.smart_layout", "auto"));
     out.Set("selectionTranslate", read_str(prefs, "kr.selection_translate", "smart"));
     out.Set("hwAccel", read_bool(local, "hardware_acceleration_mode.enabled", true));
