@@ -3,10 +3,6 @@
 // Quality tiers: 'eco' (Экономичное) | 'balanced' (Сбалансированное) | 'high' (Ультра)
 // Automatically stops rendering when tab is hidden, Control Center is open, or animation is off (0% background GPU/CPU).
 ;(()=>{
- if(location.hash==='#kr-vpn-popup'){
-  document.documentElement.classList.add('kr-vpn-popup')
-  return
- }
  if(document.getElementById('krCryoCanvas'))return
  const isEn=document.documentElement.lang==='en'
  const t=(ru,en)=>isEn?en:ru
@@ -27,7 +23,7 @@
   mars:'#D97A54',
   saturn:'#D8A95A',
   eclipse:'#D8A95A',
-  singularity:'#5BB6F5',
+  singularity:'#6E7AF2',
   sun:'#D97A54',
   frozen:'#3AAFA1',
   deep:'#6E7AF2',
@@ -63,6 +59,8 @@
   }catch{}
   return {mode:'earth',season:'off',intensity:'balanced',noAnim:false,autoAccent:true,accent:'#5BB6F5',opacity:60,compact:false}
  }
+ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
+ let worldDock=null,worldReveal=null
  let cfg=loadCfg()
  function effectiveSeason(){
   return cfg.season==='auto'?detectCalendarSeason():cfg.season
@@ -91,6 +89,10 @@
   applyThemeVars()
  }
  applyThemeVars()
+ if(location.hash==='#kr-vpn-popup'){
+  document.documentElement.classList.add('kr-vpn-popup')
+  return
+ }
 
  const canvas=document.createElement('canvas')
  canvas.id='krCryoCanvas'
@@ -1069,7 +1071,7 @@
  function loop(now){
   raf=0
   if(document.hidden||!winFocused||cfg.mode==='minimal'||hasCustomBg()||document.documentElement.classList.contains('kr-cc-open'))return
-  const reduced=cfg.noAnim||document.documentElement.classList.contains('kr-reduced')
+  const reduced=cfg.noAnim||reducedMotion.matches||document.documentElement.classList.contains('kr-reduced')
   if(!reduced && now-lastDrawTs<minFrameMs(now)){
    raf=requestAnimationFrame(loop)
    return
@@ -1083,13 +1085,14 @@
   if(!reduced)raf=requestAnimationFrame(loop)
  }
  function syncLoop(){
+  if(worldDock)worldDock.refresh()
   if(raf){cancelAnimationFrame(raf);raf=0}
   resize()
   if(cfg.mode==='minimal'||hasCustomBg()||document.documentElement.classList.contains('kr-cc-open')){
    canvas.style.display='none';return
   }
   canvas.style.display='block'
-  const reduced=cfg.noAnim||document.documentElement.classList.contains('kr-reduced')
+  const reduced=cfg.noAnim||reducedMotion.matches||document.documentElement.classList.contains('kr-reduced')
   if(reduced||document.hidden||!winFocused){drawFrame(lastTime);return}
   raf=requestAnimationFrame(loop)
  }
@@ -1108,6 +1111,19 @@
  new MutationObserver(()=>syncLoop()).observe(document.body,{attributes:true,attributeFilter:['style']})
  syncLoop()
 
+ function revealWorld(){
+  worldReveal?.cancel()
+  if(canvas.style.display==='none'||cfg.noAnim||reducedMotion.matches||document.hidden||document.documentElement.classList.contains('kr-reduced'))return
+  worldReveal=canvas.animate([{opacity:.35},{opacity:1}],{duration:380,easing:'cubic-bezier(.22,1,.36,1)'})
+ }
+ reducedMotion.addEventListener('change',syncLoop)
+ window.addEventListener('storage',event=>{
+  if(event.key!==STORE_KEY||event.storageArea!==localStorage)return
+  const previousMode=cfg.mode
+  cfg=loadCfg();applyThemeVars();syncLoop()
+  if(previousMode!==cfg.mode)revealWorld()
+  if(dlg.open)paintAtmo()
+ })
  window.krAtmosphere={
   ACCENTS,
   WORLD_ACCENTS,
@@ -1116,6 +1132,7 @@
   getSeason:()=>detectCalendarSeason(),
   renderPreview:renderWorldSnapshot,
   set:(patch)=>{
+   const previousMode=cfg.mode
    if(patch.mode&&VALID_MODES.includes(patch.mode)){
     cfg.mode=patch.mode
     if(cfg.autoAccent)cfg.accent=WORLD_ACCENTS[cfg.mode]||'#5BB6F5'
@@ -1134,6 +1151,14 @@
    if(Number.isFinite(patch.opacity))cfg.opacity=Math.max(15,Math.min(100,Math.round(patch.opacity)))
    if(typeof patch.compact==='boolean')cfg.compact=patch.compact
    saveCfg();syncLoop()
+   if(previousMode!==cfg.mode)revealWorld()
+   // Only an explicit appearance selection may update the native window.
+   if ((patch.mode || patch.accent || typeof patch.autoAccent === "boolean") && window.krApplyAccent) {
+    const palette=ACCENTS.find(a=>a.hex===cfg.accent)
+    if(palette) window.krApplyAccent(parseInt(palette.hi.slice(1),16)).catch(()=>{
+     console.warn("KRbrowser: window theme controlled by policy or extension")
+    })
+   }
   },
   setMode:(mode)=>window.krAtmosphere.set({mode}),
   setSeason:(season)=>window.krAtmosphere.set({season}),
@@ -1153,9 +1178,9 @@
  const dlg=document.createElement('dialog')
  dlg.id='krAtmoDlg'
  const form=document.createElement('form');form.method='dialog'
- const h2=document.createElement('h2');h2.textContent=t('Космические миры · Orbital Glass','Cosmic Worlds · Orbital Glass')
+ const h2=document.createElement('h2');h2.textContent=t('Космические миры','Cosmic worlds')
  const sub=document.createElement('p');sub.className='kr-atmo-sub'
- sub.textContent=t('Выбери орбитальную сцену или открой Персонализацию для настройки качества графики и акцента.','Choose an orbital scene or open Personalization for graphics quality and accent.')
+ sub.textContent=t('Выбери фон. Цвет окна и качество графики можно изменить в персонализации.','Choose a background. Adjust window color and graphics quality in Personalization.')
  const grid=document.createElement('div');grid.className='kr-atmo-grid'
  const modes=[
   ['earth',t('Земля','Earth'),t('2K NASA · облака и огни','2K NASA · clouds & lights')],
@@ -1200,12 +1225,56 @@
  function paintAtmo(){
   for(const c of modeCards){
    c.el.classList.toggle('active',c.id===cfg.mode)
+   c.el.setAttribute('aria-pressed',String(c.id===cfg.mode))
    renderWorldSnapshot(c.canvas,c.id,2.0,1.2)
   }
   animCb.checked=!cfg.noAnim
  }
  texListeners.push(()=>{if(dlg.open)paintAtmo()})
  window.krOpenAtmosphere=()=>{paintAtmo();dlg.showModal()}
+ // New-tab world selector. Do not replace a custom photo or cover shortcuts.
+ const dock=document.createElement('div')
+ dock.id='krWorldDock'
+ dock.setAttribute('role','group')
+ dock.setAttribute('aria-label',t('Миры','Worlds'))
+ function worldControl(direction,label){
+  const button=document.createElement('button')
+  button.type='button'
+  button.title=label
+  button.setAttribute('aria-label',label)
+  if(direction){
+   const ns='http://www.w3.org/2000/svg'
+   const svg=document.createElementNS(ns,'svg')
+   svg.setAttribute('viewBox','0 0 24 24')
+   svg.setAttribute('aria-hidden','true')
+   const path=document.createElementNS(ns,'path')
+   path.setAttribute('d',direction>0?'M9 5l7 7-7 7':'M15 5l-7 7 7 7')
+   svg.append(path)
+   button.append(svg)
+   button.onclick=()=>{
+    const scenes=modes.filter(([id])=>id!=='minimal')
+    const index=scenes.findIndex(([id])=>id===cfg.mode)
+    window.krAtmosphere.setMode(scenes[(index+direction+scenes.length)%scenes.length][0])
+   }
+  }else button.onclick=window.krOpenAtmosphere
+  dock.append(button)
+  return button
+ }
+ worldControl(-1,t('Предыдущий мир','Previous world'))
+ const currentWorld=worldControl(0,t('Выбрать мир','Choose world'))
+ currentWorld.setAttribute('aria-live','polite')
+ worldControl(1,t('Следующий мир','Next world'))
+ document.body.append(dock)
+ worldDock={refresh(){
+  const name=modes.find(([id])=>id===cfg.mode)?.[1]||''
+  if(currentWorld.textContent!==name){
+   currentWorld.textContent=name
+   currentWorld.setAttribute('aria-label',currentWorld.title+' · '+name)
+  }
+  dock.hidden=hasCustomBg()||cfg.mode==='minimal'
+ }}
+ worldDock.refresh()
+
  const atmoBtn=document.getElementById('krAtmoOpen')
  if(atmoBtn)atmoBtn.onclick=window.krOpenAtmosphere
 })()

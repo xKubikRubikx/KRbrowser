@@ -1,0 +1,267 @@
+/* KR4 · New tab. Preserve manual accents and compact layout. */
+html[data-kr-atmo] {
+ --kr-satin: linear-gradient(155deg,rgba(255,246,229,.105),transparent 44%,rgba(255,245,225,.025)),
+   rgba(16,16,19,var(--kr-glass-alpha));
+ --kr-rim: inset 0 1px 0 rgba(255,248,235,.23),inset 0 -1px 0 rgba(255,255,255,.035),0 9px 24px #0005;
+}
+html[data-kr-atmo] time {color:#faf9f8 !important;letter-spacing:-.035em !important}
+html[data-kr-atmo] :is(#date,#fav,#engine,#add,#search svg) {color:#dedee2 !important}
+html[data-kr-atmo] :is(form#search,.tile) {
+ background:var(--kr-satin) !important;
+ border-color:rgba(255,243,224,.19) !important;
+ box-shadow:var(--kr-rim) !important;
+ backdrop-filter:blur(var(--kr-glass-blur)) saturate(.82) !important;
+}
+html[data-kr-atmo] :is(form#search:focus-within,.tile:hover,.tile:focus-within) {
+ border-color:var(--kr-accent-hi) !important;
+ box-shadow:var(--kr-rim),0 0 18px rgba(var(--kr-accent-rgb),.18) !important;
+}
+html[data-kr-atmo] #search button {
+ background:linear-gradient(165deg,var(--kr-accent-hi),var(--kr-accent)) !important;
+ color:#16120d !important;border-color:#fff5 !important;
+ box-shadow:inset 0 1px 1px #fff9,0 2px 12px #0007 !important;
+}
+html[data-kr-atmo] #q::placeholder {color:#d3d4d8 !important}
+html[data-kr-atmo] #engine {background:#101012aa !important;border-color:#fff2 !important}
+html[data-kr-atmo] .tile span {color:#f7f4f0 !important}
+html[data-kr-atmo] .tile.empty {border-style:dashed !important}
+html[data-kr-atmo] .tile.empty b {color:var(--kr-accent-hi) !important}
+html[data-kr-atmo] .line::before {content:"";order:1;flex:1;height:1px;background:linear-gradient(90deg,#fff3,#fff1);margin:0 14px}
+html[data-kr-atmo] #add {order:2}
+
+:root {
+ --kr-rgb:var(--kr-accent-rgb,91,182,245);
+ --kr-light:var(--kr-accent-hi,#a8dff5);
+ --kr-line:rgb(255 255 255 / .105);
+ --kr-inset:inset 0 1px 0 #ffffff14;
+ --kr-control:linear-gradient(180deg,#ffffff12,#ffffff03),#1b1c21;
+ --kr-selected:linear-gradient(155deg,rgba(var(--kr-rgb),.20),rgba(var(--kr-rgb),.055));
+ --kr-action:linear-gradient(155deg,color-mix(in srgb,var(--kr-light),white 18%),var(--kr-light) 54%,color-mix(in srgb,var(--kr-light),var(--kr-accent,#5bb6f5) 60%));
+ --kr-muted:#a6a8b3;
+ --kr-font:"Segoe UI Variable Text","Segoe UI Variable","Segoe UI",system-ui,sans-serif;
+}
+body,button,input,textarea,select,#krControlCenter {font-family:var(--kr-font)}
+body {font-kerning:normal}
+html[data-kr-atmo] time {font-family:"Segoe UI Variable Display","Segoe UI Light","Segoe UI",sans-serif;font-weight:200!important}
+html[data-kr-atmo] #date {font-size:12px!important;letter-spacing:.19em!important}
+html[data-kr-atmo] #fav {font-size:12px!important;letter-spacing:.145em!important}
+html[data-kr-atmo] #add,html[data-kr-atmo] #engine {background:#15161aaa!important;border-color:#ffffff26!important}
+html[data-kr-atmo] #add:hover {background:var(--kr-selected)!important;color:var(--kr-light)!important}
+html[data-kr-atmo] #search button {background:var(--kr-action)!important}
+html[data-kr-atmo] #search button:hover {filter:brightness(1.08)}
+html[data-kr-atmo] .tile {border-radius:21px!important}
+html[data-kr-atmo] .tile span {font-size:13px!important;font-weight:450!important}
+html[data-kr-atmo] .tile.empty b {font-weight:300!important}
+html[data-kr-atmo] .kr-header-pill:hover {background-color:#ffffff10!important;color:var(--kr-light)!important}
+#krWorldDock:not([hidden]){
+ position:fixed;z-index:3;right:4.4vw;bottom:4.5vh;display:flex;
+ align-items:center;padding:3px;gap:2px;border-radius:28px;
+ background:linear-gradient(160deg,#ffffff0d,transparent),#09090daa;
+ border:1px solid var(--kr-line);box-shadow:var(--kr-inset),0 10px 22px #0004;
+ backdrop-filter:blur(18px);
+}
+#krWorldDock button {
+ display:grid;place-items:center;min-width:34px;height:34px;
+ border:0;border-radius:24px;background:transparent;color:#f4f3f1;
+ padding:0;font:500 13px var(--kr-font);cursor:pointer;
+}
+#krWorldDock button:nth-child(2){min-width:84px;padding-inline:8px}
+#krWorldDock button:hover {color:var(--kr-light);background:#ffffff12}
+#krWorldDock svg {width:17px;height:17px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.75}
+html.kr-cc-open #krWorldDock,html.kr-dense-board #krWorldDock,
+body:has(#krAutoImportBanner:not([hidden])) #krWorldDock {display:none}
+@media(max-width:960px),(max-height:560px){#krWorldDock:not([hidden]){display:none}}
+
+/* Control Center */
+#krControlCenter {
+ background:radial-gradient(ellipse 66% 55% at 85% -12%,rgba(var(--kr-rgb),.135),transparent),
+            radial-gradient(ellipse 50% 64% at 5% 110%,rgba(var(--kr-rgb),.065),transparent),#0d0e11;
+ color:#f5f5f7; color-scheme:dark;
+}
+#krControlCenter .kr-cc-side {background:linear-gradient(145deg,#ffffff07,transparent 45%),#131419bd;border-color:var(--kr-line)}
+#krControlCenter .kr-cc-main {background:none}
+#krControlCenter :is(.kr-cc-main,.kr-cc-side),dialog {scrollbar-width:thin;scrollbar-color:#ffffff36 transparent}
+.kr-cc-brand h1 {font-size:17px;letter-spacing:-.035em}
+#krControlCenter .kr-cc-tab {color:#bdbec8;line-height:1.3;min-height:39px;border-radius:13px;font-size:13.5px}
+#krControlCenter .kr-cc-tab-ico {color:#a4a6af}
+#krControlCenter .kr-cc-tab:hover {background-color:#ffffff0c;color:white}
+#krControlCenter .kr-cc-tab.active {
+ color:white;border-color:rgba(var(--kr-rgb),.32);
+ background:var(--kr-selected);box-shadow:var(--kr-inset),0 4px 16px #0002;
+ padding-left:13px;
+}
+#krControlCenter .kr-cc-tab.active::before {display:none}
+#krControlCenter .kr-cc-tab.active .kr-cc-tab-ico,.kr-cc-tab:hover .kr-cc-tab-ico {color:var(--kr-light)}
+#krControlCenter .kr-cc-head {align-items:center;flex-wrap:wrap;gap:8px}
+#krControlCenter .kr-cc-head h2 {font:600 clamp(24px,2.3vw,32px)/1.2 "Segoe UI Variable Display",var(--kr-font);letter-spacing:-.035em;color:#fafafa}
+#krControlCenter .kr-cc-card {
+ background:linear-gradient(134deg,#ffffff07,transparent 55%),rgba(30,31,36,var(--kr-glass-alpha,.66));
+ border-color:var(--kr-line);border-radius:20px;
+ box-shadow:var(--kr-inset),0 10px 26px #0002;
+ padding:19px clamp(16px,2vw,26px);margin-bottom:16px;
+}
+#krControlCenter .kr-cc-card h3 {font-size:15px;font-weight:600;color:#fafafa;letter-spacing:-.01em}
+#krControlCenter .kr-cc-row {border-color:#ffffff12;gap:18px}
+#krControlCenter .kr-cc-row-title {color:#f3f3f6;line-height:1.4}
+#krControlCenter :is(.kr-cc-row-desc,.kr-cc-audit,.kr-pers-extra-lbl) {color:var(--kr-muted);font-size:13px;line-height:1.48}
+#krControlCenter :is(.kr-cc-audit div,.kr-cc-select,.kr-cc-ex-form input,.kr-cc-search input) {
+ background:#0c0d10b8;border-color:#ffffff20;color:#ececf1;box-shadow:inset 0 2px 4px #0004;
+}
+#krControlCenter .kr-cc-search input {border-radius:22px;height:39px}
+#krControlCenter .kr-cc-search input::placeholder {color:var(--kr-muted)}
+#krControlCenter .kr-cc-search-ico {color:var(--kr-light)}
+#krControlCenter .kr-pers-hero {border-radius:22px;border-color:#ffffff21;box-shadow:0 12px 32px #0004}
+#krControlCenter .kr-pers-thumb-box {border-color:#ffffff24}
+#krControlCenter .kr-pers-thumb-label {color:#c4c5ce}
+#krControlCenter .kr-pers-thumb-item.active .kr-pers-thumb-label {color:var(--kr-light)}
+#krControlCenter .kr-pers-thumb-item.active .kr-pers-thumb-box {
+ border-color:var(--kr-light);box-shadow:0 0 0 1px rgba(var(--kr-rgb),.5),0 4px 22px rgba(var(--kr-rgb),.16)
+}
+#krControlCenter :is(.kr-cc-btn,.kr-pers-chip,.kr-cc-close,.kr-pers-hero-btn,.kr-cc-world) {
+ border-color:#ffffff25;background:var(--kr-control);color:#f1f1f4;
+ box-shadow:var(--kr-inset),0 3px 10px #0002;transition:background .16s,border-color .16s,transform .16s;
+}
+#krControlCenter :is(.kr-cc-btn,.kr-pers-chip,.kr-cc-close,.kr-pers-hero-btn) {
+ border-radius:24px;min-height:34px;white-space:normal;font-size:13px;
+}
+#krControlCenter .kr-cc-btn svg {flex:none}
+#krControlCenter :is(.kr-cc-btn,.kr-pers-chip,.kr-cc-close,.kr-pers-hero-btn,.kr-cc-world):enabled:hover {
+ border-color:rgba(var(--kr-rgb),.52);filter:brightness(1.12)
+}
+#krControlCenter :is(.kr-pers-chip,.kr-cc-world).active {
+ background:var(--kr-selected);color:var(--kr-light);border-color:rgba(var(--kr-rgb),.55)
+}
+#krControlCenter .kr-cc-btn.primary,dialog button.primary,#krAutoImportBanner button.primary {
+ background:var(--kr-action)!important;border-color:#ffffff5c!important;color:#111216!important;
+ font-weight:600;box-shadow:inset 0 1px 0 #fffa,0 4px 15px rgba(var(--kr-rgb),.14)!important
+}
+#krControlCenter .kr-cc-slider {background:#0d0e12;border-color:#ffffff38;box-shadow:inset 0 2px 4px #0006}
+#krControlCenter .kr-cc-slider::after {background:linear-gradient(#dbdce1,#999ba4)}
+#krControlCenter input:checked+.kr-cc-slider {background:var(--kr-action);border-color:#ffffff52;box-shadow:inset 0 1px 1px #fff7}
+#krControlCenter input:checked+.kr-cc-slider::after {background:linear-gradient(#363638,#111114)}
+#krControlCenter .kr-cc-select {max-width:100%;border-radius:12px}
+#krControlCenter .kr-cc-select option,dialog select option {background:#1a1b20;color:#fafafa}
+#krControlCenter .kr-cc-status {overflow-wrap:anywhere}
+@media(max-width:680px){
+ #krControlCenter .kr-cc-row {flex-wrap:wrap;gap:10px}
+ #krControlCenter .kr-cc-main {padding:20px 14px 42px}
+ #krControlCenter .kr-cc-ex-form {flex-wrap:wrap}
+ #krControlCenter .kr-cc-side {max-height:32vh}
+ #krControlCenter .kr-cc-nav {flex-direction:row;overflow-x:auto;flex:none;padding:2px}
+ #krControlCenter .kr-cc-tab {width:auto;white-space:nowrap}
+}
+
+/* Shared dialogs, quick menu, import and VPN */
+html dialog,html .kr-nav-drawer,html #krAutoImportBanner {
+ color-scheme:dark;
+ background:radial-gradient(ellipse at 8% -35%,rgba(var(--kr-rgb),.19),transparent 64%),rgba(21,22,26,.97)!important;
+ border:1px solid #ffffff24!important;border-radius:22px!important;
+ box-shadow:var(--kr-inset),0 26px 68px #000a!important;color:#f2f3f6!important
+}
+html dialog {max-height:90dvh;overflow:auto}
+html dialog::backdrop {background:#050507a6!important;backdrop-filter:blur(12px)}
+html dialog :is(input:not([type=checkbox],[type=radio],[type=color],[type=range]),textarea,select) {
+ background:#0e0e13e0!important;color:#f2f3f6!important;border-color:#ffffff24!important
+}
+html dialog :is(input,textarea,select):focus {border-color:var(--kr-light)!important}
+html dialog button:not(.primary,.kr-atmo-card,.kr-danger-arm,.kr-quick,.kr-vpn-qtoggle,.active,[aria-pressed=true],[style]) {
+ background:var(--kr-control);border:1px solid #ffffff26;color:#efeff3;box-shadow:var(--kr-inset)
+}
+html dialog button:enabled:hover,html .kr-nav-drawer button:enabled:hover {
+ border-color:rgba(var(--kr-rgb),.52);filter:brightness(1.1)
+}
+html .kr-nav-drawer button {color:#e3e4ea!important;border-radius:12px!important}
+html .kr-nav-drawer button:hover {background:var(--kr-selected)!important}
+html #krNetwork :is(.kr-head,footer) {background:#17181c!important;border-color:var(--kr-line);box-shadow:none}
+html #krNetwork :is(.kr-vpn-card:not(.on,.warn),.kr-server:not(.active,.kr-server-active)) {background:#ffffff06;border-color:var(--kr-line)}
+html #krAtmoDlg {width:min(760px,94vw);padding:24px}
+html #krAtmoDlg h2 {font-size:23px;letter-spacing:-.026em}
+html #krAtmoDlg .kr-atmo-card {border-radius:16px!important;background:#ffffff05;border-color:var(--kr-line)}
+html #krAtmoDlg .kr-atmo-card.active {border-color:var(--kr-light);background:var(--kr-selected)}
+html #krAtmoDlg .kr-atmo-thumb {height:auto;aspect-ratio:1.875}
+html #krAtmoDlg :is(.kr-atmo-sub,small) {color:var(--kr-muted)}
+html #krAtmoDlg .kr-atmo-card small {font-size:12px}
+html #krAtmoDlg footer {flex-wrap:wrap;gap:8px}
+@media(max-width:540px){
+ html #krAtmoDlg {padding:16px}
+ html #krAtmoDlg .kr-atmo-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+html #krAutoImportBanner {border-radius:18px!important}
+html #krAutoImportBanner small {color:var(--kr-muted)}
+:where(dialog,#krControlCenter,#krWorldDock,.kr-nav-drawer) button:disabled {opacity:.5;cursor:not-allowed}
+html :is(button,a,select,input,textarea):focus-visible,#krControlCenter .kr-cc-switch input:focus-visible+.kr-cc-slider {
+ outline:2px solid var(--kr-light)!important;outline-offset:3px
+}
+html #q:focus-visible {outline:none!important}
+html :is(.kr-cc-btn,.kr-pers-chip,#krWorldDock button,.kr-header-pill,dialog button):enabled:active {transform:scale(.975)}
+@media (prefers-reduced-motion:reduce){
+ html *,html *::before,html *::after {transition-duration:0s!important;animation-duration:0s!important;scroll-behavior:auto!important}
+}
+@media (forced-colors:active){
+ #krControlCenter .kr-cc-tab.active,#krControlCenter .kr-cc-btn.primary,#krControlCenter input:checked+.kr-cc-slider {outline:2px solid Highlight}
+ #krControlCenter .kr-cc-slider::after {background:ButtonText}
+}
+
+/* Section mark, small controls and narrow windows */
+#krControlCenter .kr-section-title {display:flex;align-items:center;gap:14px}
+#krControlCenter .kr-section-title>svg {
+ color:var(--kr-light);background:var(--kr-selected);border-radius:14px;
+ padding:10px;box-sizing:content-box;flex:none;
+ border:1px solid rgba(var(--kr-rgb),.24);box-shadow:var(--kr-inset)
+}
+#krControlCenter .kr-cc-main {
+ background:
+  radial-gradient(ellipse 68% 52% at 101% 117%,transparent 80%,rgba(var(--kr-rgb),.078) 80.2%,transparent 80.5%,transparent 87%,rgba(var(--kr-rgb),.055) 87.2%,transparent 87.5%),
+  radial-gradient(ellipse 69% 49% at 106% 118%,rgba(var(--kr-rgb),.10),transparent 90%)
+}
+#krControlCenter .kr-cc-world span {font-size:12.5px;line-height:1.45;color:#b2b4bd}
+#krControlCenter .kr-cc-world strong {font-size:14px}
+#krControlCenter .kr-cc-world {min-width:0;overflow-wrap:anywhere}
+#krControlCenter .kr-cc-close {width:34px}
+#krControlCenter .kr-cc-tab svg,#krNavDrawer button svg {flex:none}
+#krNavDrawer {width:min(316px,88vw);min-width:0;max-height:calc(100dvh - 100px);overflow-y:auto}
+#krNavDrawer button {white-space:normal;min-height:38px;gap:12px;flex:none}
+#krNavDrawer button svg {color:var(--kr-light)}
+#krNavDrawer button:first-child {background:var(--kr-selected)!important}
+#krNavDrawer button:nth-child(2) {margin-bottom:5px}
+#krNetwork input[type=checkbox],dialog input[type=radio],dialog input[type=checkbox] {accent-color:var(--kr-light)}
+html.kr-vpn-popup #krNetwork {background:radial-gradient(ellipse at 0 0,rgba(var(--kr-rgb),.09),transparent 50%),#141519!important}
+html dialog input[type=file] {padding:6px 10px;color:#c5c6cd!important;font-size:13px;min-height:44px}
+html dialog input::file-selector-button {
+ border:1px solid #ffffff24;background:var(--kr-control);color:var(--kr-light);
+ padding:6px 12px;margin-right:10px;border-radius:16px;font:500 13px var(--kr-font);cursor:pointer
+}
+html dialog input::file-selector-button:hover {border-color:var(--kr-light)}
+html dialog input:not([type=checkbox],[type=radio],[type=range]):focus-visible {outline:none!important;box-shadow:0 0 0 3px rgba(var(--kr-rgb),.19)!important}
+@media(max-width:680px) {
+ #krControlCenter .kr-cc-row-info {flex:1 1 190px}
+ #krControlCenter .kr-cc-select {min-width:0}
+ #krControlCenter .kr-cc-btn {min-width:0;overflow-wrap:anywhere}
+ #krControlCenter .kr-cc-modes {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:430px){
+ #krControlCenter .kr-section-title {gap:9px}
+ #krControlCenter .kr-cc-head h2 {font-size:20px}
+ #krControlCenter .kr-section-title>svg {padding:6px;width:18px;height:18px}
+}
+
+/* Keep all nine scenes and the actions visible on a desktop at 100% scale. */
+@media(min-width:800px){
+ html #krAtmoDlg {padding:20px 24px}
+ html #krAtmoDlg .kr-atmo-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+ html #krAtmoDlg .kr-atmo-thumb {height:clamp(62px,calc(27vh - 134px),116px);aspect-ratio:auto}
+ html #krAtmoDlg .kr-atmo-grid {margin-bottom:10px}
+}
+html #krAtmoDlg footer {
+ position:sticky;bottom:0;z-index:1;padding:10px 0 0;
+ background:linear-gradient(transparent,#16171bf7 16%)
+}
+html #krNetwork .kr-head,html #krNetwork footer {
+ margin-inline:-20px;padding-inline:20px;background:#17181cf5!important;backdrop-filter:blur(16px)
+}
+html.kr-vpn-popup #krNetwork .kr-head,html.kr-vpn-popup #krNetwork footer {margin-inline:-16px;padding-inline:16px}
+html #krNetwork form {background:#ffffff04;border-color:var(--kr-line)}
+html #krNetwork .kr-empty-hint {color:#b9bdc8}
+#krNavDrawer #krVpn::before {display:none}
+#krControlCenter .kr-cc-btn:disabled {opacity:.58;cursor:not-allowed}
+html.kr-no-anim *,html.kr-reduced * {transition-duration:0s!important}

@@ -544,3 +544,30 @@ edit('chrome/browser/resources/kr/home.js',[
 const krVersion=fs.readFileSync(path.join(__dirname,'../VERSION'),'utf8').trim()
 fs.appendFileSync(path.join(root,'chrome/browser/resources/kr/home.js'),'\n'+fs.readFileSync(path.join(__dirname,'control_center.js'),'utf8').replaceAll('__KR_VERSION__',krVersion))
 fs.appendFileSync(path.join(root,'chrome/browser/resources/kr/ui.css'),'\n'+fs.readFileSync(path.join(__dirname,'control_center.css'),'utf8'))
+fs.appendFileSync(path.join(root,'chrome/browser/resources/kr/ui.css'),'\n'+fs.readFileSync(path.join(__dirname,'liquid.css'),'utf8'))
+
+// Use the system palette for icons, keeping the lockout and update indicators.
+edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
+ ['  kr_media_->SetMinSize(gfx::Size(52, 30));',
+  '  kr_media_->SetMinSize(gfx::Size(56, 30));\n  kr_media_->SetImageLabelSpacing(5);\n  kr_media_->SetImageModel(views::Button::STATE_NORMAL,\n      ui::ImageModel::FromVectorIcon(kDownloadIcon, ui::kColorSysPrimary, 16));'],
+ ['kr_media_->SetText(u"↓ HD");','kr_media_->SetText(u"HD");'],
+ ['kr_media_->SetText(u"↓ …");','kr_media_->SetText(u"…");'],
+ ['kr_media_->SetText(u"↓ ✓");','kr_media_->SetText(u"✓");'],
+ ['kr_media_->SetText(u"↓ " + base::NumberToString16(count));','kr_media_->SetText(base::NumberToString16(count));'],
+ ['kr_vpn_button_->SetMinSize(gfx::Size(58, 30));',
+  'kr_vpn_button_->SetMinSize(gfx::Size(65, 30));\n    kr_vpn_button_->SetImageLabelSpacing(5);'],
+ ['kr_vpn_button_->SetText(u"○ VPN");',
+  'kr_vpn_button_->SetText(u"VPN");\n    kr_vpn_button_->SetImageModel(views::Button::STATE_NORMAL,\n        ui::ImageModel::FromVectorIcon(kSecurityIcon, ui::kColorSysOnSurface, 16));'],
+ ['kr_vpn_button_->SetText(u"● VPN");',
+  'kr_vpn_button_->SetText(u"● VPN");\n    kr_vpn_button_->SetImageModel(views::Button::STATE_NORMAL,\n        ui::ImageModel::FromVectorIcon(kSecurityIcon, SkColorSetRGB(130, 228, 193), 16));'],
+ ['kr_vpn_button_->SetText(u"! VPN");',
+  'kr_vpn_button_->SetText(u"! VPN");\n    kr_vpn_button_->SetImageModel(views::Button::STATE_NORMAL,\n        ui::ImageModel::FromVectorIcon(kSecurityIcon, SkColorSetRGB(255, 206, 118), 16));'],
+ ['kr_button_->SetText(u"✦ KR");','kr_button_->SetText(u"KR");'],
+ ['kr_button_->SetText(u"✦ KR · ↑");','kr_button_->SetText(u"KR · ↑");'],
+ ['  kr_button_->SetHorizontalAlignment(gfx::ALIGN_CENTER);',
+  '  kr_button_->SetImageLabelSpacing(3);\n  kr_button_->SetImageModel(views::Button::STATE_NORMAL,\n      ui::ImageModel::FromVectorIcon(kMoreVertIcon, ui::kColorSysPrimary, 16));\n  kr_button_->SetHorizontalAlignment(gfx::ALIGN_CENTER);']
+])
+edit('chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc',[
+ ['const auto separator_color = [separator_base_color](float opacity) {',
+  'const auto separator_color = [separator_base_color](float opacity) {\n    opacity *= SkColorGetA(separator_base_color) / 255.0f;']
+])

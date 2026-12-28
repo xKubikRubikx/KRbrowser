@@ -39,7 +39,7 @@ index a6921243f5..014ebfa57f 100644
 +      glow.setAntiAlias(true);
 +      glow.setStyle(cc::PaintFlags::kStroke_Style);
 +      glow.setStrokeWidth(1.8f);
-+      glow.setColor(SkColorSetARGB(28, 91, 182, 245));
++      glow.setColor(SkColorSetA(stroke_, 54));
 +      canvas->DrawRoundRect(glow_rect, r, glow);
 +    }
 +
@@ -63,8 +63,8 @@ index a6921243f5..014ebfa57f 100644
 +    // Soft glass refraction gradient inside the floating capsule
 +    const SkPoint v_axis[] = {{0.f, body.y()}, {0.f, body.bottom()}};
 +    const SkColor4f sheen_stops[] = {
-+        {0.84f, 0.94f, 1.f, focused ? 0.095f : 0.068f},
-+        {0.64f, 0.84f, 0.96f, 0.015f},
++        {1.f, 1.f, 1.f, focused ? 0.16f : 0.105f},
++        {0.84f, 0.86f, 0.9f, 0.018f},
 +        {0.02f, 0.04f, 0.07f, 0.14f}};
 +    const SkScalar sheen_pos[] = {0.f, 0.38f, 1.f};
 +    cc::PaintFlags sheen;
@@ -76,8 +76,8 @@ index a6921243f5..014ebfa57f 100644
 +    // Hairline glass rim (calm luminous edge on focus, delicate hairline at rest)
 +    if (stroke_ != SK_ColorTRANSPARENT) {
 +      const SkColor4f rim_stops[] = {
-+          {0.76f, 0.91f, 1.f, focused ? 0.48f : 0.22f},
-+          {0.42f, 0.62f, 0.78f, focused ? 0.24f : 0.08f}};
++          {1.f, 1.f, 1.f, focused ? 0.60f : 0.29f},
++          SkColor4f::FromColor(SkColorSetA(stroke_, focused ? 222 : 46))};
 +      const SkScalar rim_pos[] = {0.f, 1.f};
 +      cc::PaintFlags rim;
 +      rim.setAntiAlias(true);
@@ -126,9 +126,9 @@ index a6921243f5..014ebfa57f 100644
    }
  
 -  SkColor border_color = SK_ColorTRANSPARENT;
-+  SkColor border_color = is_caret_visible
-+                             ? SkColorSetARGB(195, 136, 206, 245)
-+                             : SkColorSetARGB(76, 128, 184, 220);
++  SkColor border_color = SkColorSetA(
++      color_provider->GetColor(ui::kColorSysPrimary),
++      is_caret_visible ? 215 : 76);
    if (high_contrast) {
      // High contrast schemes get a border stroke even on a rounded omnibox.
      border_color =
@@ -160,15 +160,15 @@ index eb4c423198..1aecb98098 100644
  
 +    // KR4: retain the full hit target and the flat edges inside split groups.
 +    if (path_type != TabStyle::PathType::kHitTest) {
-+      const float v_inset = 3.0f * scale;
-+      const float h_inset = 3.0f * scale;
++      const float v_inset = 1.0f * scale;
++      const float h_inset = 1.0f * scale;
 +      top += v_inset;
-+      tab_height = std::max(tab_height - v_inset * 2.0f, 18.0f * scale);
++      tab_height = std::max(bottom - top, 0.0f);
 +      if (right - left > 24.0f * scale) {
 +        left += h_inset;
 +        right -= h_inset;
 +      }
-+      const float r = 0.5f * std::min(tab_height, right - left);
++      const float r = 0.5f * std::clamp(right - left, 0.0f, tab_height);
 +      if (top_left_corner_radius > 0) {
 +        top_left_corner_radius = bottom_left_corner_radius = r;
 +      }
@@ -180,11 +180,11 @@ index eb4c423198..1aecb98098 100644
      // Radii are clockwise from top left.
      const SkVector radii[4] = {
          SkVector(top_left_corner_radius, top_left_corner_radius),
-@@ -787,6 +808,97 @@ void HorizontalTabStyleViews::PaintTabBackgroundFill(
+@@ -787,6 +808,100 @@ void HorizontalTabStyleViews::PaintTabBackgroundFill(
                       flags);
    }
  
-+  // KR4: champagne highlights over smoked glass (Saturn prototype).
++  // KR4: use the current window palette, including a manual accent.
 +  if (!fill_id && !fill_path.isEmpty()) {
 +    const auto bounds = fill_path.getBounds();
 +    const SkPoint axis[] = {{0.f, bounds.top()}, {0.f, bounds.bottom()}};
@@ -198,12 +198,15 @@ index eb4c423198..1aecb98098 100644
 +      canvas->DrawPath(fill_path, drop_sh);
 +      canvas->Restore();
 +
-+      // Keep the label area dark between the two reflected edges.
-+      const SkColor4f stops[] = {{0.53f, 0.46f, 0.39f, 0.77f},
-+                                 {0.25f, 0.22f, 0.20f, 0.87f},
-+                                 {0.10f, 0.09f, 0.09f, 0.92f},
-+                                 {0.19f, 0.15f, 0.12f, 0.89f},
-+                                 {0.56f, 0.36f, 0.17f, 0.69f}};
++      const auto tint = [accent = delegate_->GetView()->GetColorProvider()->GetColor(
++                             ui::kColorSysPrimary)](SkAlpha opacity) {
++        return SkColor4f::FromColor(SkColorSetA(accent, opacity));
++      };
++      const SkColor4f stops[] = {tint(93),
++                                 {0.22f, 0.22f, 0.23f, 0.86f},
++                                 {0.087f, 0.09f, 0.10f, 0.92f},
++                                 tint(20),
++                                 tint(85)};
 +      const SkScalar offsets[] = {0.f, 0.15f, 0.55f, 0.86f, 1.f};
 +      cc::PaintFlags finish;
 +      finish.setAntiAlias(true);
@@ -212,14 +215,14 @@ index eb4c423198..1aecb98098 100644
 +      canvas->DrawPath(fill_path, finish);
 +
 +      // Delicate specular glass perimeter rim
-+      const SkColor4f rim_stops[] = {{1.f, 0.92f, 0.79f, 0.86f},
-+                                     {1.f, 0.80f, 0.56f, 0.29f},
-+                                     {1.f, 0.70f, 0.35f, 0.85f}};
++      const SkColor4f rim_stops[] = {tint(218),
++                                     tint(85),
++                                     tint(210)};
 +      const SkScalar rim_offsets[] = {0.f, 0.56f, 1.f};
 +      cc::PaintFlags rim;
 +      rim.setAntiAlias(true);
 +      rim.setStyle(cc::PaintFlags::kStroke_Style);
-+      rim.setStrokeWidth(1.0f * scale);
++      rim.setStrokeWidth(1.65f * scale);
 +      rim.setShader(cc::PaintShader::MakeLinearGradient(
 +          axis, rim_stops, rim_offsets, 3, SkTileMode::kClamp));
 +      canvas->DrawPath(fill_path, rim);
@@ -230,9 +233,9 @@ index eb4c423198..1aecb98098 100644
 +        const float y_top = bounds.top() + 0.75f * scale;
 +        const SkPoint h_axis[] = {{bounds.left() + pad_x, y_top},
 +                                  {bounds.right() - pad_x, y_top}};
-+        const SkColor4f hi_stops[] = {{1.f, 0.85f, 0.63f, 0.f},
-+                                      {1.f, 0.96f, 0.86f, 0.91f},
-+                                      {1.f, 0.85f, 0.63f, 0.f}};
++        const SkColor4f hi_stops[] = {tint(0),
++                                      {1.f, 1.f, 1.f, 0.88f},
++                                      tint(0)};
 +        const SkScalar hi_pos[] = {0.f, 0.32f, 1.f};
 +        cc::PaintFlags hi;
 +        hi.setAntiAlias(true);
@@ -247,8 +250,8 @@ index eb4c423198..1aecb98098 100644
 +      // A clipped reflection along the lower edge leaves the favicon clear.
 +      if (bounds.width() >= 48.f * scale) {
 +        const SkPoint center = {bounds.centerX(), bounds.bottom() + 8.f * scale};
-+        const SkColor4f glint[] = {{1.f, 0.76f, 0.40f, 0.50f},
-+                                   {1.f, 0.58f, 0.18f, 0.f}};
++        const SkColor4f glint[] = {tint(138),
++                                   tint(0)};
 +        const SkScalar pos[] = {0.f, 1.f};
 +        cc::PaintFlags reflected;
 +        reflected.setAntiAlias(true);
@@ -256,9 +259,9 @@ index eb4c423198..1aecb98098 100644
 +            center, 19.f * scale, glint, pos, 2, SkTileMode::kClamp));
 +        canvas->DrawPath(fill_path, reflected);
 +      }
-+    } else if (hovered) {
-+      const SkColor4f hover_stops[] = {{0.70f, 0.86f, 0.98f, 0.09f},
-+                                       {0.06f, 0.10f, 0.15f, 0.04f}};
++    } else {
++      const SkColor4f hover_stops[] = {{0.92f, 0.94f, 1.f, hovered ? 0.12f : 0.055f},
++                                       {0.90f, 0.92f, 1.f, hovered ? 0.05f : 0.012f}};
 +      const SkScalar hover_offsets[] = {0.f, 1.f};
 +      cc::PaintFlags hfill;
 +      hfill.setAntiAlias(true);
@@ -270,7 +273,7 @@ index eb4c423198..1aecb98098 100644
 +      hrim.setAntiAlias(true);
 +      hrim.setStyle(cc::PaintFlags::kStroke_Style);
 +      hrim.setStrokeWidth(1.0f * scale);
-+      hrim.setColor(SkColorSetARGB(52, 245, 217, 180));
++      hrim.setColor(SkColorSetARGB(hovered ? 90 : 45, 230, 231, 236));
 +      canvas->DrawPath(fill_path, hrim);
 +    }
 +  }
