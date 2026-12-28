@@ -265,3 +265,52 @@ html #krNetwork .kr-empty-hint {color:#b9bdc8}
 #krNavDrawer #krVpn::before {display:none}
 #krControlCenter .kr-cc-btn:disabled {opacity:.58;cursor:not-allowed}
 html.kr-no-anim *,html.kr-reduced * {transition-duration:0s!important}
+
+/* KR4 — editorial spacing and optical polish, based on the accepted Saturn concept.
+   Leave compact/dense layouts, custom sources, settings and accessibility intact. */
+html[data-kr-atmo] {
+ --kr-satin: radial-gradient(ellipse at 14% 0%,rgba(var(--kr-rgb),.075),transparent 70%),
+   linear-gradient(158deg,rgba(255,247,235,.115),transparent 45%,rgba(255,255,255,.018)),
+   rgba(15,15,18,var(--kr-glass-alpha));
+ --kr-rim: inset 0 1px 0 rgba(255,248,235,.22),inset 0 -1px 0 rgba(255,255,255,.035),0 12px 30px #0006;
+}
+html[data-kr-atmo] #engine {border-color:transparent!important;background:transparent!important;color:#e7e7eb!important}
+html[data-kr-atmo] #engine:hover,html[data-kr-atmo] #engine:focus-visible {border-color:#ffffff30!important;background:#ffffff0c!important}
+html[data-kr-atmo] .tile:hover {background:radial-gradient(ellipse at 50% 0%,rgba(var(--kr-rgb),.19),transparent 72%),var(--kr-satin)!important}
+html[data-kr-atmo] .tile img {filter:drop-shadow(0 3px 5px #0005)}
+html[data-kr-atmo] #krWorldDock button:focus-visible {outline-offset:-2px}
+@media(min-width:1100px) and (min-height:650px) {
+ html[data-kr-atmo]:not(.kr-compact,.kr-dense-board) body > main {
+  width:min(660px,43.5vw)!important;
+  margin-left:clamp(52px,5.2vw,88px)!important;
+  padding-top:clamp(38px,9.5vh,105px)!important;
+ }
+ html[data-kr-atmo]:not(.kr-compact,.kr-dense-board) time {
+  font-size:clamp(74px,6.5vw,104px)!important;
+  letter-spacing:-.04em!important;
+ }
+ html[data-kr-atmo]:not(.kr-compact,.kr-dense-board) #date {font-size:13px!important;letter-spacing:.205em!important}
+ html[data-kr-atmo]:not(.kr-compact,.kr-dense-board) form#search {
+  max-width:100%!important;height:58px!important;padding:6px 7px 6px 20px!important;gap:12px!important;
+ }
+ html[data-kr-atmo]:not(.kr-compact,.kr-dense-board) #q {font-size:16px!important}
+ html[data-kr-atmo]:not(.kr-compact,.kr-dense-board) #engine {font-size:13px!important;height:34px!important;min-height:34px!important}
+ html[data-kr-atmo]:not(.kr-compact,.kr-dense-board) #search button {
+  width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important;font-size:20px!important;
+ }
+ html[data-kr-atmo]:not(.kr-compact,.kr-dense-board) .line {max-width:100%;margin:34px 0 16px!important}
+ html[data-kr-atmo]:not(.kr-compact,.kr-dense-board) #board .grid {
+  grid-template-columns:repeat(auto-fill,minmax(clamp(112px,9.0vw,144px),1fr))!important;
+  gap:clamp(12px,1vw,17px)!important;
+ }
+ html[data-kr-atmo]:not(.kr-compact,.kr-dense-board) .tile {border-radius:23px!important}
+ html[data-kr-atmo]:not(.kr-compact,.kr-dense-board) :is(.tile a,.tile>button:first-child) {
+  height:clamp(102px,8.0vw,126px)!important;gap:10px!important;
+ }
+ html[data-kr-atmo]:not(.kr-compact,.kr-dense-board) .tile img {width:40px!important;height:40px!important;border-radius:10px!important}
+ html[data-kr-atmo]:not(.kr-compact,.kr-dense-board) .tile span {font-size:14px!important}
+}
+@media(forced-colors:active) {
+ html[data-kr-atmo] .tile img {filter:none}
+ html[data-kr-atmo] #engine {border:1px solid ButtonText!important}
+}
