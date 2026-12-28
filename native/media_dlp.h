@@ -27,11 +27,13 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/synchronization/lock.h"
 #include "base/task/thread_pool.h"
+#include "base/timer/timer.h"
 #include "base/uuid.h"
 #include "base/win/scoped_handle.h"
 #include "chrome/browser/download/download_prefs.h"
 #include "chrome/browser/platform_util.h"
 #include "chrome/common/chrome_isolated_world_ids.h"
+#include "content/public/browser/focused_node_details.h"
 #include "content/public/common/referrer.h"
 #include "net/cookies/site_for_cookies.h"
 // KR_DLP_CLASS
@@ -125,6 +127,10 @@ class KrDlp final : public content::WebContentsObserver,
 
   void PrimaryPageChanged(content::Page&) override {
     overlay_nonce_.clear();
+    overlay_doc_ = content::WeakDocumentPtr();
+    smart_layout_doc_ = content::WeakDocumentPtr();
+    last_feed_json_.clear();
+    feed_timer_.Stop();
     if (!busy()) {
       state_.clear();
       message_.clear();
@@ -138,6 +144,17 @@ class KrDlp final : public content::WebContentsObserver,
       if (IsSupportedHost(url)) {
         InjectOverlay(frame);
       }
+    }
+  }
+
+  void OnFocusChangedInPage(const content::FocusedNodeDetails& details) override {
+    if (details.editable_level == content::EditableLevel::kNotEditable ||
+        !web_contents()) {
+      return;
+    }
+    auto* frame = web_contents()->GetPrimaryMainFrame();
+    if (frame && frame->IsActive() &&
+        frame->GetLastCommittedURL().SchemeIsHTTPOrHTTPS()) {
       InjectSmartLayout(frame);
     }
   }
@@ -231,6 +248,7 @@ class KrDlp final : public content::WebContentsObserver,
 
   void Cancel() {
     ++stream_seq_;
+    feed_timer_.Stop();
     direct_loader_.reset();
     if (stream_job_) {
       base::FilePath to_clean = stream_job_->temp_dir;
@@ -2365,6 +2383,7 @@ class KrDlp final : public content::WebContentsObserver,
 
   void InjectSmartLayout(content::RenderFrameHost* frame) {
     if (!frame || !frame->IsActive() || !web_contents()) return;
+    if (smart_layout_doc_.AsRenderFrameHostIfValid() == frame) return;
     auto* profile = Profile::FromBrowserContext(web_contents()->GetBrowserContext());
     std::string mode = "auto";
     if (profile && profile->GetPrefs() &&
@@ -2372,6 +2391,7 @@ class KrDlp final : public content::WebContentsObserver,
       mode = profile->GetPrefs()->GetString("kr.smart_layout");
     }
     if (mode != "auto" && mode != "hint") return;
+    smart_layout_doc_ = frame->GetWeakDocumentPtr();
     const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
     std::string script = "(";
     script += kSmartLayoutScript;
@@ -2395,7 +2415,19 @@ class KrDlp final : public content::WebContentsObserver,
     auto* media = KrMedia::FromWebContents(web_contents());
     if (!media || media->items().empty()) return;
     InjectOverlay(frame);
-    PushMediaFeed(frame);
+    // Coalesce bursty network segment events into a single debounced Mojo IPC push.
+    if (!feed_timer_.IsRunning()) {
+      feed_timer_.Start(FROM_HERE, base::Milliseconds(120),
+                        base::BindOnce(&KrDlp::FlushMediaFeed, weak_.GetWeakPtr()));
+    }
+  }
+
+  void FlushMediaFeed() {
+    if (!web_contents()) return;
+    auto* frame = web_contents()->GetPrimaryMainFrame();
+    if (frame && frame->IsActive()) {
+      PushMediaFeed(frame);
+    }
   }
 
   void PushMediaFeed(content::RenderFrameHost* frame) {
@@ -2418,7 +2450,8 @@ class KrDlp final : public content::WebContentsObserver,
       arr.Append(std::move(o));
     }
     auto json = base::WriteJson(arr);
-    if (!json) return;
+    if (!json || *json == last_feed_json_) return;
+    last_feed_json_ = *json;
     std::string script = "globalThis.__krMediaFeed&&globalThis.__krMediaFeed(" + *json + ")";
     frame->ExecuteJavaScriptInIsolatedWorld(
         base::UTF8ToUTF16(script), base::NullCallback(),
@@ -2427,6 +2460,11 @@ class KrDlp final : public content::WebContentsObserver,
 
   void InjectOverlay(content::RenderFrameHost* frame) {
     if (!frame || !frame->IsActive()) return;
+    if (overlay_doc_.AsRenderFrameHostIfValid() == frame && !overlay_nonce_.empty()) {
+      return;
+    }
+    overlay_doc_ = frame->GetWeakDocumentPtr();
+    last_feed_json_.clear();
     if (overlay_nonce_.empty()) {
       overlay_nonce_ = base::Uuid::GenerateRandomV4().AsLowercaseString();
     }
@@ -2459,6 +2497,10 @@ class KrDlp final : public content::WebContentsObserver,
   }
 
   std::string overlay_nonce_;
+  content::WeakDocumentPtr overlay_doc_;
+  content::WeakDocumentPtr smart_layout_doc_;
+  std::string last_feed_json_;
+  base::OneShotTimer feed_timer_;
   std::string state_;
   std::u16string message_;
   bool last_audio_ = false;

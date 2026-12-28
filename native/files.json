@@ -125,7 +125,11 @@
     "third_party/blink/renderer/modules/netinfo/network_information.cc",
     "third_party/blink/renderer/modules/speech/speech_synthesis.cc",
     "third_party/blink/renderer/modules/webaudio/analyser_node.cc",
-    "third_party/blink/renderer/modules/webgpu/gpu_adapter.cc"
+    "third_party/blink/renderer/modules/webgpu/gpu_adapter.cc",
+    "components/performance_manager/user_tuning/prefs.cc",
+    "chrome/browser/performance_manager/policies/memory_saver_mode_policy.cc",
+    "chrome/browser/performance_manager/policies/background_tab_loading_policy.h",
+    "chrome/browser/component_updater/registration.cc"
   ],
   "added": [
     "chrome/browser/profiles/kr_theme.h",

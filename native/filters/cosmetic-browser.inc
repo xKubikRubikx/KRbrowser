@@ -20,7 +20,7 @@ class KrCosmetics final : public content::WebContentsObserver,
   }
   ~KrCosmetics() override = default;
 
-  void PrimaryPageChanged(content::Page&) override { AppearanceChanged(); }
+  void PrimaryPageChanged(content::Page&) override { Refresh(); }
   void WebContentsDestroyed() override { registrar_.RemoveAll(); }
 
  private:

@@ -9,78 +9,82 @@
   const L = (ru, en) => (isRu ? ru : en);
   const EN_CHARS = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`QWERTYUIOP{}ASDFGHJKL:\"ZXCVBNM<>~";
   const RU_CHARS = "йцукенгшщзхъфывапролджэячсмитьбюёЙЦУКЕНГШЩЗХЪФЫВАПРОЛДЖЭЯЧСМИТЬБЮЁ";
-  const EN2RU = Object.create(null);
-  const RU2EN = Object.create(null);
-  for (let i = 0; i < EN_CHARS.length; i++) {
-    EN2RU[EN_CHARS[i]] = RU_CHARS[i];
-    RU2EN[RU_CHARS[i]] = EN_CHARS[i];
+  let EN2RU = null, RU2EN = null, EN_SAFE = null, RU_BI = null, EN_BI = null;
+
+  function ensureDicts() {
+    if (EN_SAFE) return;
+    EN2RU = Object.create(null);
+    RU2EN = Object.create(null);
+    for (let i = 0; i < EN_CHARS.length; i++) {
+      EN2RU[EN_CHARS[i]] = RU_CHARS[i];
+      RU2EN[RU_CHARS[i]] = EN_CHARS[i];
+    }
+    // Curated English / tech / brand whitelist — never auto-converted to Russian
+    EN_SAFE = new Set((
+      'the and for you with that this have from your they will what when where which there their about would could should ' +
+      'hello world thanks please sorry good great nice cool awesome welcome friend family people house home time year day way ' +
+      'work play watch movie film anime news weather music video audio photo image picture story book game chat call mail ' +
+      'maps drive cloud store shop price order phone number street city country russia moscow english russian german french ' +
+      'browser chrome chromium edge firefox safari opera brave vivaldi yandex google youtube github gitlab bitbucket telegram ' +
+      'discord steam twitch reddit wikipedia amazon apple microsoft android iphone ipad macbook windows linux ubuntu debian ' +
+      'nvidia amd intel docker kubernetes nginx caddy react vue angular svelte nextjs vite webpack babel eslint prettier ' +
+      'node nodejs npm pnpm yarn deno python pip conda rust cargo golang java kotlin swift dart flutter dotnet csharp cpp ' +
+      'html css scss sass json yaml toml xml sql sqlite postgres mysql redis mongo graphql rest grpc http https ws wss ' +
+      'ssh scp ftp smtp imap dns vpn proxy socks vless trojan xray singbox hysteria wireguard openvpn cloudflare ' +
+      'figma notion linear vercel netlify heroku render railway supabase firebase stripe zapier openai chatgpt claude gemini ' +
+      'cursor windsurf codex ollama lmstudio wavespeed midjourney kling runway suno elevenlabs spotify netflix tiktok ' +
+      'instagram facebook twitter linkedin whatsapp viber skype zoom slack trello jira confluence dropbox onedrive icloud ' +
+      'search settings profile account login signin signup logout password email address server client host port local remote ' +
+      'update upgrade install uninstall setup portable release build debug test check verify sign hash sha key token auth ' +
+      'user admin root guest system memory cache disk file folder path link open close save load read write edit copy paste ' +
+      'cut undo redo delete remove clear reset create add new old top best fast slow high low full auto manual mode off on ' +
+      'dark light black white blue green red yellow orange purple pink cyan teal gold silver glass space planet earth mars ' +
+      'saturn sun moon star galaxy nebula orbit orbital eclipse singularity snow winter spring summer autumn night morning ' +
+      'today tomorrow yesterday next back prev forward reload refresh download upload export import backup restore sync ' +
+      'tab tabs window menu panel dialog modal popup toast pill card grid list table form input button label icon logo ' +
+      'font style theme color accent border radius shadow blur glow hover focus active click drag drop scroll resize ' +
+      'true false null none void const let var func function class return async await import export default switch case ' +
+      'while break continue catch throw try finally super static public private protected interface type enum struct ' +
+      'screen monitor display pixel canvas webgl webgpu shader texture frame rate ping speed power battery network ' +
+      'minecraft dota valorant fortnite roblox cyberpunk witcher skyrim fallout gta csgo pubg apex warframe destiny ' +
+      'translate translator voice speech text word words letter layout keyboard mouse touch trackpad'
+    ).split(' '));
+    // High-frequency Russian & English bigrams
+    RU_BI = new Set((
+      'ст но то на ен ов ни ра во ко по пр го ро ал не ос ол ли ер ор ка та от ре ел ло ан ет те ом ин де ле ла до да ' +
+      'ва ть ся ри ве об мо од ит ми ти ви ам ак за ем ил ие ой ей ая ые ий ый ск вс чт гд зд кт чн сл тр кр гл пл бл ' +
+      'вр др гр бр св тв дв кв зв жн шн ль нь рь сь чь ме пе се же ше че бе ге ке ма па са жа ша ча ба га ха фа со бо ' +
+      'жо зо фо хо му пу су бу гу ду жу зу ку лу ну ру ту фу ху мы пы сы бы вы ды зы кы лы ны ры ты ят ют ющ ящ ' +
+      'од уд ид ед ад яд ча ща чу щу жи ши ка ки ку ке ко га ги гу ге ха хи ху хе при про пер под раз рас без воз вы ' +
+      'уж ещ ту та че чё по го мо во но ро ло то со бо до ко фо хо цо шо що ' +
+      'ян нд ек кс тс нс рс лс мс ав ев ив ув ыв яв ан он ун ын ар ир ур ыр ил ул ыл ас ес ис ус ыс ат ут ыт ' +
+      'ик ок ук ык им ум ым аж еж иж ож уж аз ез из оз уз ай уй яз яв ям ях яс юж сп сн см ст ск вк вд вз вн вр вл ' +
+      'гн гр гл дн др дв жд зн зд кл кн кр мн нк нт нц пк пл пр рк рн рт рж ск сл см сн сп ст тк тн тр фр хв хл хр ' +
+      'цв чк чн чт шк шл шн щн ьн ьс ьт'
+    ).split(' '));
+    EN_BI = new Set((
+      'th he in er an re on at en nd ti es or te of ed is it al ar st to nt ng se ha as ou io le ve co me de hi ri ro ' +
+      'ic ne ea ra ce li ch ll be ma si om ur ca el ta la ns di fo ho pe ec pr no ct us ac ot il tr ly nc et ut ss so ' +
+      'rs un lo wa ge ie wh ee wi em ad ol rt po we na ul ni ts mo ow pa im mi ai sh ir su id os iv ia am fi ci vi pl ' +
+      'ig tu ev ld ry mp fe bl ab gh ty op wo sa ay ex fr oo ck ph qu wr kn'
+    ).split(' '));
   }
 
   function mapEnToRu(s) {
+    ensureDicts();
     let out = '';
     for (let i = 0; i < s.length; i++) out += EN2RU[s[i]] || s[i];
     return out;
   }
   function mapRuToEn(s) {
+    ensureDicts();
     let out = '';
     for (let i = 0; i < s.length; i++) out += RU2EN[s[i]] || s[i];
     return out;
   }
 
-  // Curated English / tech / brand whitelist — never auto-converted to Russian
-  const EN_SAFE = new Set((
-    'the and for you with that this have from your they will what when where which there their about would could should ' +
-    'hello world thanks please sorry good great nice cool awesome welcome friend family people house home time year day way ' +
-    'work play watch movie film anime news weather music video audio photo image picture story book game chat call mail ' +
-    'maps drive cloud store shop price order phone number street city country russia moscow english russian german french ' +
-    'browser chrome chromium edge firefox safari opera brave vivaldi yandex google youtube github gitlab bitbucket telegram ' +
-    'discord steam twitch reddit wikipedia amazon apple microsoft android iphone ipad macbook windows linux ubuntu debian ' +
-    'nvidia amd intel docker kubernetes nginx caddy react vue angular svelte nextjs vite webpack babel eslint prettier ' +
-    'node nodejs npm pnpm yarn deno python pip conda rust cargo golang java kotlin swift dart flutter dotnet csharp cpp ' +
-    'html css scss sass json yaml toml xml sql sqlite postgres mysql redis mongo graphql rest grpc http https ws wss ' +
-    'ssh scp ftp smtp imap dns vpn proxy socks vless trojan xray singbox hysteria wireguard openvpn cloudflare ' +
-    'figma notion linear vercel netlify heroku render railway supabase firebase stripe zapier openai chatgpt claude gemini ' +
-    'cursor windsurf codex ollama lmstudio wavespeed midjourney kling runway suno elevenlabs spotify netflix tiktok ' +
-    'instagram facebook twitter linkedin whatsapp viber skype zoom slack trello jira confluence dropbox onedrive icloud ' +
-    'search settings profile account login signin signup logout password email address server client host port local remote ' +
-    'update upgrade install uninstall setup portable release build debug test check verify sign hash sha key token auth ' +
-    'user admin root guest system memory cache disk file folder path link open close save load read write edit copy paste ' +
-    'cut undo redo delete remove clear reset create add new old top best fast slow high low full auto manual mode off on ' +
-    'dark light black white blue green red yellow orange purple pink cyan teal gold silver glass space planet earth mars ' +
-    'saturn sun moon star galaxy nebula orbit orbital eclipse singularity snow winter spring summer autumn night morning ' +
-    'today tomorrow yesterday next back prev forward reload refresh download upload export import backup restore sync ' +
-    'tab tabs window menu panel dialog modal popup toast pill card grid list table form input button label icon logo ' +
-    'font style theme color accent border radius shadow blur glow hover focus active click drag drop scroll resize ' +
-    'true false null none void const let var func function class return async await import export default switch case ' +
-    'while break continue catch throw try finally super static public private protected interface type enum struct ' +
-    'screen monitor display pixel canvas webgl webgpu shader texture frame rate ping speed power battery network ' +
-    'minecraft dota valorant fortnite roblox cyberpunk witcher skyrim fallout gta csgo pubg apex warframe destiny ' +
-    'translate translator voice speech text word words letter layout keyboard mouse touch trackpad'
-  ).split(' '));
-
   const RU_VOWELS = /[аеёиоуыэюя]/i;
   const EN_VOWELS = /[aeiouy]/i;
-
-  // High-frequency Russian & English bigrams
-  const RU_BI = new Set((
-    'ст но то на ен ов ни ра во ко по пр го ро ал не ос ол ли ер ор ка та от ре ел ло ан ет те ом ин де ле ла до да ' +
-    'ва ть ся ри ве об мо од ит ми ти ви ам ак за ем ил ие ой ей ая ые ий ый ск вс чт гд зд кт чн сл тр кр гл пл бл ' +
-    'вр др гр бр св тв дв кв зв жн шн ль нь рь сь чь ме пе се же ше че бе ге ке ма па са жа ша ча ба га ха фа со бо ' +
-    'жо зо фо хо му пу су бу гу ду жу зу ку лу ну ру ту фу ху мы пы сы бы вы ды зы кы лы ны ры ты ят ют ющ ящ ' +
-    'од уд ид ед ад яд ча ща чу щу жи ши ка ки ку ке ко га ги гу ге ха хи ху хе при про пер под раз рас без воз вы ' +
-    'уж ещ ту та че чё по го мо во но ро ло то со бо до ко фо хо цо шо що ' +
-    'ян нд ек кс тс нс рс лс мс ав ев ив ув ыв яв ан он ун ын ар ир ур ыр ил ул ыл ас ес ис ус ыс ат ут ыт ' +
-    'ик ок ук ык им ум ым аж еж иж ож уж аз ез из оз уз ай уй яз яв ям ях яс юж сп сн см ст ск вк вд вз вн вр вл ' +
-    'гн гр гл дн др дв жд зн зд кл кн кр мн нк нт нц пк пл пр рк рн рт рж ск сл см сн сп ст тк тн тр фр хв хл хр ' +
-    'цв чк чн чт шк шл шн щн ьн ьс ьт'
-  ).split(' '));
-
-  const EN_BI = new Set((
-    'th he in er an re on at en nd ti es or te of ed is it al ar st to nt ng se ha as ou io le ve co me de hi ri ro ' +
-    'ic ne ea ra ce li ch ll be ma si om ur ca el ta la ns di fo ho pe ec pr no ct us ac ot il tr ly nc et ut ss so ' +
-    'rs un lo wa ge ie wh ee wi em ad ol rt po we na ul ni ts mo ow pa im mi ai sh ir su id os iv ia am fi ci vi pl ' +
-    'ig tu ev ld ry mp fe bl ab gh ty op wo sa ay ex fr oo ck ph qu wr kn'
-  ).split(' '));
 
   const RU_IMPOSSIBLE = /(?:^[ъьы]|[ъьы][ъь]|ъ[^еёюя]|й[ъь]|ы[ъь]|[чщ][ыяю]|[жш]ы|ьь|ъъ|ъ$)/i;
   const EN_BAD_CLUSTERS = /(?:[bcdfghjklmnpqrstvwxz]{4,}|^[zxqj][bcdfghjklmnpqrstvwxz]|ghb|rfr|ltk|zyl|gju|crj|dht|xnj|njk|ybx|ghj|crf|djn|vty|gjl|pfq|tcn|pyf|cvj|rjn|dct|vjq|ndj|rnj|ult|rjl|pfg|ctq|ntg|cnh|rjh|ytd|gjc|plt|dcr|djt|gjb|gjn|rjv|gjk|cth|ntk|dtk|ptv|gkb|rfh|gfh|ckj|rkb|xth|xbn|gbd|vby|gth|dth|ctv|ptk|gfn|cjt|ghf|nhb|ldt|jlb|xtn|gzn|itc|djc|ltd|ltc|vbh|ljv|ujl|lty|yjx|enh|dtx|pfd|dxt|ctu|rju)/i;
@@ -143,6 +147,7 @@
   // Returns { converted, dir: 'en2ru' | 'ru2en' } or null
   function detectWrongLayout(word, prevWordCyrillic) {
     if (isSkippedToken(word)) return null;
+    ensureDicts();
     const low = word.toLowerCase();
     if (ignoredWords.has(low)) return null;
 

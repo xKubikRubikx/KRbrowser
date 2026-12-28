@@ -15,6 +15,8 @@
   let activeTarget = null;
   let activeIsCustomCard = false;
   let caughtMedia = [];
+  let cachedAudioCandidates = [];
+  let cachedStreamHosts = new Set();
   let menuOpen = false;
   let hoverPill = false;
   let mutedSite = false;
@@ -429,16 +431,9 @@
     const hay = hayParts.join(' ').toLowerCase();
     if (!hay) return null;
     // Collect ALL matching audio candidates and prefer full stream/track over partial fragment
-    const streamHosts = new Set();
-    for (const c of caughtMedia) {
-      if (c.stream) {
-        const h = c.host || getUrlHost(c.url);
-        if (h) streamHosts.add(h);
-      }
-    }
+    const streamHosts = cachedStreamHosts;
     let best = null, bestScore = -1;
-    for (const item of caughtMedia) {
-      if (!isAudioCandidate(item)) continue;
+    for (const item of cachedAudioCandidates) {
       let matched = false;
       for (const tok of item.tokens) {
         if (hay.includes(tok)) { matched = true; break; }
@@ -531,7 +526,7 @@
 
   function findCustomAudioCardAtPoint(x, y) {
     const playState = getPlayingAudioState();
-    const audioCandidates = caughtMedia.filter(isAudioCandidate);
+    const audioCandidates = cachedAudioCandidates;
     if (!isSuno && !audioCandidates.length && !playState.httpSrc) return null;
     const start = document.elementFromPoint(x, y);
     if (!start || start === host) return null;
@@ -933,15 +928,34 @@
   document.addEventListener('play', onAudioPlay, true);
 
   let moveRaf = 0, lastX = 0, lastY = 0, prevMoveX = -999, prevMoveY = -999;
+  let lastScanTs = 0, activeRect = null, activeRectTs = 0;
   const onMove = (e) => {
     if (mutedSite || (!isSuno && !caughtMedia.length && !document.getElementsByTagName('video').length && !document.getElementsByTagName('audio').length)) return;
-    if (Math.abs(e.clientX - prevMoveX) < 3 && Math.abs(e.clientY - prevMoveY) < 3) return;
+    if (Math.abs(e.clientX - prevMoveX) < 4 && Math.abs(e.clientY - prevMoveY) < 4) return;
     prevMoveX = e.clientX; prevMoveY = e.clientY;
     lastX = e.clientX; lastY = e.clientY;
     if (moveRaf) return;
     moveRaf = requestAnimationFrame(() => {
       moveRaf = 0;
       if (menuOpen) return;
+      const now = performance.now();
+      // Fast path: if cursor stays comfortably inside the active media element, skip expensive DOM/card scans.
+      if (activeMedia && activeMedia.isConnected && !activeIsCustomCard) {
+        if (!activeRect || now - activeRectTs > 350) {
+          activeRect = activeMedia.getBoundingClientRect();
+          activeRectTs = now;
+        }
+        if (activeRect.width >= 90 && activeRect.height >= 24 &&
+            lastX >= activeRect.left + 4 && lastX <= activeRect.right - 4 &&
+            lastY >= activeRect.top + 4 && lastY <= activeRect.bottom - 4) {
+          clearTimeout(hideTimer);
+          if (!wrap.classList.contains('vis')) positionOverlay();
+          else scheduleIdleFade();
+          return;
+        }
+      }
+      if (now - lastScanTs < 65) return;
+      lastScanTs = now;
       const m = findMediaAtPoint(lastX, lastY);
       if (m) {
         clearTimeout(hideTimer);
@@ -952,10 +966,13 @@
           }
           activeMedia = m;
           activeIsCustomCard = false;
+          activeRect = m.getBoundingClientRect();
+          activeRectTs = now;
           activeTarget = resolveMediaTarget(m);
         }
         positionOverlay();
       } else {
+        activeRect = null;
         const cardHit = findCustomAudioCardAtPoint(lastX, lastY);
         if (cardHit) {
           clearTimeout(hideTimer);
@@ -988,7 +1005,10 @@
       scheduleIdleFade();
     }
   };
-  const onScroll = () => { if (activeMedia && wrap.classList.contains('vis')) schedulePos(); };
+  const onScroll = () => {
+    activeRect = null;
+    if (activeMedia && wrap.classList.contains('vis')) schedulePos();
+  };
 
   document.addEventListener('pointermove', onMove, { passive: true });
   document.addEventListener('click', onDocClick, true);
@@ -1011,6 +1031,11 @@
         ts: Number(it.ts || 0),
         tokens: extractMediaTokens(it.url)
       }));
+    cachedAudioCandidates = caughtMedia.filter(isAudioCandidate);
+    cachedStreamHosts = new Set();
+    for (const c of caughtMedia) {
+      if (c.stream && c.host) cachedStreamHosts.add(c.host);
+    }
   };
 
   globalThis.__krMediaOverlayStatus = (st, msg) => {
@@ -1033,6 +1058,9 @@
   globalThis.__krMediaOverlayCleanup = () => {
     clearTimeout(hideTimer);
     clearTimeout(idleTimer);
+    if (moveRaf) { cancelAnimationFrame(moveRaf); moveRaf = 0; }
+    if (rafPos) { cancelAnimationFrame(rafPos); rafPos = 0; }
+    activeRect = null;
     document.removeEventListener('play', onAudioPlay, true);
     document.removeEventListener('pointermove', onMove);
     document.removeEventListener('click', onDocClick, true);

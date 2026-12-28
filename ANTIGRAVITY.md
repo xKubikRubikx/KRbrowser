@@ -1,3 +1,27 @@
+# KRbrowser 4.1.0 Performance Edition · Локальная тестовая сборка (28 декабря 2026, ветка `performance/4.1`)
+
+- **НЕ опубликовано на GitHub и НЕ заменена установленная у владельца версия** (ожидает проверки Димы).
+- Рабочая локальная сборка 4.1.0: `release/KRbrowser-4.1.0-dev/KRbrowser.exe` и `release/KRbrowser-4.1.0-dev.zip` (`SHA-256: 904B44A146726186594810D287D83E239F884BB2DCDAB9B0E5D17C0337635666`). Базовая `4.0.0` (`release/KRbrowser-4.0.0-dev`) сохранена нетронутой.
+- Полный сравнительный отчёт с реальными замерами (`4.0.0` vs `4.1.0` vs `Google Chrome 159`) и анализом `args.gn`/PGO/ThinLTO: `PERFORMANCE_REPORT.md`.
+- Основные изменения (100% сохранение утверждённого дизайна Dark Liquid Matte, песочницы, Site Isolation, TLS, Privacy Shield, KRShield, VPN/Kill Switch, Media Hunter, Suno и локализации):
+  - **Нативный генератор `native/perf_opt.cjs`** (зарегистрирован в `native/assemble.cjs` и `native/files.json`):
+    - Включён Chromium Memory Saver по умолчанию (`kMemorySaverModeState = kEnabled`, Balanced).
+    - Адаптивное масштабирование таймаута усыпления в `MemorySaverModePolicy::GetTimeBeforeDiscardForCurrentMode()` по свободной RAM и числу открытых вкладок (строго через `DiscardReason::PROACTIVE`, защищая звук/звонки/загрузки/формы/закреплённые вкладки и исключения).
+    - Ленивое восстановление больших сессий (`BackgroundTabLoadingPolicy`: `kMinTabsToLoad=1`, `kMaxTabsToLoad=3`, `kMaxSimultaneousTabLoads=2`, `kDesiredAmountOfFreeMemoryMb=1024`) — на реальном восстановлении 15 вкладок RAM `-28.4%` (`543.8 → 389.6 МБ`), рендереров `-50%` (`14 → 7`).
+    - Отключена фоновая загрузка не-security Google-компонентов в `component_updater/registration.cc` (сохранены Widevine, CRLSet, PKIMetadata, SSLErrorAssistant, FileTypePolicies, SafetyTips, CrowdDeny, SubresourceFilter) — рост чистого профиля за 12 с упал на `-90.4%` (`71.1 → 6.8 МБ`).
+  - **Холодный старт (`6035 → 1247 мс`, `-79.3%`) и GPU (`-35–52%`)**:
+    - `native/singularity_bg.js`: разбиение 800-строчного WebGL убер-шейдера на 8 ленивых попланетных шейдеров с инициализацией на первом кадре (0 визуальных отличий), `1024×512` текстуры превью, кэш статичных миниатюр, дебаунс `notifyTexReady`, выгрузка текстур скрытых вкладок через 12 с и освобождение `packBuf` через 20 с.
+    - `native/control_center.js`: исправлен 100-Гц рендер `paintHero` (строгий лимит 30 FPS + пауза на `blur`/`hidden`), перерисовка canvas на месте вместо 4× пересборки DOM.
+    - `native/kr_network.cc`: ленивый запуск `KRNet.exe` (при выключенном VPN `status` отвечает мгновенно без поднятия 35-МБ .NET процесса; при включении VPN или наличии данных в `KRNet` работает штатно).
+    - `native/Launcher.cs`: кэш-маркеры `.kr-acl-ok`, `.kr-bm-ok` и быстрая проверка локали без загрузки `JavaScriptSerializer`.
+  - **Media Hunter и инъекции (`native/media_dlp.h`, `native/media_overlay.js`, `native/smart_layout.js`, `native/filters/cosmetic-browser.inc`)**:
+    - Событийная инъекция Smart Layout через `OnFocusChangedInPage` + ленивые словари.
+    - Однократная инъекция `media_overlay.js` по `WeakDocumentPtr`, дебаунс `PushMediaFeed` (`120 мс`) с дедупликацией JSON, кэш `cachedAudioCandidates`/`cachedStreamHosts`, fast-path `activeRect` + 65 мс троттлинг в `onMove`.
+    - Убран избыточный `NotifyPreferencesChanged()` на каждой навигации в `KrCosmetics::PrimaryPageChanged`.
+- Постоянный стенд A/B-замеров: `native/perf-bench.cjs`.
+
+---
+
 # KRbrowser 4.0.0 · Dark Liquid Matte · Актуальное состояние релиза (28 декабря 2026)
 
 Перед работой сверь `VERSION`, `git status`, `git log -1` и последний релиз на GitHub (`xKubikRubikx/KRbrowser`).

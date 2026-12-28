@@ -13,8 +13,8 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyTitle("KRbrowser")]
 [assembly: AssemblyProduct("KRbrowser")]
 [assembly: AssemblyCompany("Kubik Rubik")]
-[assembly: AssemblyVersion("4.0.0.0")]
-[assembly: AssemblyFileVersion("4.0.0.0")]
+[assembly: AssemblyVersion("4.1.0.0")]
+[assembly: AssemblyFileVersion("4.1.0.0")]
 
 internal static class Launcher {
     static bool IsRussianWindows() {
@@ -36,11 +36,32 @@ internal static class Launcher {
         return IsRussianWindows() ? "ru-RU,ru,en-US,en" : "en-US,en";
     }
 
+    static string ExtractJsonStringField(string text, string key) {
+        if (string.IsNullOrEmpty(text)) return null;
+        string needle = "\"" + key + "\"";
+        int idx = text.IndexOf(needle, StringComparison.Ordinal);
+        if (idx < 0) return null;
+        idx += needle.Length;
+        while (idx < text.Length && (text[idx] == ' ' || text[idx] == '\t' || text[idx] == '\r' || text[idx] == '\n')) idx++;
+        if (idx >= text.Length || text[idx] != ':') return null;
+        idx++;
+        while (idx < text.Length && (text[idx] == ' ' || text[idx] == '\t' || text[idx] == '\r' || text[idx] == '\n')) idx++;
+        if (idx >= text.Length || text[idx] != '"') return null;
+        idx++;
+        int start = idx;
+        while (idx < text.Length && text[idx] != '"' && text[idx] != '\\') idx++;
+        if (idx < text.Length && text[idx] == '"') return text.Substring(start, idx - start);
+        return null;
+    }
+
     static string ReadKrUiLang(string preferencesPath) {
         try {
             if (!File.Exists(preferencesPath)) return "auto";
+            string txt = File.ReadAllText(preferencesPath, Encoding.UTF8);
+            string fast = ExtractJsonStringField(txt, "ui_lang");
+            if (fast == "ru" || fast == "en" || fast == "auto") return fast;
             var ser = new JavaScriptSerializer { MaxJsonLength = 32 * 1024 * 1024, RecursionLimit = 128 };
-            var root = ser.Deserialize<Dictionary<string, object>>(File.ReadAllText(preferencesPath, Encoding.UTF8));
+            var root = ser.Deserialize<Dictionary<string, object>>(txt);
             if (root == null) return "auto";
             object krObj;
             if (root.TryGetValue("kr", out krObj)) {
@@ -57,13 +78,18 @@ internal static class Launcher {
 
     static void SyncLocalStateLocale(string localStatePath, string preferencesPath) {
         try {
+            string txt = File.Exists(localStatePath) ? File.ReadAllText(localStatePath, Encoding.UTF8) : null;
+            string uiLang = ReadKrUiLang(preferencesPath);
+            string fastExisting = ExtractJsonStringField(txt, "app_locale");
+            string fastTarget = uiLang == "ru" ? "ru" : (uiLang == "en" ? "en-US" : DefaultAppLocale());
+            if (!string.IsNullOrEmpty(fastExisting)) {
+                if (uiLang == "auto" && fastExisting != "ru" && fastExisting != "en-US") return;
+                if (string.Equals(fastExisting, fastTarget, StringComparison.Ordinal)) return;
+            }
             var ser = new JavaScriptSerializer { MaxJsonLength = 32 * 1024 * 1024, RecursionLimit = 128 };
             Dictionary<string, object> root = null;
-            if (File.Exists(localStatePath)) {
-                string txt = File.ReadAllText(localStatePath, Encoding.UTF8);
-                if (!string.IsNullOrWhiteSpace(txt)) {
-                    root = ser.Deserialize<Dictionary<string, object>>(txt);
-                }
+            if (!string.IsNullOrWhiteSpace(txt)) {
+                root = ser.Deserialize<Dictionary<string, object>>(txt);
             }
             if (root == null) {
                 root = new Dictionary<string, object>();
@@ -79,15 +105,12 @@ internal static class Launcher {
                 object locObj;
                 if (intl.TryGetValue("app_locale", out locObj)) existing = locObj as string;
             }
-            string uiLang = ReadKrUiLang(preferencesPath);
             string target = null;
             if (uiLang == "ru") {
                 target = "ru";
             } else if (uiLang == "en") {
                 target = "en-US";
             } else {
-                // Auto mode: initialize missing locale from Windows UI language, or update if previously managed by KRbrowser ("ru"/"en-US").
-                // Preserve any other Chromium-selected locale (e.g. "de", "fr", "uk") chosen in chrome://settings/languages.
                 if (string.IsNullOrWhiteSpace(existing) || existing == "ru" || existing == "en-US") {
                     target = DefaultAppLocale();
                 }
@@ -161,9 +184,18 @@ internal static class Launcher {
             if (!Directory.Exists(profileDir)) return;
             string bm = Path.Combine(profileDir, "Bookmarks");
             string bak = Path.Combine(profileDir, "Bookmarks.bak");
-            string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
-            if (File.Exists(bm) && !IsBookmarksFileHealthy(bm)) {
+            string marker = Path.Combine(profileDir, ".kr-bm-ok");
+            if (File.Exists(bm)) {
+                var fi = new FileInfo(bm);
+                string sig = fi.Length.ToString() + ":" + fi.LastWriteTimeUtc.Ticks.ToString();
+                if (File.Exists(marker) && File.ReadAllText(marker, Encoding.UTF8) == sig) return;
+                if (IsBookmarksFileHealthy(bm)) {
+                    try { File.WriteAllText(marker, sig, new UTF8Encoding(false)); } catch { }
+                    return;
+                }
+                string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
                 File.Move(bm, Path.Combine(profileDir, "Bookmarks.corrupt-" + stamp + ".bak"));
+                try { if (File.Exists(marker)) File.Delete(marker); } catch { }
                 if (File.Exists(bak)) {
                     if (IsBookmarksFileHealthy(bak)) {
                         File.Copy(bak, bm, false);
@@ -171,9 +203,36 @@ internal static class Launcher {
                         File.Move(bak, Path.Combine(profileDir, "Bookmarks.bak.corrupt-" + stamp + ".bak"));
                     }
                 }
-            } else if (!File.Exists(bm) && File.Exists(bak) && !IsBookmarksFileHealthy(bak)) {
+            } else if (File.Exists(bak) && !IsBookmarksFileHealthy(bak)) {
+                string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
                 File.Move(bak, Path.Combine(profileDir, "Bookmarks.bak.corrupt-" + stamp + ".bak"));
             }
+        } catch { }
+    }
+
+    static void EnsureAppAcl(string app, string dataDir) {
+        string marker = Path.Combine(dataDir, ".kr-acl-ok");
+        try {
+            if (File.Exists(marker) && string.Equals(File.ReadAllText(marker, Encoding.UTF8), app, StringComparison.OrdinalIgnoreCase)) {
+                return;
+            }
+        } catch { }
+        var sid = new SecurityIdentifier("S-1-15-2-2");
+        var acl = Directory.GetAccessControl(app, AccessControlSections.Access);
+        var flagsForChildren = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
+        bool ready = false;
+        foreach (FileSystemAccessRule item in acl.GetAccessRules(true, true, typeof(SecurityIdentifier))) {
+            if (item.IdentityReference.Equals(sid) && item.AccessControlType == AccessControlType.Allow &&
+               (item.InheritanceFlags & flagsForChildren) == flagsForChildren &&
+               (item.FileSystemRights & FileSystemRights.ReadAndExecute) == FileSystemRights.ReadAndExecute) ready = true;
+        }
+        if (!ready) {
+            acl.AddAccessRule(new FileSystemAccessRule(sid, FileSystemRights.ReadAndExecute,
+                flagsForChildren, PropagationFlags.None, AccessControlType.Allow));
+            Directory.SetAccessControl(app, acl);
+        }
+        try {
+            if (Directory.Exists(dataDir)) File.WriteAllText(marker, app, new UTF8Encoding(false));
         } catch { }
     }
 
@@ -188,20 +247,6 @@ internal static class Launcher {
             // Same restricted AppContainer read/execute access as Chromium out/KR.
             if((File.GetAttributes(app) & FileAttributes.ReparsePoint)!=0)
                 throw new IOException(ru?"Папка Application должна быть обычным каталогом.":"Application must be a regular directory.");
-            var sid=new SecurityIdentifier("S-1-15-2-2");
-            var acl=Directory.GetAccessControl(app,AccessControlSections.Access);
-            var flagsForChildren=InheritanceFlags.ContainerInherit|InheritanceFlags.ObjectInherit;
-            bool ready=false;
-            foreach(FileSystemAccessRule item in acl.GetAccessRules(true,true,typeof(SecurityIdentifier))){
-                if(item.IdentityReference.Equals(sid)&&item.AccessControlType==AccessControlType.Allow&&
-                   (item.InheritanceFlags&flagsForChildren)==flagsForChildren&&
-                   (item.FileSystemRights&FileSystemRights.ReadAndExecute)==FileSystemRights.ReadAndExecute)ready=true;
-            }
-            if(!ready){
-                acl.AddAccessRule(new FileSystemAccessRule(sid,FileSystemRights.ReadAndExecute,
-                    flagsForChildren,PropagationFlags.None,AccessControlType.Allow));
-                Directory.SetAccessControl(app,acl);
-            }
             string data=Path.Combine(root,"Data");
             string preferences=Path.Combine(data,"Default","Preferences");
             string localState=Path.Combine(data,"Local State");
@@ -211,6 +256,7 @@ internal static class Launcher {
                 using(var file=new FileStream(preferences,FileMode.CreateNew,FileAccess.Write,FileShare.None))
                 using(var writer=new StreamWriter(file,new UTF8Encoding(false)))writer.Write(initial);
             }
+            EnsureAppAcl(app, data);
             if(!File.Exists(localState)){
                 Directory.CreateDirectory(data);
                 string initialLocal="{\"background_mode\":{\"enabled\":false},\"intl\":{\"app_locale\":\""+DefaultAppLocale()+"\"}}";

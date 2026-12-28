@@ -812,10 +812,20 @@
  // Lazy on-demand local 2K WebP astronomical textures bundled offline in resources.pak (planets.bin)
  // Keeps only the 1.1 MB compressed ArrayBuffer in RAM; decodes strictly the active world's textures
  // and immediately closes ImageBitmaps after WebGL upload (~64 MB CPU RAM saved!).
- let packBuf=null,packBase=0,packMap=null,packPromise=null
+ let packBuf=null,packBase=0,packMap=null,packPromise=null,packIdleTimer=0
  const texListeners=[]
+ function touchPack(){
+  clearTimeout(packIdleTimer)
+  packIdleTimer=setTimeout(()=>{
+   const atmoOpen=document.getElementById('krAtmoDlg')?.open
+   const ccOpen=document.documentElement.classList.contains('kr-cc-open')
+   if(!atmoOpen&&!ccOpen&&packBuf){
+    packBuf=null;packMap=null;packPromise=null
+   }
+  },20000)
+ }
  function ensurePack(){
-  if(packMap)return Promise.resolve(true)
+  if(packMap){touchPack();return Promise.resolve(true)}
   if(packPromise)return packPromise
   packPromise=new Promise((resolve,reject)=>{
    const xhr=new XMLHttpRequest()
@@ -831,19 +841,23 @@
      packBase=4+hdrLen
      packMap={}
      for(const e of meta)packMap[e.k]=e
+     touchPack()
      resolve(true)
     }catch(err){reject(err)}
    }
    xhr.onerror=()=>reject(new Error('xhr'))
    xhr.send()
-  }).catch(()=>false)
+  }).catch(()=>{packPromise=null;return false})
   return packPromise
  }
- async function decodeOneTex(key){
+ async function decodeOneTex(key,maxW,maxH){
   const ok=await ensurePack()
   if(!ok||!packMap||!packMap[key])return null
   const e=packMap[key]
   const blob=new Blob([new Uint8Array(packBuf,packBase+e.o,e.l)],{type:'image/webp'})
+  if(maxW&&maxH){
+   try{return await createImageBitmap(blob,{resizeWidth:maxW,resizeHeight:maxH,resizeQuality:'medium'})}catch{}
+  }
   return createImageBitmap(blob)
  }
  function keysForMode(mode){
@@ -854,7 +868,50 @@
   return null
  }
 
- function createGlPipeline(targetCanvas,preserveBuf){
+ // Per-world lazy shader compilation: splits the 8-world uber-shader into tiny
+ // ~100-line per-world programs compiled strictly on demand (cuts cold DirectX/ANGLE
+ // compile from ~5,500ms to ~40ms & lowers GPU register pressure with 0 visual diff).
+ const FS_PARTS = FS.split(/\n (?=\/\/ ===== WORLD \d:|void main\(\)\{)/)
+ const FS_COMMON = FS_PARTS[0]
+ const WORLD_CALLS = {
+  earth: 'renderEarth(uv,aspect,u_time,u_mouse,u_intensity,u_preview)',
+  mars: 'renderMars(uv,aspect,u_time,u_mouse,u_intensity,u_preview)',
+  saturn: 'renderSaturn(uv,aspect,u_time,u_mouse,u_intensity,u_preview)',
+  eclipse: 'renderEclipse(uv,aspect,u_time,u_mouse,u_intensity,u_preview)',
+  singularity: 'renderSingularity(uv,aspect,u_time,u_mouse,u_boost,u_intensity,u_preview)',
+  sun: 'renderSun(uv,aspect,u_time,u_mouse,u_intensity,u_preview)',
+  frozen: 'renderFrozen(uv,aspect,u_time,u_mouse,u_intensity)',
+  deep: 'renderDeep(uv,aspect,u_time,u_mouse,u_intensity)'
+ }
+ const WORLD_ORDER = ['earth','mars','saturn','eclipse','singularity','sun','frozen','deep']
+ const WORLD_GLSL = {}
+ for (let i = 0; i < WORLD_ORDER.length; i++) {
+  WORLD_GLSL[WORLD_ORDER[i]] = FS_PARTS[i + 1] || ''
+ }
+ function buildWorldFs(mode) {
+  const key = WORLD_CALLS[mode] ? mode : 'earth'
+  if (!WORLD_GLSL[key]) return FS
+  return FS_COMMON + '\n ' + WORLD_GLSL[key] + `
+ void main(){
+  vec2 uv=v_uv;
+  float aspect=u_res.x/max(u_res.y,1.0);
+  vec3 col=${WORLD_CALLS[key]};
+  if(u_preview<0.5){
+   vec2 sp=(uv-0.5)*vec2(aspect,1.0);
+   col+=seasonParticles(sp*0.82,u_season,u_time,u_intensity);
+   float leftScrim=smoothstep(0.60,0.05,uv.x)*0.20;
+   col*=(1.0-leftScrim);
+  }else if(u_preview<1.5){
+   float leftScrim=smoothstep(0.55,0.02,uv.x)*0.48;
+   col*=(1.0-leftScrim);
+  }
+  col=col/(vec3(1.0)+col*0.30);
+  col=pow(max(col,0.0),vec3(0.96));
+  gl_FragColor=vec4(col,1.0);
+ }`
+ }
+
+ function createGlPipeline(targetCanvas,preserveBuf,maxTexW,maxTexH){
   const opts={alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:!!preserveBuf,powerPreference:'low-power'}
   const g=targetCanvas.getContext('webgl2',opts)||targetCanvas.getContext('webgl',opts)
   if(!g)return null
@@ -863,15 +920,48 @@
    if(!g.getShaderParameter(s,g.COMPILE_STATUS)){g.deleteShader(s);return null}
    return s
   }
-  const vs=compile(g.VERTEX_SHADER,VS),fs=compile(g.FRAGMENT_SHADER,FS)
-  if(!vs||!fs)return null
-  const p=g.createProgram();g.attachShader(p,vs);g.attachShader(p,fs);g.linkProgram(p)
-  if(!g.getProgramParameter(p,g.LINK_STATUS)){g.deleteProgram(p);return null}
-  g.useProgram(p)
+  const vs=compile(g.VERTEX_SHADER,VS)
+  if(!vs)return null
   const buf=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,buf)
   g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),g.STATIC_DRAW)
-  const loc=g.getAttribLocation(p,'a_pos')
-  g.enableVertexAttribArray(loc);g.vertexAttribPointer(loc,2,g.FLOAT,false,0,0)
+
+  const progs=Object.create(null)
+  let activeProg=null
+  function getProg(mode){
+   const key=WORLD_CALLS[mode]?mode:'earth'
+   if(progs[key])return progs[key]
+   const fs=compile(g.FRAGMENT_SHADER,buildWorldFs(key))
+   if(!fs)return null
+   const p=g.createProgram();g.attachShader(p,vs);g.attachShader(p,fs);g.linkProgram(p)
+   g.deleteShader(fs)
+   if(!g.getProgramParameter(p,g.LINK_STATUS)){g.deleteProgram(p);return null}
+   g.useProgram(p)
+   const loc=g.getAttribLocation(p,'a_pos')
+   g.bindBuffer(g.ARRAY_BUFFER,buf)
+   g.enableVertexAttribArray(loc);g.vertexAttribPointer(loc,2,g.FLOAT,false,0,0)
+   const u0=g.getUniformLocation(p,'u_tex0')
+   const u1=g.getUniformLocation(p,'u_tex1')
+   const u2=g.getUniformLocation(p,'u_tex2')
+   const u3=g.getUniformLocation(p,'u_tex3')
+   if(u0)g.uniform1i(u0,0)
+   if(u1)g.uniform1i(u1,1)
+   if(u2)g.uniform1i(u2,2)
+   if(u3)g.uniform1i(u3,3)
+   const rec={
+    prog:p,loc,
+    uRes:g.getUniformLocation(p,'u_res'),
+    uTime:g.getUniformLocation(p,'u_time'),
+    uMouse:g.getUniformLocation(p,'u_mouse'),
+    uBoost:g.getUniformLocation(p,'u_boost'),
+    uSeason:g.getUniformLocation(p,'u_season'),
+    uInt:g.getUniformLocation(p,'u_intensity'),
+    uPreview:g.getUniformLocation(p,'u_preview'),
+    uHasTex:g.getUniformLocation(p,'u_hasTex')
+   }
+   progs[key]=rec
+   activeProg=rec
+   return rec
+  }
 
   const glTex={}
   const loadingTex=new Set()
@@ -885,7 +975,7 @@
   function requestTex(key,onLoaded){
    if(disposed||glTex[key]||loadingTex.has(key))return
    loadingTex.add(key)
-   decodeOneTex(key).then(bmp=>{
+   decodeOneTex(key,maxTexW,maxTexH).then(bmp=>{
     loadingTex.delete(key)
     if(!bmp)return
     if(disposed){try{bmp.close()}catch{};return}
@@ -917,6 +1007,10 @@
    }
   }
 
+  function evictAll(){
+   evictUnused(null)
+  }
+
   function bindForMode(mode,evict,onLoaded){
    const keys=keysForMode(mode)
    if(evict)evictUnused(keys)
@@ -935,50 +1029,71 @@
    return ready?1.0:0.0
   }
 
+  function draw(mode,w,h,tSec,mxv,myv,boostv,seasonv,intv,previewv,evict,onLoaded){
+   const rec=getProg(mode)
+   if(!rec)return 0.0
+   if(activeProg!==rec){
+    g.useProgram(rec.prog)
+    g.bindBuffer(g.ARRAY_BUFFER,buf)
+    g.enableVertexAttribArray(rec.loc);g.vertexAttribPointer(rec.loc,2,g.FLOAT,false,0,0)
+    activeProg=rec
+   }
+   const hasTex=bindForMode(mode,evict,onLoaded)
+   if(rec.uRes)g.uniform2f(rec.uRes,w,h)
+   if(rec.uTime)g.uniform1f(rec.uTime,tSec)
+   if(rec.uMouse)g.uniform2f(rec.uMouse,mxv,myv)
+   if(rec.uBoost)g.uniform1f(rec.uBoost,boostv)
+   if(rec.uSeason)g.uniform1f(rec.uSeason,seasonv)
+   if(rec.uInt)g.uniform1f(rec.uInt,intv)
+   if(rec.uPreview)g.uniform1f(rec.uPreview,previewv)
+   if(rec.uHasTex)g.uniform1f(rec.uHasTex,hasTex)
+   g.drawArrays(g.TRIANGLE_STRIP,0,4)
+   return hasTex
+  }
+
   function dispose(){
    if(disposed)return
    disposed=true
    for(const k of Object.keys(glTex)){try{g.deleteTexture(glTex[k])}catch{};delete glTex[k]}
+   for(const k of Object.keys(progs)){try{g.deleteProgram(progs[k].prog)}catch{};delete progs[k]}
+   try{g.deleteShader(vs)}catch{}
    try{g.deleteTexture(fallbackTex)}catch{}
    try{const ext=g.getExtension('WEBGL_lose_context');if(ext)ext.loseContext()}catch{}
   }
 
-  g.uniform1i(g.getUniformLocation(p,'u_tex0'),0)
-  g.uniform1i(g.getUniformLocation(p,'u_tex1'),1)
-  g.uniform1i(g.getUniformLocation(p,'u_tex2'),2)
-  g.uniform1i(g.getUniformLocation(p,'u_tex3'),3)
-
-  return {
-   gl:g,prog:p,bindForMode,dispose,
-   uRes:g.getUniformLocation(p,'u_res'),
-   uTime:g.getUniformLocation(p,'u_time'),
-   uMouse:g.getUniformLocation(p,'u_mouse'),
-   uBoost:g.getUniformLocation(p,'u_boost'),
-   uMode:g.getUniformLocation(p,'u_mode'),
-   uSeason:g.getUniformLocation(p,'u_season'),
-   uInt:g.getUniformLocation(p,'u_intensity'),
-   uPreview:g.getUniformLocation(p,'u_preview'),
-   uHasTex:g.getUniformLocation(p,'u_hasTex')
-  }
+  return {gl:g,draw,evictAll,dispose}
  }
 
- const mainPipe=createGlPipeline(canvas,false)
- const ctx2d=!mainPipe?canvas.getContext('2d'):null
+ let mainPipe=null,mainPipeInit=false,ctx2d=null
+ function ensureMainPipe(){
+  if(mainPipeInit)return mainPipe
+  mainPipeInit=true
+  mainPipe=createGlPipeline(canvas,false,0,0)
+  if(!mainPipe)ctx2d=canvas.getContext('2d')
+  else mainPipe.gl.viewport(0,0,canvas.width,canvas.height)
+  return mainPipe
+ }
 
  // Reusable offscreen WebGL renderer for Personalization hero & scene thumbnails (auto-disposed when idle)
- let thumbPipe=null,thumbCanvas=null,thumbDisposeTimer=0
+ // Uses 1024x512 resized textures (4x less VRAM/RAM than full 2K) + static thumbnail canvas cache.
+ let thumbPipe=null,thumbCanvas=null,thumbDisposeTimer=0,notifyTexTimer=0
+ const thumbCache=new Map()
  function scheduleThumbDispose(){
   clearTimeout(thumbDisposeTimer)
   thumbDisposeTimer=setTimeout(()=>{
    const atmoOpen=document.getElementById('krAtmoDlg')?.open
    const ccOpen=document.documentElement.classList.contains('kr-cc-open')
    if(!atmoOpen&&!ccOpen&&thumbPipe){
-    thumbPipe.dispose();thumbPipe=null;thumbCanvas=null
+    thumbPipe.dispose();thumbPipe=null;thumbCanvas=null;thumbCache.clear()
    }
   },2500)
  }
  function notifyTexReady(){
-  for(const fn of texListeners)try{fn('ready')}catch{}
+  clearTimeout(notifyTexTimer)
+  notifyTexTimer=setTimeout(()=>{
+   thumbCache.clear()
+   for(const fn of texListeners)try{fn('ready')}catch{}
+  },60)
  }
  function renderWorldSnapshot(targetCanvas,mode,previewType,tSec){
   const w=targetCanvas.width||320,h=targetCanvas.height||180
@@ -987,34 +1102,37 @@
    if(c2){c2.fillStyle='#080D15';c2.fillRect(0,0,w,h)}
    return
   }
+  const c2=targetCanvas.getContext('2d')
+  if(!c2)return
+  const isStaticThumb=(previewType??2.0)>=1.5
+  const cacheKey=isStaticThumb?(mode+':'+w+'x'+h):''
+  if(cacheKey&&thumbCache.has(cacheKey)){
+   c2.clearRect(0,0,w,h)
+   c2.drawImage(thumbCache.get(cacheKey),0,0,w,h)
+   return
+  }
   if(!thumbCanvas){
    thumbCanvas=document.createElement('canvas')
    thumbCanvas.width=640;thumbCanvas.height=360
-   thumbPipe=createGlPipeline(thumbCanvas,true)
+   thumbPipe=createGlPipeline(thumbCanvas,true,1024,512)
   }
   scheduleThumbDispose()
-  const c2=targetCanvas.getContext('2d')
-  if(!c2)return
   if(thumbPipe){
    const g=thumbPipe.gl
    if(thumbCanvas.width!==w||thumbCanvas.height!==h){
     thumbCanvas.width=w;thumbCanvas.height=h
     g.viewport(0,0,w,h)
    }
-   g.useProgram(thumbPipe.prog)
-   const hasTex=thumbPipe.bindForMode(mode,false,notifyTexReady)
-   g.uniform2f(thumbPipe.uRes,w,h)
-   g.uniform1f(thumbPipe.uTime,tSec||0)
-   g.uniform2f(thumbPipe.uMouse,0,0)
-   g.uniform1f(thumbPipe.uBoost,0)
-   g.uniform1f(thumbPipe.uMode,modeMap[mode]??0)
-   g.uniform1f(thumbPipe.uSeason,0)
-   g.uniform1f(thumbPipe.uInt,1.0)
-   g.uniform1f(thumbPipe.uPreview,previewType??2.0)
-   g.uniform1f(thumbPipe.uHasTex,hasTex)
-   g.drawArrays(g.TRIANGLE_STRIP,0,4)
+   const hasTex=thumbPipe.draw(mode,w,h,tSec||0,0,0,0,0,1.0,previewType??2.0,false,notifyTexReady)
    c2.clearRect(0,0,w,h)
    c2.drawImage(thumbCanvas,0,0,w,h)
+   const needsTex=!!keysForMode(mode)
+   if(cacheKey&&(!needsTex||hasTex>0.5)){
+    const snap=document.createElement('canvas')
+    snap.width=w;snap.height=h
+    const sc=snap.getContext('2d')
+    if(sc){sc.drawImage(thumbCanvas,0,0,w,h);thumbCache.set(cacheKey,snap)}
+   }
   }else{
    const gr=c2.createLinearGradient(0,0,w,h)
    gr.addColorStop(0,'#0A111B');gr.addColorStop(1,'#182B42')
@@ -1059,20 +1177,9 @@
    return
   }
   canvas.style.display='block'
-  if(mainPipe){
-   const g=mainPipe.gl
-   g.useProgram(mainPipe.prog)
-   const hasTex=mainPipe.bindForMode(cfg.mode,true,drawOnce)
-   g.uniform2f(mainPipe.uRes,canvas.width,canvas.height)
-   g.uniform1f(mainPipe.uTime,tSec)
-   g.uniform2f(mainPipe.uMouse,mx,my)
-   g.uniform1f(mainPipe.uBoost,boost)
-   g.uniform1f(mainPipe.uMode,modeMap[cfg.mode]??0)
-   g.uniform1f(mainPipe.uSeason,seasonMap[effectiveSeason()]??0)
-   g.uniform1f(mainPipe.uInt,intVal())
-   g.uniform1f(mainPipe.uPreview,0.0)
-   g.uniform1f(mainPipe.uHasTex,hasTex)
-   g.drawArrays(g.TRIANGLE_STRIP,0,4)
+  const pipe=ensureMainPipe()
+  if(pipe){
+   pipe.draw(cfg.mode,canvas.width,canvas.height,tSec,mx,my,boost,seasonMap[effectiveSeason()]??0,intVal(),0.0,true,drawOnce)
   }else if(ctx2d){
    const w=canvas.width,h=canvas.height
    const g=ctx2d.createRadialGradient(w*0.82,h*0.78,w*0.04,w*0.82,h*0.78,Math.max(w,h)*0.75)
@@ -1111,9 +1218,17 @@
   if(reduced||document.hidden||!winFocused){drawFrame(lastTime);return}
   raf=requestAnimationFrame(loop)
  }
+ let hiddenEvictTimer=0
  document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){if(raf){cancelAnimationFrame(raf);raf=0}}
-  else syncLoop()
+  clearTimeout(hiddenEvictTimer)
+  if(document.hidden){
+   if(raf){cancelAnimationFrame(raf);raf=0}
+   hiddenEvictTimer=setTimeout(()=>{
+    if(document.hidden&&mainPipe)mainPipe.evictAll()
+   },12000)
+  }else{
+   syncLoop()
+  }
  })
  window.addEventListener('blur',()=>{
   winFocused=false

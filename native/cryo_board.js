@@ -224,12 +224,20 @@
    try{chrome.send('krNetwork',[id,cmd])}catch{bootWait.delete(id);resolve(null)}
    setTimeout(()=>{if(bootWait.has(id)){bootWait.delete(id);resolve(null)}},10000)
   })
-  // Init Smart Layout immediately from user pref
-  bootCall({op:'kr-settings-read'}).then(r=>{
-   const mode=(r&&r.ok&&r.smartLayout)?r.smartLayout:'auto'
-   if(window.__krSmartLayoutInit)window.__krSmartLayoutInit(mode,!isEn)
-  })
-  // Quietly check update status after 1.8s (cached/throttled to 6h in C++ PrefService)
+  // Init Smart Layout immediately from cached localStorage, then sync from C++ prefs on idle
+  let cachedLayout='auto'
+  try{const v=localStorage.getItem('krSmartLayout');if(v==='auto'||v==='hint'||v==='off')cachedLayout=v}catch{}
+  if(window.__krSmartLayoutInit)window.__krSmartLayoutInit(cachedLayout,!isEn)
+  const syncPrefs=()=>{
+   bootCall({op:'kr-settings-read'}).then(r=>{
+    const mode=(r&&r.ok&&r.smartLayout)?r.smartLayout:'auto'
+    try{localStorage.setItem('krSmartLayout',mode)}catch{}
+    if(window.__krSmartLayoutInit)window.__krSmartLayoutInit(mode,!isEn)
+   })
+  }
+  if(typeof requestIdleCallback==='function')requestIdleCallback(syncPrefs,{timeout:600})
+  else setTimeout(syncPrefs,250)
+  // Quietly check update status after NTP settles (cached/throttled to 6h in C++ PrefService)
   setTimeout(async()=>{
    const u=await bootCall({op:'update-read'})
    if(u&&u.ok&&u.availableVersion){
@@ -243,6 +251,6 @@
      window.krSyncUpdatePill('')
     }
    }
-  },1800)
+  },4500)
  }
 })()

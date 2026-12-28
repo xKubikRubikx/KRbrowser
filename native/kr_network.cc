@@ -12,6 +12,7 @@
 #include "base/base_paths.h"
 #include "base/command_line.h"
 #include "base/files/file_path.h"
+#include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
@@ -218,10 +219,11 @@ class KrSession final : public base::SupportsUserData::Data {
  public:
   explicit KrSession(Profile* profile)
       : profile_(profile->GetWeakPtr()),
+        krnet_dir_(profile->GetPath().AppendASCII("KRNet")),
         pipe_(base::ThreadPool::CreateSequencedTaskRunner(
                   {base::MayBlock(), base::WithBaseSyncPrimitives(),
                    base::TaskPriority::USER_VISIBLE}),
-              profile->GetPath().AppendASCII("KRNet")) {}
+              krnet_dir_) {}
   ~KrSession() override = default;
   using Reply = base::OnceCallback<void(base::DictValue)>;
 
@@ -232,6 +234,53 @@ class KrSession final : public base::SupportsUserData::Data {
          *op != "put" && *op != "put-many" && *op != "subscribe" &&
          *op != "remove-sub" && *op != "ping" &&
          *op != "remove" && *op != "start" && *op != "stop")) {
+      std::move(reply).Run(Error("invalid-request"));
+      return;
+    }
+    const bool owns = OwnsProxy(profile_->GetPrefs());
+    // Fast lazy path: when VPN is inactive and KRNet.exe has not been spawned yet,
+    // answer status queries in <0.1ms without paying ~4.5s / ~65 MiB .NET startup.
+    if (!launched_ && !owns && *op == "status") {
+      base::DictValue idle;
+      idle.Set("ok", true);
+      idle.Set("running", false);
+      idle.Set("routed", false);
+      idle.Set("active", base::ListValue());
+      std::move(reply).Run(std::move(idle));
+      return;
+    }
+    if (!launched_ && !owns && *op == "list") {
+      base::ThreadPool::PostTaskAndReplyWithResult(
+          FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+          base::BindOnce([](base::FilePath dir) {
+            return base::DirectoryExists(dir) && !base::IsDirectoryEmpty(dir);
+          }, krnet_dir_),
+          base::BindOnce(&KrSession::OnLazyListChecked, weak_.GetWeakPtr(),
+                         command.Clone(), std::move(reply)));
+      return;
+    }
+    Enqueue(command, std::move(reply));
+  }
+
+ private:
+  void OnLazyListChecked(base::DictValue command, Reply reply, bool has_data) {
+    if (!profile_) return;
+    if (!has_data && !launched_ && !OwnsProxy(profile_->GetPrefs())) {
+      base::DictValue empty;
+      empty.Set("ok", true);
+      empty.Set("routed", false);
+      empty.Set("servers", base::ListValue());
+      empty.Set("subscriptions", base::ListValue());
+      std::move(reply).Run(std::move(empty));
+      return;
+    }
+    Enqueue(command, std::move(reply));
+  }
+
+  void Enqueue(const base::DictValue& command, Reply reply) {
+    if (!profile_) return;
+    const auto* op = command.FindString("op");
+    if (!op) {
       std::move(reply).Run(Error("invalid-request"));
       return;
     }
@@ -248,11 +297,11 @@ class KrSession final : public base::SupportsUserData::Data {
       std::move(reply).Run(Error("busy"));
       return;
     }
+    launched_ = true;
     queue_.push_back({*op, std::move(*encoded), std::move(reply)});
     Pump();
   }
 
- private:
   struct Pending {
     std::string op;
     std::string encoded;
@@ -312,7 +361,9 @@ class KrSession final : public base::SupportsUserData::Data {
   }
 
   base::WeakPtr<Profile> profile_;
+  base::FilePath krnet_dir_;
   base::SequenceBound<KrPipe> pipe_;
+  bool launched_ = false;
   bool busy_ = false;
   std::deque<Pending> queue_;
   base::WeakPtrFactory<KrSession> weak_{this};

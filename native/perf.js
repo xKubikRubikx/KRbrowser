@@ -55,5 +55,4 @@
    applyReduced(r.reduced)
    dlg.close()
   }
-  loadPerf(false)
  }

@@ -272,3 +272,29 @@ KR4. Изолированные прогоны work/kr4-final.cjs и work/kr4qa.
   - `KRbrowser-Setup-4.0.0-x64.exe` (266.9 MiB, `2241DB8E81B4FF94EE0FCF804BB4534D22FBB8E3F0958497CA1FD2A3D904F619`).
   - `dist/update-manifest.json`: обе подписи ECDSA P-256 (`KRUPDATE1` и `KRSETUP1`) созданы существующим ключом и верифицированы по `native/updater_pubkey.pem` (`okZip: true`, `okSetup: true`) — PASS.
 - Изолированное обновление `3.2.13 → 4.0.0` через `native/update-apply.ps1` на отдельном профиле (с проверкой ECDSA P-256, SHA-256, сохранности `Data`/закладок/VPN-файла/языка и запуском обновлённого `4.0.0`) — PASS.
+
+
+## 4.1.0 · Performance Edition (ветка `performance/4.1`, локальная проверка) · 28.12.2026
+
+- `node native/assemble.cjs --test` и `--apply`: чистая воспроизводимая реконструкция 149 файлов (включая `native/perf_opt.cjs`) — PASS.
+- Инкрементальная сборка 8 `.obj` + `obj/components/performance_manager/performance_manager.lib` (135 objs) + `grit`/`pak_util.py` (`resources.pak`) + линковка `out/KR/chrome.dll` — PASS (0 ошибок).
+- Полный честный A/B-стенд `native/perf-bench.cjs` (одинаковые условия, per-PID VRAM/GPU%, `windowsHide: true`, медиана по 3 прогонам) для `KRbrowser 4.0.0`, `KRbrowser 4.1.0` и `Google Chrome 159.0.8154.113` (подробная таблица в `PERFORMANCE_REPORT.md`):
+  - Холодный старт: `6035 мс → 1247 мс` (`-79.3%`, Chrome `530 мс`); повторный: `891 → 830 мс` (`-6.8%`).
+  - 1 вкладка NTP: RAM `685.2 → 636.7 МБ` (`-7.1%`), CPU `5.11% → 2.19%` (`-57.1%`), GPU `1.45% → 0.94%` (`-35.2%`), стабильные 100 FPS (`9.94 мс`).
+  - Персонализация открыта: RAM `692.0 → 629.2 МБ` (`-9.1%`), VRAM `194.9 → 157.0 МБ` (`-19.4%`), CPU `5.21% → 2.97%` (`-43.0%`), GPU `3.40% → 1.63%` (`-52.1%`).
+  - Планеты 3D WebGL (7 из 8 активных): GPU снизился на `33–39%` при 100 FPS.
+  - Видео 1080p: RAM `653.2 → 564.0 МБ` (`-13.7%`), CPU `10.35% → 1.05%` (`-89.9%`), VRAM `118.1 → 72.7 МБ` (`-38.4%`), пропущенные кадры `24 → 0`.
+  - Видео 4K: RAM `729.5 → 665.1 МБ` (`-8.8%`), CPU `1.48% → 0.78%` (`-47.3%`, вдвое ниже Chrome `2.03%`), VRAM `247.4 → 229.3 МБ` (`-7.3%`), пропущенные кадры `0`.
+  - Аудио + Media Hunter hover: RAM `537.9 → 507.2 МБ` (`-5.7%`), VRAM `83.8 → 56.1 МБ` (`-33.1%`), CPU `-18.3%`.
+  - Свёрнутый браузер: RAM `659.2 → 576.1 МБ` (`-12.6%`), VRAM `205.1 → 139.5 МБ` (`-32.0%`).
+  - Реальное восстановление 15 вкладок (`--restore-last-session` без CDP): RAM `543.8 → 389.6 МБ` (`-28.4%`), рендереры `14 → 7` (`-50.0%`).
+  - Рост чистого профиля за 12 с: `71.10 → 6.80 МБ` (`-90.4%`, Chrome `15.28 МБ`); остаточные процессы после закрытия: `0`.
+- Регрессионный и совместимостный прогон `4.1.0`:
+  - `node native/liquid-test.cjs native/src/out/KR/chrome.exe` — PASS (RU/EN, 14 разделов, 1280/425 px, миры, акценты).
+  - `node native/i18n-test.cjs` — PASS (EN 0 утечек кириллицы, RU, DE fallback, переключение и Local State).
+  - `node native/audio-hunter-test.cjs` — PASS (8/8: VK/okcdn DASH, автовосстановление фрагмента, DASH Template, HLS, DRM, прямой MP3 copy, FLAC → MP3).
+  - `node native/smoke.cjs` — PASS.
+  - `native/filters/browser-test.cjs`: косметическая и сетевая фильтрация Яндекса (`Yandex ad scope and organic results OK`) подтверждена.
+  - Изолированная миграция профиля `4.0.0 → 4.1.0` — PASS (сохранён `saturn`, `opacity: 75`, Memory Saver включён по умолчанию `enabled: true`, `KRNet.exe` на простое `0`, Smart Layout через `OnFocusChangedInPage` перевёл `ghbdtn ` → `привет `).
+  - Визуальное сравнение скриншотов `4.0.0` vs `4.1.0` (Земля, Сатурн, Персонализация) — пиксель в пиксель без отклонений.
+  - Локальная упаковка `release/KRbrowser-4.1.0-dev.zip` (`SHA-256: 904B44A146726186594810D287D83E239F884BB2DCDAB9B0E5D17C0337635666`) — PASS.
