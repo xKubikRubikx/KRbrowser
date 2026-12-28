@@ -1,13 +1,26 @@
 // KRbrowser Orbital Glass — New Tab Interactions, Crisp Cube Brand, Minimal Header & Dense Board Watch
 ;(()=>{
- // 1. Pointer specular light tracking on glass tiles & controls
- document.addEventListener('pointermove',e=>{
-  const t=e.target&&e.target.closest?e.target.closest('.tile,nav button'):null
-  if(!t)return
-  const r=t.getBoundingClientRect()
-  t.style.setProperty('--mx',((e.clientX-r.left)/Math.max(1,r.width)*100).toFixed(1)+'%')
-  t.style.setProperty('--my',((e.clientY-r.top)/Math.max(1,r.height)*100).toFixed(1)+'%')
- },{passive:true})
+ // 1. Pointer specular light tracking on glass tiles & controls (rAF-throttled + cached rect)
+ {
+  let specRaf=0,specEl=null,specRect=null,specX=0,specY=0
+  window.addEventListener('resize',()=>{specRect=null},{passive:true})
+  window.addEventListener('scroll',()=>{specRect=null},{passive:true})
+  document.addEventListener('pointermove',e=>{
+   const t=e.target&&e.target.closest?e.target.closest('.tile,nav button'):null
+   if(!t){specEl=null;specRect=null;return}
+   if(t!==specEl){specEl=t;specRect=null}
+   specX=e.clientX;specY=e.clientY
+   if(!specRaf){
+    specRaf=requestAnimationFrame(()=>{
+     specRaf=0
+     if(!specEl||!specEl.isConnected)return
+     if(!specRect)specRect=specEl.getBoundingClientRect()
+     specEl.style.setProperty('--mx',((specX-specRect.left)/Math.max(1,specRect.width)*100).toFixed(1)+'%')
+     specEl.style.setProperty('--my',((specY-specRect.top)/Math.max(1,specRect.height)*100).toFixed(1)+'%')
+    })
+   }
+  },{passive:true})
+ }
 
  // 2. Subtle warp transition on navigation
  const form=document.querySelector('form')

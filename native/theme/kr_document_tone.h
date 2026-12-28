@@ -6,5 +6,7 @@ namespace blink {
 class WebDocument;
 BLINK_EXPORT void SetKrDocumentTone(const WebDocument& document,
                                     int brightness, int contrast);
+BLINK_EXPORT void SetKrDocumentCosmetic(const WebDocument& document,
+                                        bool enabled);
 }  // namespace blink
 #endif  // THIRD_PARTY_BLINK_PUBLIC_WEB_KR_DOCUMENT_TONE_H_

@@ -1,23 +1,23 @@
-# KRbrowser 4.1.0 Performance Edition · Локальная тестовая сборка (28 декабря 2026, ветка `performance/4.1`)
+# KRbrowser 4.1.0 Performance Edition · Локальная тестовая сборка (29 декабря 2026, ветка `performance/4.1`, Round 2)
 
 - **НЕ опубликовано на GitHub и НЕ заменена установленная у владельца версия** (ожидает проверки Димы).
-- Рабочая локальная сборка 4.1.0: `release/KRbrowser-4.1.0-dev/KRbrowser.exe` и `release/KRbrowser-4.1.0-dev.zip` (`SHA-256: 904B44A146726186594810D287D83E239F884BB2DCDAB9B0E5D17C0337635666`). Базовая `4.0.0` (`release/KRbrowser-4.0.0-dev`) сохранена нетронутой.
-- Полный сравнительный отчёт с реальными замерами (`4.0.0` vs `4.1.0` vs `Google Chrome 159`) и анализом `args.gn`/PGO/ThinLTO: `PERFORMANCE_REPORT.md`.
-- Основные изменения (100% сохранение утверждённого дизайна Dark Liquid Matte, песочницы, Site Isolation, TLS, Privacy Shield, KRShield, VPN/Kill Switch, Media Hunter, Suno и локализации):
-  - **Нативный генератор `native/perf_opt.cjs`** (зарегистрирован в `native/assemble.cjs` и `native/files.json`):
-    - Включён Chromium Memory Saver по умолчанию (`kMemorySaverModeState = kEnabled`, Balanced).
-    - Адаптивное масштабирование таймаута усыпления в `MemorySaverModePolicy::GetTimeBeforeDiscardForCurrentMode()` по свободной RAM и числу открытых вкладок (строго через `DiscardReason::PROACTIVE`, защищая звук/звонки/загрузки/формы/закреплённые вкладки и исключения).
-    - Ленивое восстановление больших сессий (`BackgroundTabLoadingPolicy`: `kMinTabsToLoad=1`, `kMaxTabsToLoad=3`, `kMaxSimultaneousTabLoads=2`, `kDesiredAmountOfFreeMemoryMb=1024`) — на реальном восстановлении 15 вкладок RAM `-28.4%` (`543.8 → 389.6 МБ`), рендереров `-50%` (`14 → 7`).
-    - Отключена фоновая загрузка не-security Google-компонентов в `component_updater/registration.cc` (сохранены Widevine, CRLSet, PKIMetadata, SSLErrorAssistant, FileTypePolicies, SafetyTips, CrowdDeny, SubresourceFilter) — рост чистого профиля за 12 с упал на `-90.4%` (`71.1 → 6.8 МБ`).
-  - **Холодный старт (`6035 → 1247 мс`, `-79.3%`) и GPU (`-35–52%`)**:
-    - `native/singularity_bg.js`: разбиение 800-строчного WebGL убер-шейдера на 8 ленивых попланетных шейдеров с инициализацией на первом кадре (0 визуальных отличий), `1024×512` текстуры превью, кэш статичных миниатюр, дебаунс `notifyTexReady`, выгрузка текстур скрытых вкладок через 12 с и освобождение `packBuf` через 20 с.
-    - `native/control_center.js`: исправлен 100-Гц рендер `paintHero` (строгий лимит 30 FPS + пауза на `blur`/`hidden`), перерисовка canvas на месте вместо 4× пересборки DOM.
-    - `native/kr_network.cc`: ленивый запуск `KRNet.exe` (при выключенном VPN `status` отвечает мгновенно без поднятия 35-МБ .NET процесса; при включении VPN или наличии данных в `KRNet` работает штатно).
-    - `native/Launcher.cs`: кэш-маркеры `.kr-acl-ok`, `.kr-bm-ok` и быстрая проверка локали без загрузки `JavaScriptSerializer`.
-  - **Media Hunter и инъекции (`native/media_dlp.h`, `native/media_overlay.js`, `native/smart_layout.js`, `native/filters/cosmetic-browser.inc`)**:
-    - Событийная инъекция Smart Layout через `OnFocusChangedInPage` + ленивые словари.
-    - Однократная инъекция `media_overlay.js` по `WeakDocumentPtr`, дебаунс `PushMediaFeed` (`120 мс`) с дедупликацией JSON, кэш `cachedAudioCandidates`/`cachedStreamHosts`, fast-path `activeRect` + 65 мс троттлинг в `onMove`.
-    - Убран избыточный `NotifyPreferencesChanged()` на каждой навигации в `KrCosmetics::PrimaryPageChanged`.
+- Рабочая локальная сборка 4.1.0: `release/KRbrowser-4.1.0-dev/KRbrowser.exe` и `release/KRbrowser-4.1.0-dev.zip` (`SHA-256: C6D557FB9FD632BCD1DFA393920D3113DC183647506112127F1A89FB78D9AAE7`). Базовая `4.0.0` (`release/KRbrowser-4.0.0-dev`) сохранена нетронутой.
+- Полный сравнительный отчёт (`4.0.0` / `первоначальная 4.1.0` / `доработанная 4.1.0` / `Google Chrome 159`) и по-процессный аудит 50 вкладок: `PERFORMANCE_REPORT.md`.
+- **Ключевые результаты Round 2 (100% сохранение утверждённого дизайна Dark Liquid Matte, песочницы, Site Isolation, TLS, Privacy Shield, KRShield, VPN/Kill Switch, Media Hunter/VK/Suno, локализации, перевода, доступности и озвучивания):**
+  - **50 вкладок RAM:** `2455.7 МБ` (4.0.0) / `2479.9 МБ` (R1) → **`1984.7 МБ`** (залп, `-19.2%`, в пределах `+3.6%` от Chrome `1915.5 МБ`) и **`1724.2 МБ`** в установившемся режиме (`-10.3%` легче Chrome `1922.7 МБ`!).
+  - **10 / 30 вкладок RAM:** **`757.0 МБ`** (`-15.3%`) и **`1364.0 МБ`** (`-19.3%`, паритет с Chrome `1353.8 МБ`).
+  - **После закрытия 40 вкладок:** `1306.1 МБ` (4.0.0) / `1222.6 МБ` (R1) → **`745.7 МБ` / 19 процессов** (`-42.9%`, легче Chrome `762.6 МБ` / 23 процесса!).
+  - **Тёплый старт `chrome.exe`:** `891 → 554 мс` (`-37.8%`); холодный: `6035 → 1491 мс` (`-75.3%`); реальный `KRbrowser.exe`: `657 мс` холод. / `623 мс` тёпл., `0` остаточных процессов.
+  - **Персонализация:** `692.0 → 535.4 МБ`, CPU `5.21% → 0.68%` (`-86.9%`). **Аудио + Media Hunter:** `392.8 МБ / 0.49% CPU` (легче Chrome). **4K видео:** `581.6 МБ`, `0.58% CPU`, `0` dropped frames.
+- **Основные архитектурные изменения (Round 1 + Round 2):**
+  - **Zero-RAM Blink-native косметический фильтр KRShield** (`native/filters/cosmetic.cjs`, `native/filters/cosmetic-renderer.inc`, `native/theme/kr_document_tone.h`, `third_party/blink/renderer/core/css/kr_cosmetic_data.inc` + `style_resolver.cc`): 12 805 `#id`/`.class` переведены из per-document 190-КБ `InsertStyleSheet` (`+5.3 МБ`/рендерер) в общие read-only `.rodata` `std::array` таблицы + `base::span` O(log N) хук в `StyleResolver::MatchAllRules` (`0 байт` приватной кучи на вкладку).
+  - **Отключение `fieldtrial_testing_config.json` без флага** (`native/perf_opt.cjs` → `components/variations/service/variations_field_trial_creator.cc`): приведено к поведению официального Chrome; устранило утечку 10 закрытых рендереров `TransientKeepAlivePolicy` (`-360 МБ`) и canary-оверхед (`-148 МБ`).
+  - **Событийный `KrVideoTranslate`** (`native/vot.h`): убрано создание `ISOLATED_WORLD_ID_CHROME_INTERNAL` V8-контекста на обычных текстовых страницах (`DidFinishLoad` только для `IsVideoHost`, остальные — по `MediaStartedPlaying(has_video)`).
+  - **Возвращены функциональные компоненты Chromium** (`native/perf_opt.cjs` → `component_updater/registration.cc`): `ScreenAI`, `TranslateKit` (+ языковые пакеты) и `WasmTtsEngine` сохранены (on-demand), профиль `14.14 МБ` (меньше Chrome `15.28 МБ`).
+  - **Memory Saver по умолчанию + адаптивный таймаут + ленивое восстановление сессий** (`native/perf_opt.cjs`).
+  - **WebGL Round 2** (`native/singularity_bg.js`, `native/control_center.js`): timer-paced VSync без 100-Гц rAF busy-polling, запрет инициализации WebGL на скрытых NTP, один активный `WebGLProgram` на `mainPipe`, полное освобождение контекста (`WEBGL_lose_context` + `1×1` canvas) через 8 с скрытия / `pagehide` / `minimal` / custom bg.
+  - **Кэширование `cc::PaintShader` в нативном Views UI** (`native/matte.patch` — `location_bar_view.cc`, `horizontal_tab_style_views.cc`, `vertical_tab_style_views.cc`) с 0 визуальных отличий.
+  - **Media Hunter & скрипты** (`native/kr_media.cc` zero-alloc fast-reject, `native/media_overlay.js` динамические `scroll`/`resize` listeners + кэш `videoEls`/`audioEls`, `native/cryo_board.js` rAF-throttle + кэш rect, `native/media_dlp.h` `OnFocusChangedInPage` + `WeakDocumentPtr` + `120 мс` дебаунс, `native/kr_network.cc` ленивый `KRNet.exe`, `native/Launcher.cs` кэш-маркеры).
 - Постоянный стенд A/B-замеров: `native/perf-bench.cjs`.
 
 ---

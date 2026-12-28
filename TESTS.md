@@ -298,3 +298,23 @@ KR4. Изолированные прогоны work/kr4-final.cjs и work/kr4qa.
   - Изолированная миграция профиля `4.0.0 → 4.1.0` — PASS (сохранён `saturn`, `opacity: 75`, Memory Saver включён по умолчанию `enabled: true`, `KRNet.exe` на простое `0`, Smart Layout через `OnFocusChangedInPage` перевёл `ghbdtn ` → `привет `).
   - Визуальное сравнение скриншотов `4.0.0` vs `4.1.0` (Земля, Сатурн, Персонализация) — пиксель в пиксель без отклонений.
   - Локальная упаковка `release/KRbrowser-4.1.0-dev.zip` (`SHA-256: 904B44A146726186594810D287D83E239F884BB2DCDAB9B0E5D17C0337635666`) — PASS.
+
+## 4.1.0 · Performance Edition · Round 2 (ветка `performance/4.1`, финальная локальная проверка) · 29.12.2026
+
+- `node native/assemble.cjs --test` и `--apply`: чистая воспроизводимая реконструкция 152 файлов (включая `variations_field_trial_creator.cc`, `style_resolver.cc`, `kr_cosmetic_data.inc`) — PASS.
+- Единая инкрементальная сборка 9 изменённых `.obj` + 3 `.lib` (`renderer.lib`, `service.lib`, `core_hot.lib`) + `grit`/`pak_util.py` (`resources.pak`) + линковка `out/KR/chrome.dll` (`14.4 с`) — PASS (0 ошибок).
+- Полный сравнительный прогон `node native/perf-bench.cjs --label kr410-r2 --exe native/src/out/KR/chrome.exe --kr --planets`:
+  - Холодный / тёплый старт: `1491 мс` (`-75.3%` vs 4.0.0) / `554 мс` (`-37.8%` vs 4.0.0; Chrome `454 мс`).
+  - RAM: 1 вкладка `557.4 МБ` (`11` проц.), 10 вкладок `757.0 МБ` (`19` проц.), 30 вкладок `1364.0 МБ` (`39` проц., `+0.8%` к Chrome), 50 вкладок `1984.7 МБ` (`59` проц., `-19.2%` vs 4.0.0 / `-20.0%` vs R1, `+3.6%` к Chrome `1915.5 МБ`), после закрытия 40 вкладок `745.7 МБ` (`19` проц., `-42.9%` vs 4.0.0, на `16.9 МБ` легче Chrome `762.6 МБ`).
+  - По-процессная разбивка 50 вкладок (10 с установившийся режим): итог **`1724.2 МБ`** (Browser `94.8`, Renderer×54 `1129.7` / `20.9 МБ` на процесс, Network `17.7`, Utility `9.1`, GPU `469.1`) — на **`198.5 МБ` (`-10.3%`) легче Chrome (`1922.7 МБ`)**!
+  - Персонализация: `535.4 МБ` / `0.68% CPU` (`-86.9% CPU`). Deep Space GPU: `1.38%` (регрессия R1 устранена). Minimal: `0% CPU / 0% GPU`.
+  - Видео 1080p: `461.7 МБ` (легче Chrome `489.6 МБ`); Видео 4K: `581.6 МБ`, `0.58% CPU`, `0` dropped frames.
+  - Аудио + Media Hunter hover: `392.8 МБ`, `0.49% CPU`, `0% GPU` (легче Chrome `473.0 МБ / 0.97% CPU`).
+  - Профиль за 12 с: `14.14 МБ` (меньше Chrome `15.28 МБ` при возвращённых `ScreenAI`, `TranslateKit` и `WasmTtsEngine`). Clean exit: `0` процессов.
+- Реальный запуск через настоящий `release/KRbrowser-4.1.0-dev/KRbrowser.exe` (3 холодных + 3 тёплых запуска vs `4.0.0`): медиана `657 мс` холод. / `623 мс` тёпл. (против `690 / 603 мс` у 4.0.0), `0` остаточных процессов во всех прогонах.
+- Регрессионные тесты (100% PASS):
+  - `node native/liquid-test.cjs native/src/out/KR/chrome.exe` — PASS (RU + EN, 14 разделов, 1280/425 px, миры, акценты).
+  - `node native/filters/browser-test.cjs` — PASS (Zero-RAM Blink-native cosmetic filter: статика, динамический DOM, Yandex, органика, переключение Shield off/on, сеть, счётчики, исключения, custom rules).
+  - `node native/audio-hunter-test.cjs` — PASS (8/8).
+  - `node native/smoke.cjs` — PASS.
+- Локальная упаковка `release/KRbrowser-4.1.0-dev` и `release/KRbrowser-4.1.0-dev.zip` (`SHA-256: C6D557FB9FD632BCD1DFA393920D3113DC183647506112127F1A89FB78D9AAE7`, `327.3 МиБ`) — PASS.

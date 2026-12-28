@@ -1,5 +1,6 @@
-// KRbrowser 4.1.0 Performance Edition — Native Chromium RAM, Lazy Restore & Component Bloat Optimizations
+// KRbrowser 4.1.0 Performance Edition — Native Chromium RAM, Lazy Restore & Lifecycle Optimizations
 // Keeps 100% of security (sandbox, Site Isolation, TLS, CRLSet, PKIMetadata, Widevine, SafetyTips, CrowdDeny),
+// accessibility/translation/TTS components (ScreenAI, TranslateKit, WasmTtsEngine),
 // all visual design, hardware acceleration, and user-configurable Memory Saver settings.
 const fs = require('node:fs'), path = require('node:path')
 const root = path.join(__dirname, 'src')
@@ -105,16 +106,32 @@ edit('chrome/browser/performance_manager/policies/background_tab_loading_policy.
  ]
 ])
 
-// 4. Stop downloading non-security Google AI / Shopping / TranslateKit / HeadSuggest / ScreenAI
-//    components (~65 MiB disk bloat & background network chatter on fresh profiles).
-//    PRESERVES 100% of security & media components: WidevineCdm, CRLSet, PKIMetadata,
-//    SSLErrorAssistant, FileTypePolicies, SafetyTips, CrowdDeny, SubresourceFilter, ZxcvbnData.
+// 4. Match production Google Chrome behavior: do NOT silently enable Chromium CQ waterfall
+//    experimental studies from fieldtrial_testing_config.json (which in non-official builds
+//    enables TransientKeepAlivePolicy keeping 10 closed-tab renderers alive for 23s / ~360 MiB
+//    and experimental allocator/renderer studies adding ~2.7 MiB per renderer!).
+//    Explicit --enable-field-trial-testing-config still works for testing.
+edit('components/variations/service/variations_field_trial_creator.cc', [
+ [
+  `#if BUILDFLAG(FIELDTRIAL_TESTING_ENABLED)
+  if (ShouldUseFieldTrialTestingConfig(command_line)) {`,
+  `#if BUILDFLAG(FIELDTRIAL_TESTING_ENABLED)
+  if (command_line->HasSwitch(switches::kEnableFieldTrialTestingConfig) &&
+      ShouldUseFieldTrialTestingConfig(command_line)) {`
+ ]
+])
+
+// 5. Omit ONLY non-security Google cloud-suggest / shopping / AI bloat downloads.
+//    PRESERVES 100% of security, media, accessibility, translation & TTS components:
+//    WidevineCdm, CRLSet, PKIMetadata, SSLErrorAssistant, FileTypePolicies, SafetyTips,
+//    CrowdDeny, SubresourceFilter, ZxcvbnData, ScreenAI (already on-demand),
+//    TranslateKit (already on-demand), and WasmTtsEngine (Read Aloud / TTS).
 edit('chrome/browser/component_updater/registration.cc', [
  [
   `  RegisterOnDeviceHeadSuggestComponent(
       cus, g_browser_process->GetApplicationLocale());
   RegisterOptimizationHintsComponent(cus);`,
-  `  // KRbrowser 4.1: omit non-security Google suggestion & optimization-hints downloads.`
+  `  // KRbrowser 4.1: omit Google cloud suggestion & optimization-hints downloads.`
  ],
  [
   '  RegisterActorSafetyListsComponent(cus, base::OnceClosure());',
@@ -125,35 +142,16 @@ edit('chrome/browser/component_updater/registration.cc', [
   '  // KRbrowser 4.1: omit Google Indigo download.'
  ],
  [
-  `#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
-  ManageScreenAIComponentRegistration(cus, g_browser_process->local_state());
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
-
-  RegisterCommerceHeuristicsComponent(cus);
-
-#if BUILDFLAG(ENABLE_ON_DEVICE_TRANSLATION)
-  // TODO(crbug.com/364795294): Support other platforms.
-  RegisterTranslateKitComponent(cus, g_browser_process->local_state(),
-                                /*force_install=*/false,
-                                /*registered_callback=*/base::OnceClosure(),
-                                /*on_ready_callback=*/base::DoNothing());
-  RegisterTranslateKitLanguagePackComponentsForUpdate(
-      cus, g_browser_process->local_state());
-  RegisterTranslateKitLanguagePackComponentsForAutoDownload(
-      cus, g_browser_process->local_state());
-#endif  // BUILDFLAG(ENABLE_ON_DEVICE_TRANSLATION)
-
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \\
+  '  RegisterCommerceHeuristicsComponent(cus);',
+  '  // KRbrowser 4.1: omit Google CommerceHeuristics shopping download.'
+ ],
+ [
+  `#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \\
     BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
   RegisterAmountExtractionHeuristicRegexesComponent(cus);
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-        // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-  RegisterWasmTtsEngineComponent(cus, g_browser_process->local_state());
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)`,
-  `  // KRbrowser 4.1: omit non-security Google ScreenAI, CommerceHeuristics,
-  // TranslateKit, AmountExtraction, and WasmTtsEngine background downloads.`
+        // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)`,
+  `  // KRbrowser 4.1: omit Google AmountExtraction shopping regex download.`
  ],
  [
   `    ManageAIEmbeddingsComponentRegistration(cus,

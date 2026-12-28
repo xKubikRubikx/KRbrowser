@@ -107,11 +107,14 @@
   {id:'about',ru:'О KRbrowser',en:'About KRbrowser',kw:'о браузере версия обновление лицензия chromium открытый код аудит google about version update license'}
  ]
 
- let root=null,navEl=null,bodyEl=null,statusEl=null,searchEl=null,heroRaf=0,ccFocused=true
+ let root=null,navEl=null,bodyEl=null,statusEl=null,searchEl=null,heroRaf=0,heroTimer=0,ccFocused=true
  let resumeHeroFn=null,repaintPersCanvases=null
  let activeCat='appearance',query='',state={},vpnInfo={status:null,count:0,subs:0},perfState=null,updState=null
 
- function stopHeroAnim(){if(heroRaf){cancelAnimationFrame(heroRaf);heroRaf=0}}
+ function stopHeroAnim(){
+  if(heroRaf){cancelAnimationFrame(heroRaf);heroRaf=0}
+  if(heroTimer){clearTimeout(heroTimer);heroTimer=0}
+ }
  window.addEventListener('blur',()=>{ccFocused=false;stopHeroAnim()})
  window.addEventListener('focus',()=>{ccFocused=true;if(resumeHeroFn)resumeHeroFn()})
  document.addEventListener('visibilitychange',()=>{
@@ -344,19 +347,21 @@
     }
    }
 
-   // Live hero preview render loop (capped strictly at ~30 FPS, pauses when hidden/blurred/closed)
+   // Live hero preview render loop (timer-paced ~30 FPS VSync — avoids 100Hz rAF busy-polling)
    let heroT=0,heroLast=performance.now()
    function paintHero(now){
     heroRaf=0
     if(!root||root.hidden||activeCat!=='appearance'||customBgUrl||document.hidden||!ccFocused)return
     const c=atmo?atmo.get():cfg
     if(reduceMotion()||c.noAnim||c.mode==='minimal')return
-    if(now-heroLast>=33){
-     heroT+=Math.min(0.1,(now-heroLast)*0.001)
-     heroLast=now
-     atmo&&atmo.renderPreview&&atmo.renderPreview(heroCanvas,c.mode,1.0,heroT)
-    }
-    heroRaf=requestAnimationFrame(paintHero)
+    heroT+=Math.min(0.1,(now-heroLast)*0.001)
+    heroLast=now
+    atmo&&atmo.renderPreview&&atmo.renderPreview(heroCanvas,c.mode,1.0,heroT)
+    heroTimer=setTimeout(()=>{
+     heroTimer=0
+     if(!root||root.hidden||activeCat!=='appearance'||customBgUrl||document.hidden||!ccFocused)return
+     heroRaf=requestAnimationFrame(paintHero)
+    },28)
    }
    resumeHeroFn=()=>{
     stopHeroAnim()

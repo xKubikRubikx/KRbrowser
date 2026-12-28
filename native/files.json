@@ -129,7 +129,9 @@
     "components/performance_manager/user_tuning/prefs.cc",
     "chrome/browser/performance_manager/policies/memory_saver_mode_policy.cc",
     "chrome/browser/performance_manager/policies/background_tab_loading_policy.h",
-    "chrome/browser/component_updater/registration.cc"
+    "chrome/browser/component_updater/registration.cc",
+    "components/variations/service/variations_field_trial_creator.cc",
+    "third_party/blink/renderer/core/css/resolver/style_resolver.cc"
   ],
   "added": [
     "chrome/browser/profiles/kr_theme.h",
@@ -151,6 +153,7 @@
     "third_party/blink/renderer/platform/graphics/kr_tone.h",
     "chrome/browser/download/kr_background.h",
     "third_party/blink/renderer/core/frame/kr_privacy.h",
+    "third_party/blink/renderer/core/css/kr_cosmetic_data.inc",
     "components/content_settings/browser/kr_document_protection.h"
   ]
 }

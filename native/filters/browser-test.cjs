@@ -79,7 +79,7 @@ const server=http.createServer((req,res)=>{
   console.log('Yandex ad scope and organic results OK')
   const board=await context.newPage()
   await board.goto('chrome://new-tab-page-third-party/')
-  await board.click('#krMenuToggle');await board.click('#krShieldOpen')
+  await board.click('#krMenuToggle',{modifiers:['Shift']});await board.click('#krShieldOpen')
   const dialog=board.locator('#krShield')
   const fields=dialog.locator('textarea')
   const save=async()=>{

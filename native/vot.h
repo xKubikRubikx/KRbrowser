@@ -36,8 +36,21 @@ class KrVideoTranslate final : public content::WebContentsObserver,
     return url.DomainIs("mymemory.translated.net");
   }
 
+  static bool IsVideoHost(const GURL& url) {
+    if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS()) return false;
+    static constexpr const char* kHosts[] = {
+        "youtube.com", "youtu.be", "rutube.ru", "vk.com", "vk.ru", "vkvideo.ru",
+        "twitch.tv", "vimeo.com", "dailymotion.com", "dzen.ru", "ok.ru",
+        "bilibili.com", "kick.com", "coub.com", "tiktok.com"
+    };
+    for (const char* host : kHosts) {
+      if (url.DomainIs(host)) return true;
+    }
+    return false;
+  }
+
   void DidFinishLoad(content::RenderFrameHost* frame, const GURL& url) override {
-    if (frame == web_contents()->GetPrimaryMainFrame() && url.SchemeIsHTTPOrHTTPS())
+    if (frame == web_contents()->GetPrimaryMainFrame() && IsVideoHost(url))
       ScheduleDetect();
   }
   void MediaStartedPlaying(const MediaPlayerInfo& info, const content::MediaPlayerId&) override {
@@ -46,8 +59,6 @@ class KrVideoTranslate final : public content::WebContentsObserver,
   void PrimaryPageChanged(content::Page&) override {
     ResetState();
     callbacks_.Notify();
-    if (web_contents() && web_contents()->GetLastCommittedURL().SchemeIsHTTPOrHTTPS())
-      ScheduleDetect();
   }
   void WebContentsDestroyed() override { ResetState(); }
 

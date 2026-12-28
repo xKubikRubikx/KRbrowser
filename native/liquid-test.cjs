@@ -22,6 +22,7 @@ async function inspect(lang) {
     await page.waitForFunction(() => window.krAtmosphere && window.krOpenControlCenter)
     assert.equal(await page.evaluate(() => document.documentElement.lang), lang)
     const dismiss = page.locator('#krAutoImportDismiss')
+    await dismiss.waitFor({ state: 'visible', timeout: 1500 }).catch(() => {})
     if (await dismiss.isVisible()) await dismiss.click()
     await page.evaluate(() => krAtmosphere.set({mode:'saturn', autoAccent:true, noAnim:true}))
     const dock = page.locator('#krWorldDock')

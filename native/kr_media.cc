@@ -45,8 +45,38 @@ void KrMedia::ResourceLoadComplete(content::RenderFrameHost* frame,
                           const content::GlobalRequestID&,
                           const GURL&,
                           const blink::mojom::ResourceLoadInfo& info) {
+  // Fast zero-allocation reject for ~99.5% of subresources (HTML, CSS, JS, images, fonts, XHR)
+  // before allocating any lowercase strings or inspecting query parameters.
+  if (!frame || info.net_error != 0 ||
+      (info.http_status_code != 200 && info.http_status_code != 206) ||
+      info.method != "GET") {
+    return;
+  }
   const auto& url = info.final_url;
-  const auto mime = base::ToLowerASCII(info.mime_type);
+  if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS() || url.has_username() ||
+      url.has_password() || url.spec().size() > 16384 ||
+      !frame->IsActive() || !frame->GetPage().IsPrimary()) {
+    return;
+  }
+  const std::string_view raw_mime = info.mime_type;
+  const bool maybe_media_mime =
+      base::StartsWith(raw_mime, "video/", base::CompareCase::INSENSITIVE_ASCII) ||
+      base::StartsWith(raw_mime, "audio/", base::CompareCase::INSENSITIVE_ASCII) ||
+      base::EqualsCaseInsensitiveASCII(raw_mime, "application/vnd.apple.mpegurl") ||
+      base::EqualsCaseInsensitiveASCII(raw_mime, "application/x-mpegurl") ||
+      base::EqualsCaseInsensitiveASCII(raw_mime, "application/dash+xml");
+  const bool maybe_octet =
+      raw_mime.empty() ||
+      base::EqualsCaseInsensitiveASCII(raw_mime, "application/octet-stream") ||
+      base::EqualsCaseInsensitiveASCII(raw_mime, "binary/octet-stream");
+  if (!maybe_media_mime && !maybe_octet) {
+    const std::string_view raw_path = url.path();
+    if (!base::EndsWith(raw_path, ".m3u8", base::CompareCase::INSENSITIVE_ASCII) &&
+        !base::EndsWith(raw_path, ".mpd", base::CompareCase::INSENSITIVE_ASCII)) {
+      return;
+    }
+  }
+  const auto mime = base::ToLowerASCII(raw_mime);
   const auto suffix = base::ToLowerASCII(url.path());
   std::string stream;
   if (mime == "application/vnd.apple.mpegurl" ||
@@ -67,9 +97,7 @@ void KrMedia::ResourceLoadComplete(content::RenderFrameHost* frame,
                    mime == "audio/flac" || mime == "audio/x-flac" ||
                    mime == "audio/aac" || mime == "audio/x-aac" ||
                    mime == "audio/webm");
-  if (stream.empty() && !is_video && !is_audio &&
-      (mime.empty() || mime == "application/octet-stream" ||
-       mime == "binary/octet-stream")) {
+  if (stream.empty() && !is_video && !is_audio && maybe_octet) {
     if (suffix.ends_with(".mp3")) {
       resolved_mime = "audio/mpeg";
       is_audio = true;
@@ -90,10 +118,12 @@ void KrMedia::ResourceLoadComplete(content::RenderFrameHost* frame,
       is_audio = true;
     }
   }
+  if (stream.empty() && !is_video && !is_audio) {
+    return;
+  }
   const uint64_t raw_bytes = info.raw_body_bytes.InBytes();
   const std::string fname_lower = base::ToLowerASCII(url.ExtractFileName());
   const std::string host_lower = base::ToLowerASCII(url.host());
-  const std::string spec_lower = base::ToLowerASCII(url.spec());
   const std::string query_lower = base::ToLowerASCII(url.query());
   auto extract_query_val = [](const std::string& q, const char* key) -> std::string {
     const std::string needle = std::string(key) + "=";

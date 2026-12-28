@@ -911,7 +911,7 @@
  }`
  }
 
- function createGlPipeline(targetCanvas,preserveBuf,maxTexW,maxTexH){
+ function createGlPipeline(targetCanvas,preserveBuf,maxTexW,maxTexH,singleProgram){
   const opts={alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:!!preserveBuf,powerPreference:'low-power'}
   const g=targetCanvas.getContext('webgl2',opts)||targetCanvas.getContext('webgl',opts)
   if(!g)return null
@@ -927,9 +927,19 @@
 
   const progs=Object.create(null)
   let activeProg=null
+  function evictOtherPrograms(keepKey){
+   for(const k of Object.keys(progs)){
+    if(k!==keepKey){
+     try{g.deleteProgram(progs[k].prog)}catch{}
+     if(activeProg===progs[k])activeProg=null
+     delete progs[k]
+    }
+   }
+  }
   function getProg(mode){
    const key=WORLD_CALLS[mode]?mode:'earth'
    if(progs[key])return progs[key]
+   if(singleProgram)evictOtherPrograms(key)
    const fs=compile(g.FRAGMENT_SHADER,buildWorldFs(key))
    if(!fs)return null
    const p=g.createProgram();g.attachShader(p,vs);g.attachShader(p,fs);g.linkProgram(p)
@@ -1066,12 +1076,23 @@
 
  let mainPipe=null,mainPipeInit=false,ctx2d=null
  function ensureMainPipe(){
+  if(document.hidden)return null
   if(mainPipeInit)return mainPipe
   mainPipeInit=true
-  mainPipe=createGlPipeline(canvas,false,0,0)
+  resize()
+  mainPipe=createGlPipeline(canvas,false,0,0,true)
   if(!mainPipe)ctx2d=canvas.getContext('2d')
   else mainPipe.gl.viewport(0,0,canvas.width,canvas.height)
   return mainPipe
+ }
+ function disposeMainPipe(){
+  if(mainPipe){
+   mainPipe.dispose()
+   mainPipe=null
+  }
+  mainPipeInit=false
+  ctx2d=null
+  canvas.width=1;canvas.height=1
  }
 
  // Reusable offscreen WebGL renderer for Personalization hero & scene thumbnails (auto-disposed when idle)
@@ -1114,7 +1135,7 @@
   if(!thumbCanvas){
    thumbCanvas=document.createElement('canvas')
    thumbCanvas.width=640;thumbCanvas.height=360
-   thumbPipe=createGlPipeline(thumbCanvas,true,1024,512)
+   thumbPipe=createGlPipeline(thumbCanvas,true,1024,512,false)
   }
   scheduleThumbDispose()
   if(thumbPipe){
@@ -1147,6 +1168,7 @@
   return Math.min(raw,1.0)
  }
  function resize(){
+  if(document.hidden||cfg.mode==='minimal'||hasCustomBg())return
   const dpr=getDpr()
   const w=Math.max(320,Math.round((window.innerWidth||1280)*dpr))
   const h=Math.max(240,Math.round((window.innerHeight||800)*dpr))
@@ -1155,25 +1177,39 @@
    if(mainPipe)mainPipe.gl.viewport(0,0,w,h)
   }
  }
- resize()
- window.addEventListener('resize',()=>{resize();drawOnce()})
 
- let raf=0,startTs=performance.now(),lastTime=0,lastDrawTs=0,lastMoveTs=0,winFocused=true
- window.addEventListener('pointermove',()=>{lastMoveTs=performance.now()},{passive:true})
+ let raf=0,rafTimer=0,startTs=performance.now(),lastTime=0,lastDrawTs=0,lastMoveTs=0,winFocused=true
+ function cancelLoop(){
+  if(raf){cancelAnimationFrame(raf);raf=0}
+  if(rafTimer){clearTimeout(rafTimer);rafTimer=0}
+ }
+ window.addEventListener('pointermove',()=>{
+  const now=performance.now()
+  lastMoveTs=now
+  if(rafTimer&&!document.hidden&&winFocused&&now-lastDrawTs>=minFrameMs(now)){
+   clearTimeout(rafTimer);rafTimer=0
+   if(!raf)raf=requestAnimationFrame(loop)
+  }
+ },{passive:true})
  function intVal(){return cfg.intensity==='eco'?0.84:(cfg.intensity==='high'?1.12:1.0)}
  function minFrameMs(now){
-  const activeMove=(now-lastMoveTs)<450
+  const idleMs=now-lastMoveTs
+  const activeMove=idleMs<450
   if(cfg.intensity==='eco')return activeMove?45:83
   if(cfg.intensity==='high')return activeMove?16:33
-  return activeMove?28:50
+  return activeMove?28:(idleMs>15000?60:50)
  }
  function hasCustomBg(){
   const bi=document.body&&document.body.style.backgroundImage
   return !!(bi&&bi.includes('data:image'))
  }
+ resize()
+ window.addEventListener('resize',()=>{if(!document.hidden){resize();drawOnce()}})
  function drawFrame(tSec){
+  if(document.hidden)return
   if(cfg.mode==='minimal'||hasCustomBg()||document.documentElement.classList.contains('kr-cc-open')){
    canvas.style.display='none'
+   if(cfg.mode==='minimal'||hasCustomBg())disposeMainPipe()
    return
   }
   canvas.style.display='block'
@@ -1187,52 +1223,77 @@
    ctx2d.fillStyle=g;ctx2d.fillRect(0,0,w,h)
   }
  }
- function drawOnce(){resize();drawFrame(lastTime)}
+ function drawOnce(){if(document.hidden)return;resize();drawFrame(lastTime)}
  texListeners.push(()=>{drawOnce()})
+
+ function scheduleNextFrame(now){
+  cancelLoop()
+  const targetMs=minFrameMs(now)
+  if(targetMs<=18){
+   raf=requestAnimationFrame(loop)
+  }else{
+   const wait=Math.max(4,targetMs-6)
+   rafTimer=setTimeout(()=>{
+    rafTimer=0
+    if(document.hidden||!winFocused||cfg.mode==='minimal'||hasCustomBg()||document.documentElement.classList.contains('kr-cc-open'))return
+    raf=requestAnimationFrame(loop)
+   },wait)
+  }
+ }
 
  function loop(now){
   raf=0
   if(document.hidden||!winFocused||cfg.mode==='minimal'||hasCustomBg()||document.documentElement.classList.contains('kr-cc-open'))return
   const reduced=cfg.noAnim||reducedMotion.matches||document.documentElement.classList.contains('kr-reduced')
-  if(!reduced && now-lastDrawTs<minFrameMs(now)){
-   raf=requestAnimationFrame(loop)
-   return
-  }
   lastDrawTs=now
   mx+=(targetMx-mx)*0.08
   my+=(targetMy-my)*0.08
   boost+=(targetBoost-boost)*0.10
   lastTime=reduced?lastTime:(now-startTs)*0.001
   drawFrame(lastTime)
-  if(!reduced)raf=requestAnimationFrame(loop)
+  if(!reduced)scheduleNextFrame(now)
  }
  function syncLoop(){
   if(worldDock)worldDock.refresh()
-  if(raf){cancelAnimationFrame(raf);raf=0}
-  resize()
+  cancelLoop()
   if(cfg.mode==='minimal'||hasCustomBg()||document.documentElement.classList.contains('kr-cc-open')){
-   canvas.style.display='none';return
+   canvas.style.display='none'
+   if(cfg.mode==='minimal'||hasCustomBg())disposeMainPipe()
+   return
   }
+  if(document.hidden)return
+  resize()
   canvas.style.display='block'
   const reduced=cfg.noAnim||reducedMotion.matches||document.documentElement.classList.contains('kr-reduced')
-  if(reduced||document.hidden||!winFocused){drawFrame(lastTime);return}
+  if(reduced||!winFocused){drawFrame(lastTime);return}
   raf=requestAnimationFrame(loop)
  }
  let hiddenEvictTimer=0
  document.addEventListener('visibilitychange',()=>{
   clearTimeout(hiddenEvictTimer)
   if(document.hidden){
-   if(raf){cancelAnimationFrame(raf);raf=0}
+   cancelLoop()
    hiddenEvictTimer=setTimeout(()=>{
-    if(document.hidden&&mainPipe)mainPipe.evictAll()
-   },12000)
+    if(document.hidden){
+     disposeMainPipe()
+     if(thumbPipe){thumbPipe.dispose();thumbPipe=null;thumbCanvas=null;thumbCache.clear()}
+     packBuf=null;packMap=null;packPromise=null
+    }
+   },8000)
   }else{
    syncLoop()
   }
  })
+ window.addEventListener('pagehide',()=>{
+  cancelLoop()
+  clearTimeout(hiddenEvictTimer)
+  disposeMainPipe()
+  if(thumbPipe){thumbPipe.dispose();thumbPipe=null;thumbCanvas=null;thumbCache.clear()}
+  packBuf=null;packMap=null;packPromise=null
+ })
  window.addEventListener('blur',()=>{
   winFocused=false
-  if(raf){cancelAnimationFrame(raf);raf=0}
+  cancelLoop()
  })
  window.addEventListener('focus',()=>{
   winFocused=true

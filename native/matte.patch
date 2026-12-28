@@ -13,7 +13,7 @@ index a6921243f5..014ebfa57f 100644
  
  #include <algorithm>
  #include <memory>
-@@ -580,6 +584,85 @@ int LocationBarView::ComputeBorderRadius(gfx::Size size) {
+@@ -580,6 +584,99 @@ int LocationBarView::ComputeBorderRadius(gfx::Size size) {
  }
  
  // static
@@ -60,31 +60,42 @@ index a6921243f5..014ebfa57f 100644
 +    fill.setColor(bg_);
 +    canvas->DrawRoundRect(body, r, fill);
 +
++    // Cache vertical refraction & rim shaders per capsule height (immutable bg_/stroke_)
++    if (cached_height_ != size.height() || !sheen_shader_) {
++      cached_height_ = size.height();
++      const SkPoint v_axis[] = {{0.f, body.y()}, {0.f, body.bottom()}};
++      const SkColor4f sheen_stops[] = {
++          {1.f, 1.f, 1.f, focused ? 0.16f : 0.125f},
++          {0.84f, 0.86f, 0.9f, 0.018f},
++          {0.02f, 0.04f, 0.07f, 0.14f}};
++      const SkScalar sheen_pos[] = {0.f, 0.38f, 1.f};
++      sheen_shader_ = cc::PaintShader::MakeLinearGradient(
++          v_axis, sheen_stops, sheen_pos, 3, SkTileMode::kClamp);
++      if (stroke_ != SK_ColorTRANSPARENT) {
++        const SkColor4f rim_stops[] = {
++            {1.f, 1.f, 1.f, focused ? 0.60f : 0.29f},
++            SkColor4f::FromColor(SkColorSetA(stroke_, focused ? 225 : 68))};
++        const SkScalar rim_pos[] = {0.f, 1.f};
++        rim_shader_ = cc::PaintShader::MakeLinearGradient(
++            v_axis, rim_stops, rim_pos, 2, SkTileMode::kClamp);
++      } else {
++        rim_shader_.reset();
++      }
++    }
++
 +    // Soft glass refraction gradient inside the floating capsule
-+    const SkPoint v_axis[] = {{0.f, body.y()}, {0.f, body.bottom()}};
-+    const SkColor4f sheen_stops[] = {
-+        {1.f, 1.f, 1.f, focused ? 0.16f : 0.125f},
-+        {0.84f, 0.86f, 0.9f, 0.018f},
-+        {0.02f, 0.04f, 0.07f, 0.14f}};
-+    const SkScalar sheen_pos[] = {0.f, 0.38f, 1.f};
 +    cc::PaintFlags sheen;
 +    sheen.setAntiAlias(true);
-+    sheen.setShader(cc::PaintShader::MakeLinearGradient(
-+        v_axis, sheen_stops, sheen_pos, 3, SkTileMode::kClamp));
++    sheen.setShader(sheen_shader_);
 +    canvas->DrawRoundRect(body, r, sheen);
 +
 +    // Hairline glass rim (calm luminous edge on focus, delicate hairline at rest)
-+    if (stroke_ != SK_ColorTRANSPARENT) {
-+      const SkColor4f rim_stops[] = {
-+          {1.f, 1.f, 1.f, focused ? 0.60f : 0.29f},
-+          SkColor4f::FromColor(SkColorSetA(stroke_, focused ? 225 : 68))};
-+      const SkScalar rim_pos[] = {0.f, 1.f};
++    if (rim_shader_) {
 +      cc::PaintFlags rim;
 +      rim.setAntiAlias(true);
 +      rim.setStyle(cc::PaintFlags::kStroke_Style);
 +      rim.setStrokeWidth(focused ? 1.25f : 1.0f);
-+      rim.setShader(cc::PaintShader::MakeLinearGradient(
-+          v_axis, rim_stops, rim_pos, 2, SkTileMode::kClamp));
++      rim.setShader(rim_shader_);
 +      canvas->DrawRoundRect(body, r, rim);
 +    }
 +  }
@@ -93,13 +104,16 @@ index a6921243f5..014ebfa57f 100644
 +  SkColor bg_;
 +  SkColor stroke_;
 +  float radius_;
++  int cached_height_ = -1;
++  sk_sp<cc::PaintShader> sheen_shader_;
++  sk_sp<cc::PaintShader> rim_shader_;
 +};
 +}  // namespace
 +
  std::unique_ptr<views::Background> LocationBarView::CreateRoundRectBackground(
      SkColor background_color,
      SkColor stroke_color,
-@@ -587,17 +661,10 @@ std::unique_ptr<views::Background> LocationBarView::CreateRoundRectBackground(
+@@ -587,17 +675,10 @@ std::unique_ptr<views::Background> LocationBarView::CreateRoundRectBackground(
      SkBlendMode blend_mode,
      bool antialias,
      bool should_border_scale) {
@@ -121,7 +135,7 @@ index a6921243f5..014ebfa57f 100644
  }
  
  gfx::Point LocationBarView::GetOmniboxViewOrigin() const {
-@@ -1539,7 +1606,9 @@ void LocationBarView::RefreshBackground() {
+@@ -1539,7 +1620,9 @@ void LocationBarView::RefreshBackground() {
      background_color_ = gfx::Tween::ColorValueBetween(opacity, normal, hovered);
    }
  
@@ -136,8 +150,9 @@ diff --git a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc b
 index eb4c423198..1aecb98098 100644
 --- a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
 +++ b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
-@@ -12,6 +12,7 @@
+@@ -12,6 +12,8 @@
  #include "base/memory/raw_ptr.h"
++#include "base/no_destructor.h"
  #include "base/numerics/safe_conversions.h"
  #include "cc/paint/paint_flags.h"
 +#include "cc/paint/paint_shader.h"
@@ -180,11 +195,12 @@ index eb4c423198..1aecb98098 100644
      // Radii are clockwise from top left.
      const SkVector radii[4] = {
          SkVector(top_left_corner_radius, top_left_corner_radius),
-@@ -787,6 +808,100 @@ void HorizontalTabStyleViews::PaintTabBackgroundFill(
+@@ -787,6 +808,158 @@ void HorizontalTabStyleViews::PaintTabBackgroundFill(
                       flags);
    }
  
 +  // KR4: use the current window palette, including a manual accent.
++  // Cache PaintShaders on the UI thread to avoid allocating 4+ shaders per tab repaint.
 +  if (!fill_id && !fill_path.isEmpty()) {
 +    const auto bounds = fill_path.getBounds();
 +    const SkPoint axis[] = {{0.f, bounds.top()}, {0.f, bounds.bottom()}};
@@ -198,75 +214,132 @@ index eb4c423198..1aecb98098 100644
 +      canvas->DrawPath(fill_path, drop_sh);
 +      canvas->Restore();
 +
-+      const auto tint = [accent = delegate_->GetView()->GetColorProvider()->GetColor(
-+                             ui::kColorSysPrimary)](SkAlpha opacity) {
++      const SkColor accent =
++          delegate_->GetView()->GetColorProvider()->GetColor(ui::kColorSysPrimary);
++      const auto tint = [accent](SkAlpha opacity) {
 +        return SkColor4f::FromColor(SkColorSetA(accent, opacity));
 +      };
-+      const SkColor4f stops[] = {tint(116),
-+                                 {0.22f, 0.22f, 0.23f, 0.86f},
-+                                 {0.087f, 0.09f, 0.10f, 0.92f},
-+                                 tint(20),
-+                                 tint(85)};
-+      const SkScalar offsets[] = {0.f, 0.23f, 0.62f, 0.88f, 1.f};
++      struct ActiveShaderCache {
++        float top = -1.f, bottom = -1.f;
++        SkColor accent = 0;
++        sk_sp<cc::PaintShader> finish;
++        sk_sp<cc::PaintShader> rim;
++        float hi_left = -1.f, hi_right = -1.f, hi_y = -1.f;
++        SkColor hi_accent = 0;
++        sk_sp<cc::PaintShader> hi;
++        float gl_cx = -1.f, gl_cy = -1.f, gl_r = -1.f;
++        SkColor gl_accent = 0;
++        sk_sp<cc::PaintShader> reflected;
++      };
++      static base::NoDestructor<ActiveShaderCache> cache_holder;
++      auto& cache = *cache_holder;
++      if (!cache.finish || cache.top != bounds.top() ||
++          cache.bottom != bounds.bottom() || cache.accent != accent) {
++        cache.top = bounds.top();
++        cache.bottom = bounds.bottom();
++        cache.accent = accent;
++        const SkColor4f stops[] = {tint(116),
++                                   {0.22f, 0.22f, 0.23f, 0.86f},
++                                   {0.087f, 0.09f, 0.10f, 0.92f},
++                                   tint(20),
++                                   tint(85)};
++        const SkScalar offsets[] = {0.f, 0.23f, 0.62f, 0.88f, 1.f};
++        cache.finish = cc::PaintShader::MakeLinearGradient(
++            axis, stops, offsets, 5, SkTileMode::kClamp);
++        const SkColor4f rim_stops[] = {tint(242), tint(85), tint(236)};
++        const SkScalar rim_offsets[] = {0.f, 0.56f, 1.f};
++        cache.rim = cc::PaintShader::MakeLinearGradient(
++            axis, rim_stops, rim_offsets, 3, SkTileMode::kClamp);
++      }
 +      cc::PaintFlags finish;
 +      finish.setAntiAlias(true);
-+      finish.setShader(cc::PaintShader::MakeLinearGradient(
-+          axis, stops, offsets, 5, SkTileMode::kClamp));
++      finish.setShader(cache.finish);
 +      canvas->DrawPath(fill_path, finish);
 +
 +      // Delicate specular glass perimeter rim
-+      const SkColor4f rim_stops[] = {tint(242),
-+                                     tint(85),
-+                                     tint(236)};
-+      const SkScalar rim_offsets[] = {0.f, 0.56f, 1.f};
 +      cc::PaintFlags rim;
 +      rim.setAntiAlias(true);
 +      rim.setStyle(cc::PaintFlags::kStroke_Style);
 +      rim.setStrokeWidth(1.65f * scale);
-+      rim.setShader(cc::PaintShader::MakeLinearGradient(
-+          axis, rim_stops, rim_offsets, 3, SkTileMode::kClamp));
++      rim.setShader(cache.rim);
 +      canvas->DrawPath(fill_path, rim);
 +
 +      // Signature Orbital Glass thin luminous top reflection edge
 +      const float pad_x = std::min(14.0f * scale, bounds.width() * 0.15f);
 +      if (bounds.width() > pad_x * 2.4f) {
 +        const float y_top = bounds.top() + 0.75f * scale;
-+        const SkPoint h_axis[] = {{bounds.left() + pad_x, y_top},
-+                                  {bounds.right() - pad_x, y_top}};
-+        const SkColor4f hi_stops[] = {tint(0),
-+                                      {1.f, 1.f, 1.f, 0.88f},
-+                                      tint(0)};
-+        const SkScalar hi_pos[] = {0.f, 0.32f, 1.f};
++        const float x_l = bounds.left() + pad_x;
++        const float x_r = bounds.right() - pad_x;
++        if (!cache.hi || cache.hi_left != x_l || cache.hi_right != x_r ||
++            cache.hi_y != y_top || cache.hi_accent != accent) {
++          cache.hi_left = x_l;
++          cache.hi_right = x_r;
++          cache.hi_y = y_top;
++          cache.hi_accent = accent;
++          const SkPoint h_axis[] = {{x_l, y_top}, {x_r, y_top}};
++          const SkColor4f hi_stops[] = {tint(0),
++                                        {1.f, 1.f, 1.f, 0.88f},
++                                        tint(0)};
++          const SkScalar hi_pos[] = {0.f, 0.32f, 1.f};
++          cache.hi = cc::PaintShader::MakeLinearGradient(
++              h_axis, hi_stops, hi_pos, 3, SkTileMode::kClamp);
++        }
 +        cc::PaintFlags hi;
 +        hi.setAntiAlias(true);
 +        hi.setStyle(cc::PaintFlags::kStroke_Style);
 +        hi.setStrokeWidth(1.25f * scale);
-+        hi.setShader(cc::PaintShader::MakeLinearGradient(
-+            h_axis, hi_stops, hi_pos, 3, SkTileMode::kClamp));
-+        canvas->DrawLine(gfx::PointF(bounds.left() + pad_x, y_top),
-+                         gfx::PointF(bounds.right() - pad_x, y_top), hi);
++        hi.setShader(cache.hi);
++        canvas->DrawLine(gfx::PointF(x_l, y_top), gfx::PointF(x_r, y_top), hi);
 +      }
 +
 +      // A clipped reflection along the lower edge leaves the favicon clear.
 +      if (bounds.width() >= 48.f * scale) {
-+        const SkPoint center = {bounds.centerX(), bounds.bottom() + 8.f * scale};
-+        const SkColor4f glint[] = {tint(104),
-+                                   tint(0)};
-+        const SkScalar pos[] = {0.f, 1.f};
++        const float cx = bounds.centerX();
++        const float cy = bounds.bottom() + 8.f * scale;
++        const float rad = 33.f * scale;
++        if (!cache.reflected || cache.gl_cx != cx || cache.gl_cy != cy ||
++            cache.gl_r != rad || cache.gl_accent != accent) {
++          cache.gl_cx = cx;
++          cache.gl_cy = cy;
++          cache.gl_r = rad;
++          cache.gl_accent = accent;
++          const SkPoint center = {cx, cy};
++          const SkColor4f glint[] = {tint(104), tint(0)};
++          const SkScalar pos[] = {0.f, 1.f};
++          cache.reflected = cc::PaintShader::MakeRadialGradient(
++              center, rad, glint, pos, 2, SkTileMode::kClamp);
++        }
 +        cc::PaintFlags reflected;
 +        reflected.setAntiAlias(true);
-+        reflected.setShader(cc::PaintShader::MakeRadialGradient(
-+            center, 33.f * scale, glint, pos, 2, SkTileMode::kClamp));
++        reflected.setShader(cache.reflected);
 +        canvas->DrawPath(fill_path, reflected);
 +      }
 +    } else {
-+      const SkColor4f hover_stops[] = {{0.92f, 0.94f, 1.f, hovered ? 0.12f : 0.055f},
-+                                       {0.90f, 0.92f, 1.f, hovered ? 0.05f : 0.012f}};
-+      const SkScalar hover_offsets[] = {0.f, 1.f};
++      struct HoverShaderCache {
++        float top = -1.f, bottom = -1.f;
++        sk_sp<cc::PaintShader> idle_shader;
++        sk_sp<cc::PaintShader> hover_shader;
++      };
++      static base::NoDestructor<HoverShaderCache> hcache_holder;
++      auto& hcache = *hcache_holder;
++      auto& slot = hovered ? hcache.hover_shader : hcache.idle_shader;
++      if (!slot || hcache.top != bounds.top() ||
++          hcache.bottom != bounds.bottom()) {
++        if (hcache.top != bounds.top() || hcache.bottom != bounds.bottom()) {
++          hcache.top = bounds.top();
++          hcache.bottom = bounds.bottom();
++          hcache.idle_shader.reset();
++          hcache.hover_shader.reset();
++        }
++        const SkColor4f hover_stops[] = {{0.92f, 0.94f, 1.f, hovered ? 0.12f : 0.055f},
++                                         {0.90f, 0.92f, 1.f, hovered ? 0.05f : 0.012f}};
++        const SkScalar hover_offsets[] = {0.f, 1.f};
++        slot = cc::PaintShader::MakeLinearGradient(
++            axis, hover_stops, hover_offsets, 2, SkTileMode::kClamp);
++      }
 +      cc::PaintFlags hfill;
 +      hfill.setAntiAlias(true);
-+      hfill.setShader(cc::PaintShader::MakeLinearGradient(
-+          axis, hover_stops, hover_offsets, 2, SkTileMode::kClamp));
++      hfill.setShader(slot);
 +      canvas->DrawPath(fill_path, hfill);
 +
 +      cc::PaintFlags hrim;
@@ -285,15 +358,16 @@ diff --git a/chrome/browser/ui/views/tabs/common/vertical_tab_style_views.cc b/c
 index c758b78002..7c173aa702 100644
 --- a/chrome/browser/ui/views/tabs/common/vertical_tab_style_views.cc
 +++ b/chrome/browser/ui/views/tabs/common/vertical_tab_style_views.cc
-@@ -7,6 +7,7 @@
+@@ -7,6 +7,8 @@
  #include <optional>
  #include <string>
  
++#include "base/no_destructor.h"
 +#include "cc/paint/paint_shader.h"
  #include "chrome/browser/themes/theme_properties.h"
  #include "chrome/browser/ui/layout_constants.h"
  #include "chrome/browser/ui/views/frame/browser_frame_view.h"
-@@ -158,6 +159,29 @@ void VerticalTabStyleViews::PaintTabBackgroundFill(
+@@ -158,6 +159,41 @@ void VerticalTabStyleViews::PaintTabBackgroundFill(
                       flags);
    }
  
@@ -301,15 +375,27 @@ index c758b78002..7c173aa702 100644
 +  if (!fill_id && selection_state == TabStyle::TabSelectionState::kActive &&
 +      !fill_path.isEmpty()) {
 +    const auto bounds = fill_path.getBounds();
-+    const SkPoint axis[] = {{0.f, bounds.top()}, {0.f, bounds.bottom()}};
-+    const SkColor4f stops[] = {{0.76f, 0.92f, 1.f, 0.18f},
-+                               {0.48f, 0.78f, 0.96f, 0.06f},
-+                               {0.04f, 0.07f, 0.12f, 0.22f}};
-+    const SkScalar offsets[] = {0.f, 0.35f, 1.f};
++    struct VerticalShaderCache {
++      float top = -1.f, bottom = -1.f;
++      sk_sp<cc::PaintShader> finish;
++    };
++    static base::NoDestructor<VerticalShaderCache> vcache_holder;
++    auto& vcache = *vcache_holder;
++    if (!vcache.finish || vcache.top != bounds.top() ||
++        vcache.bottom != bounds.bottom()) {
++      vcache.top = bounds.top();
++      vcache.bottom = bounds.bottom();
++      const SkPoint axis[] = {{0.f, bounds.top()}, {0.f, bounds.bottom()}};
++      const SkColor4f stops[] = {{0.76f, 0.92f, 1.f, 0.18f},
++                                 {0.48f, 0.78f, 0.96f, 0.06f},
++                                 {0.04f, 0.07f, 0.12f, 0.22f}};
++      const SkScalar offsets[] = {0.f, 0.35f, 1.f};
++      vcache.finish = cc::PaintShader::MakeLinearGradient(
++          axis, stops, offsets, 3, SkTileMode::kClamp);
++    }
 +    cc::PaintFlags finish;
 +    finish.setAntiAlias(true);
-+    finish.setShader(cc::PaintShader::MakeLinearGradient(
-+        axis, stops, offsets, 3, SkTileMode::kClamp));
++    finish.setShader(vcache.finish);
 +    canvas->DrawPath(fill_path, finish);
 +
 +    cc::PaintFlags rim;
@@ -323,7 +409,7 @@ index c758b78002..7c173aa702 100644
    if (fill_id.has_value()) {
      const ui::ThemeProvider* const theme_provider =
          delegate_->GetView()->GetThemeProvider();
-@@ -217,6 +241,9 @@ TabStyle::TabSelectionState VerticalTabStyleViews::GetSelectionState() const {
+@@ -217,6 +251,9 @@ TabStyle::TabSelectionState VerticalTabStyleViews::GetSelectionState() const {
  }
  
  SkScalar VerticalTabStyleViews::GetCornerRadius() const {

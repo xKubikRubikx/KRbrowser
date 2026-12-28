@@ -23,6 +23,9 @@
   let hideTimer = 0;
   let idleTimer = 0;
   let rafPos = 0;
+  let posListenersAttached = false;
+  const videoEls = document.getElementsByTagName('video');
+  const audioEls = document.getElementsByTagName('audio');
   let statusState = 'idle'; // 'idle' | 'downloading' | 'done' | 'error'
   let statusText = '';
   let lastTrackKey = '';
@@ -278,7 +281,7 @@
   }
 
   function getPlayingAudioState() {
-    const auds = document.getElementsByTagName('audio');
+    const auds = audioEls;
     let httpSrc = '';
     let hasBlobPlaying = false;
     let hasAnyPlaying = false;
@@ -810,6 +813,7 @@
     host.style.right = Math.round(rightPx) + 'px';
     host.style.top = Math.round(topPx) + 'px';
     host.style.display = 'block';
+    attachPosListeners();
     renderPill();
     requestAnimationFrame(() => wrap.classList.add('vis'));
     scheduleIdleFade();
@@ -819,9 +823,25 @@
     if (!rafPos) rafPos = requestAnimationFrame(positionOverlay);
   }
 
+  function attachPosListeners() {
+    if (posListenersAttached) return;
+    posListenersAttached = true;
+    window.addEventListener('scroll', onScroll, { passive: true, capture: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+  }
+
+  function detachPosListeners() {
+    if (!posListenersAttached) return;
+    posListenersAttached = false;
+    window.removeEventListener('scroll', onScroll, true);
+    window.removeEventListener('resize', onScroll);
+  }
+
   function hideNow() {
     clearTimeout(hideTimer);
     clearTimeout(idleTimer);
+    if (rafPos) { cancelAnimationFrame(rafPos); rafPos = 0; }
+    detachPosListeners();
     menuOpen = false;
     hoverPill = false;
     menu.classList.remove('open');
@@ -881,8 +901,8 @@
         }
       }
     };
-    scan(document.getElementsByTagName('video'), 150, 85, false);
-    scan(document.getElementsByTagName('audio'), 90, 24, true);
+    scan(videoEls, 150, 85, false);
+    scan(audioEls, 90, 24, true);
     return best;
   }
 
@@ -930,7 +950,7 @@
   let moveRaf = 0, lastX = 0, lastY = 0, prevMoveX = -999, prevMoveY = -999;
   let lastScanTs = 0, activeRect = null, activeRectTs = 0;
   const onMove = (e) => {
-    if (mutedSite || (!isSuno && !caughtMedia.length && !document.getElementsByTagName('video').length && !document.getElementsByTagName('audio').length)) return;
+    if (mutedSite || (!isSuno && !caughtMedia.length && !videoEls.length && !audioEls.length)) return;
     if (Math.abs(e.clientX - prevMoveX) < 4 && Math.abs(e.clientY - prevMoveY) < 4) return;
     prevMoveX = e.clientX; prevMoveY = e.clientY;
     lastX = e.clientX; lastY = e.clientY;
@@ -1012,8 +1032,6 @@
 
   document.addEventListener('pointermove', onMove, { passive: true });
   document.addEventListener('click', onDocClick, true);
-  window.addEventListener('scroll', onScroll, { passive: true, capture: true });
-  window.addEventListener('resize', onScroll, { passive: true });
 
   globalThis.__krMediaFeed = (items) => {
     if (!Array.isArray(items)) return;
@@ -1064,8 +1082,7 @@
     document.removeEventListener('play', onAudioPlay, true);
     document.removeEventListener('pointermove', onMove);
     document.removeEventListener('click', onDocClick, true);
-    window.removeEventListener('scroll', onScroll, true);
-    window.removeEventListener('resize', onScroll);
+    detachPosListeners();
     host.remove();
   };
 }
