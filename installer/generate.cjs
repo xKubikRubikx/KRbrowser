@@ -92,7 +92,7 @@ put(reg(client+'\\DefaultIcon','','[#KrLauncher],0'))
 put(reg(client+'\\shell\\open\\command','',command))
 put(reg(capabilities,'ApplicationName','KRbrowser'))
 put(reg(capabilities,'ApplicationIcon','[#KrLauncher],0'))
-put(reg(capabilities,'ApplicationDescription','Самостоятельный браузер KRbrowser · Singularity Design'))
+put(reg(capabilities,'ApplicationDescription','KRbrowser · Orbital Glass'))
 put(reg(capabilities+'\\StartMenu','StartMenuInternet','KRbrowser'))
 for(const protocol of ['http','https'])put(reg(capabilities+'\\URLAssociations',protocol,'KRbrowser.Url'))
 put(reg('RegisteredApplications','KRbrowser','Software\\'+capabilities))
@@ -101,7 +101,7 @@ put(reg(prog,'URL Protocol',''))
 put(reg(prog+'\\DefaultIcon','','[#KrLauncher],0'))
 put(reg(prog+'\\shell\\open\\command','',command+' "%1"'))
 put('</Component>')
-const directArgs='--user-data-dir="[INSTALLFOLDER]Data" --no-first-run --no-default-browser-check --lang=ru --force-dark-mode --disable-quic'
+const directArgs='--user-data-dir="[INSTALLFOLDER]Data" --no-first-run --no-default-browser-check --force-dark-mode --disable-quic'
 const engineFileId='f'+key('Application\\chrome.exe')
 for(const [name,folder] of [['Menu','ProgramMenuFolder'],['Desktop','DesktopFolder']]){
  put('<Component Id="Kr'+name+'" Guid="*">')

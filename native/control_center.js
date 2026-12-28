@@ -1,7 +1,7 @@
 // KRbrowser Control Center (kr://settings) — 14 categories, Singularity Design
 ;(()=>{
  if(location.protocol!=='chrome:'||location.hostname!=='new-tab-page-third-party')return
- const isEn=()=>document.documentElement.lang==='en'
+ const isEn=()=>document.documentElement.lang!=='ru'
  const L=(ru,en)=>isEn()?en:ru
 
  let reqId=90000
@@ -69,20 +69,20 @@
  }
 
  const CATEGORIES=[
-  {id:'profile',ru:'Профиль',en:'Profile',kw:'профиль аккаунт google локальный данные очистить'},
-  {id:'appearance',ru:'Персонализация',en:'Personalization',kw:'тема планеты земля марс сатурн затмение солнце сингулярность акцент прозрачность анимация фон закладки цвета'},
-  {id:'tabs',ru:'Вкладки',en:'Tabs',kw:'вкладки запуск восстановить стартовая табло плитки анимации'},
-  {id:'privacy',ru:'Приватность',en:'Privacy',kw:'безопасность защита приватность щит cookie safe browsing фишинг телеметрия фингерпринт'},
-  {id:'vpn',ru:'VPN и сеть',en:'VPN & Network',kw:'vpn прокси подписка серверы страны dns doh нуц минцифры сеть'},
-  {id:'downloads',ru:'Загрузки',en:'Downloads',kw:'загрузки скачать папка сохранять exe msi'},
-  {id:'extensions',ru:'Расширения',en:'Extensions',kw:'расширения плагины chrome web store магазин'},
-  {id:'system',ru:'Система',en:'System',kw:'система gpu аппаратное ускорение фоновые процессы флаги движок'},
-  {id:'performance',ru:'Память и ускорение',en:'Performance',kw:'память выгрузка вкладок ускорение оптимизация производительность анимации'},
-  {id:'passwords',ru:'Пароли и формы',en:'Passwords',kw:'пароли логины csv автозаполнение карты cvc менеджер паролей'},
-  {id:'search',ru:'Поиск и перевод',en:'Search & Translate',kw:'поиск яндекс google duckduckgo перевод видео переводчик vot'},
-  {id:'languages',ru:'Языки',en:'Languages',kw:'язык русский english локаль перевод'},
-  {id:'import',ru:'Импорт и копии',en:'Import & Backup',kw:'импорт перенос яндекс chrome edge табло закладки история резервная копия'},
-  {id:'about',ru:'О KRbrowser',en:'About KRbrowser',kw:'о браузере версия обновление лицензия chromium открытый код аудит google'}
+  {id:'profile',ru:'Профиль',en:'Profile',kw:'профиль аккаунт google локальный данные очистить profile account local data clear'},
+  {id:'appearance',ru:'Персонализация',en:'Personalization',kw:'тема планеты земля марс сатурн затмение солнце сингулярность акцент прозрачность анимация фон закладки цвета theme worlds planets earth mars saturn accent bookmarks'},
+  {id:'tabs',ru:'Вкладки',en:'Tabs',kw:'вкладки запуск восстановить стартовая табло плитки анимации tabs startup restore speed dial tiles'},
+  {id:'privacy',ru:'Приватность',en:'Privacy',kw:'безопасность защита приватность щит cookie safe browsing фишинг телеметрия фингерпринт security shield fingerprint telemetry'},
+  {id:'vpn',ru:'VPN и сеть',en:'VPN & Network',kw:'vpn прокси подписка серверы страны dns doh нуц минцифры сеть proxy subscription servers countries network'},
+  {id:'downloads',ru:'Загрузки',en:'Downloads',kw:'загрузки скачать папка сохранять exe msi downloads folder save'},
+  {id:'extensions',ru:'Расширения',en:'Extensions',kw:'расширения плагины chrome web store магазин extensions plugins store'},
+  {id:'system',ru:'Система',en:'System',kw:'система gpu аппаратное ускорение фоновые процессы флаги движок system hardware acceleration background flags engine'},
+  {id:'performance',ru:'Память и ускорение',en:'Performance',kw:'память выгрузка вкладок ускорение оптимизация производительность анимации memory tab sleep performance optimization'},
+  {id:'passwords',ru:'Пароли и формы',en:'Passwords',kw:'пароли логины csv автозаполнение карты cvc менеджер паролей passwords logins autofill cards'},
+  {id:'search',ru:'Поиск и перевод',en:'Search & Translate',kw:'поиск яндекс google duckduckgo перевод видео переводчик vot search yandex translate video layout'},
+  {id:'languages',ru:'Языки',en:'Languages',kw:'язык русский english локаль перевод автоматический windows language locale auto russian english'},
+  {id:'import',ru:'Импорт и копии',en:'Import & Backup',kw:'импорт перенос яндекс chrome edge табло закладки история резервная копия import backup restore bookmarks history'},
+  {id:'about',ru:'О KRbrowser',en:'About KRbrowser',kw:'о браузере версия обновление лицензия chromium открытый код аудит google about version update license'}
  ]
 
  let root=null,navEl=null,bodyEl=null,statusEl=null,searchEl=null,heroRaf=0
@@ -724,30 +724,52 @@
 
   if(catId==='languages'){
    const c1=card(wrap,L('Язык интерфейса и сайтов','Interface & Content Languages'))
+   const sysLang=state.systemLang==='ru'?'ru':'en'
+   const curUiLang=['auto','ru','en'].includes(state.uiLang)?state.uiLang:'auto'
+   const runningLang=isEn()?'en':'ru'
+   const targetLang=curUiLang==='auto'?sysLang:curUiLang
+   const autoLabel=L(
+    'Автоматически (язык Windows · '+(sysLang==='ru'?'Русский':'English')+')',
+    'Automatic (Windows language · '+(sysLang==='ru'?'Russian':'English')+')'
+   )
    selectRow(c1,
-    L('Язык стартовой страницы и Центра управления','KRbrowser UI language'),
-    L('Мгновенно переключает интерфейс KRbrowser между русским и английским.','Switches KRbrowser interface language instantly.'),
-    [['ru','Русский'],['en','English']],
-    isEn()?'en':'ru',
-    v=>{
-     if((v==='en')!==isEn()){document.getElementById('language')?.click()}
-     setTimeout(()=>render(),30)
+    L('Язык интерфейса KRbrowser','KRbrowser interface language'),
+    L('Единый язык стартовой страницы, настроек, VPN, Media Hunter, меню, уведомлений и движка Chromium. Применяется после перезапуска.','Unified language for Start Page, Settings, VPN, Media Hunter, menus, notifications and Chromium UI. Applied after restart.'),
+    [['auto',autoLabel],['ru','Русский'],['en','English']],
+    curUiLang,
+    async v=>{
+     try{localStorage.removeItem('kr-board-lang')}catch{}
+     await savePref({uiLang:v})
+     render()
     }
    )
+   if(targetLang!==runningLang){
+    buttonRow(c1,
+     L('Требуется перезапуск KRbrowser','Restart required to apply language'),
+     L('Чтобы весь интерфейс (включая меню, панель инструментов и диалоги) переключился без смешения языков, перезапусти KRbrowser.','Restart KRbrowser so all menus, toolbar controls, dialogs and pages switch cleanly with no language mixing.'),
+     L('↻ Перезапустить KRbrowser','↻ Restart KRbrowser'),
+     async()=>{
+      setStatus(L('Перезапускаю KRbrowser…','Restarting KRbrowser…'))
+      await netCall({op:'kr-relaunch'})
+     },
+     true
+    )
+   }
    selectRow(c1,
     L('Предпочитаемый язык сайтов (Accept-Language)','Preferred website language'),
     L('Сообщает сайтам, на каком языке открывать страницы по умолчанию.','Tells websites your preferred content language.'),
     [
      ['ru-RU,ru,en-US,en',L('Русский, затем English','Russian, then English')],
      ['en-US,en,ru-RU,ru',L('English, затем Русский','English, then Russian')],
+     ['en-US,en',L('Только English','English only')],
      ['ru-RU,ru',L('Только Русский','Russian only')]
     ],
-    state.acceptLanguages||'ru-RU,ru,en-US,en',
+    state.acceptLanguages||(isEn()?'en-US,en':'ru-RU,ru,en-US,en'),
     v=>savePref({acceptLanguages:v})
    )
    buttonRow(c1,
-    L('Проверка орфографии и системные языки','Spellcheck & system languages'),
-    L('Дополнительные языки и словари проверки правописания.','Additional languages and spellcheck dictionaries.'),
+    L('Проверка орфографии и системные языки Chromium','Spellcheck & Chromium system languages'),
+    L('Штатная многоязычность Chromium, дополнительные языки и словари проверки правописания.','Built-in Chromium multi-language support, additional languages and spellcheck dictionaries.'),
     L('Расширенные языки','Advanced Languages'),
     ()=>openUrl('chrome://settings/languages')
    )
@@ -862,7 +884,7 @@
 
    if(updState){
     toggleRow(c1,
-     L('Автоматически проверять обновления (каждые 30 мин)','Automatically check for signed updates (every 30 min)'),
+     L('Автоматически проверять обновления (каждые 15 мин)','Automatically check for signed updates (every 15 min)'),
      L('Тихо проверяет подписанный манифест GitHub Releases на любом сайте и включает мигающую кнопку «↑ Обнова» в тулбаре при выходе новой версии.','Quietly checks the signed GitHub Releases manifest on any site and flashes the "↑ Update" toolbar button when a new release arrives.'),
      updState.autoCheck!==false,
      async v=>{
@@ -893,10 +915,11 @@
         activeUpdBtn.textContent=L('Проверяю ECDSA + SHA-256…','Verifying ECDSA + SHA-256…')
         setStatus(L('Проверка подписи и SHA-256…','Verifying signature & SHA-256…'))
        }else if(pct>=0){
-        const mbTxt=totMb>0?(' ('+curMb.toFixed(0)+' / '+totMb.toFixed(0)+' МБ)'):(' ('+curMb.toFixed(0)+' МБ)')
+        const mbUnit=L(' МБ',' MB')
+        const mbTxt=totMb>0?(' ('+curMb.toFixed(0)+' / '+totMb.toFixed(0)+mbUnit+')'):(' ('+curMb.toFixed(0)+mbUnit+')')
         activeUpdBtn.textContent=L('Скачиваю ','Downloading ')+pct+'%'+mbTxt
        }else if(curMb>0){
-        activeUpdBtn.textContent=L('Скачиваю ','Downloading ')+curMb.toFixed(0)+' МБ…'
+        activeUpdBtn.textContent=L('Скачиваю ','Downloading ')+curMb.toFixed(0)+L(' МБ…',' MB…')
        }
       }
       const res=await netCall({op:'update-install'})

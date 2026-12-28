@@ -58,6 +58,7 @@
     "chrome/renderer/chrome_render_frame_observer.h",
     "components/autofill/core/browser/webdata/payments/payments_autofill_table.cc",
     "components/autofill/core/common/autofill_prefs.cc",
+    "components/bookmarks/browser/bookmark_utils.cc",
     "components/url_formatter/url_fixer.cc",
     "net/cert/cert_verify_proc_builtin.cc",
     "services/audio/output_controller.cc",

@@ -201,7 +201,7 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
  ['  BindKrMedia(GetWebContents());',
   `  kr_vot_ = AddChildView(std::make_unique<views::LabelButton>(
       base::BindRepeating(&ToolbarView::ToggleKrVot, kr_weak_.GetWeakPtr()), u"文A"));
-  kr_vot_->SetTooltipText(u"Перевести видео");
+  kr_vot_->SetTooltipText(base::i18n::GetConfiguredLocale().starts_with("ru") ? u"Перевести видео" : u"Translate video");
   kr_vot_->SetMinSize(gfx::Size(38, 30));
   kr_vot_->SetHorizontalAlignment(gfx::ALIGN_CENTER);
   kr_vot_->SetEnabledTextColors(SkColorSetRGB(190, 222, 237));

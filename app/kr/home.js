@@ -1,18 +1,39 @@
 const $=s=>document.querySelector(s),el=(tag,parent,t)=>{let a=document.createElement(tag);a.textContent=t||'';parent.append(a);return a}
 const local=chrome.storage.local,dialog=$('dialog')
-const lang=localStorage.getItem('kr-board-lang')==='en'?'en':'ru'
-function tr(ru,en){return lang==='en'?en:ru}
+const KR_I18N_SUPPORTED=['ru','en']
+function krResolveLang(raw){
+ const base=String(raw||'').trim().toLowerCase().split(/[-_]/)[0]
+ return KR_I18N_SUPPORTED.includes(base)?base:'en'
+}
+const rawHtmlLang=document.documentElement.getAttribute('lang')||''
+const isChromeUi=location.protocol==='chrome:'&&location.hostname==='new-tab-page-third-party'
+const lang=isChromeUi
+ ?krResolveLang((rawHtmlLang&&!rawHtmlLang.includes('$i18n'))?rawHtmlLang:(navigator.language||(navigator.languages&&navigator.languages[0])||'en'))
+ :krResolveLang(localStorage.getItem('kr-board-lang')||navigator.language||'en')
+window.krI18n={
+ supported:KR_I18N_SUPPORTED.slice(),
+ lang,
+ resolve:krResolveLang,
+ t(ruOrMap,en){
+  if(ruOrMap&&typeof ruOrMap==='object')return ruOrMap[lang]??ruOrMap.en??ruOrMap.ru??''
+  return lang==='ru'?ruOrMap:en
+ }
+}
+function tr(ru,en){return window.krI18n.t(ru,en)}
 document.documentElement.lang=lang
-if(lang==='en'){
+if(lang!=='ru'){
  for(const [id,title] of Object.entries({history:'History',marks:'Bookmarks',downloads:'Downloads',fav:'My board',add:'＋ Add',cancel:'Cancel',ok:'Save'}))$('#'+id).textContent=title
  $('#settings').title='Settings'
  $('#q').placeholder='Search or enter an address'
  $('#engine').options[1].textContent='Yandex'
 }
-const language=el('button',$('nav'),tr('EN','RU'))
+const language=el('button',$('nav'),tr('Язык','Language'))
 language.id='language'
-language.title=tr('Switch board to English','Переключить табло на русский')
-language.onclick=()=>{localStorage.setItem('kr-board-lang',tr('en','ru'));location.reload()}
+language.title=tr('Язык интерфейса KRbrowser','KRbrowser interface language')
+language.onclick=()=>{
+ if(window.krOpenControlCenter){window.krOpenControlCenter('languages');return}
+ localStorage.setItem('kr-board-lang',lang==='ru'?'en':'ru');location.reload()
+}
 $('#settings').before(language)
 let data,drag
 function url(s){let u=new URL(/^https?:\/\//i.test(s)?s:'https://'+s);if(!/^https?:$/.test(u.protocol)||u.username||u.password)throw Error(tr('Проверь адрес','Check the address'));return u.href}

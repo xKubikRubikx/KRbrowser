@@ -67,7 +67,7 @@
     const hex=[...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase()
     const expected=iSha.value.trim().toUpperCase()
     if(!expected){
-     verifyRes.textContent='SHA-256 (неподписанный файл): '+hex
+     verifyRes.textContent=tr('SHA-256 (неподписанный файл): ','SHA-256 (unsigned file): ')+hex
     }else if(hex===expected){
      if(lastSignedSha&&hex===lastSignedSha){
       verifyRes.textContent=tr('✓ Целостность SHA-256 и цифровая подпись манифеста (ECDSA P-256) подтверждены. Установи через MSI или native/update-apply.ps1 без потери Data.','✓ SHA-256 integrity and ECDSA P-256 manifest signature verified. Apply via MSI or native/update-apply.ps1 without losing Data.')

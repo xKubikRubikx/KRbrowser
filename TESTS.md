@@ -214,6 +214,39 @@ work/msi070.log проверил 281 файл и 2 ярлыка. MSI SHA256 A7CA
   - `dist/update-manifest.json`: обе подписи ECDSA P-256 (`KRUPDATE1` и `KRSETUP1`) созданы существующим ключом и верифицированы по `native/updater_pubkey.pem` (`okZip: true`, `okSetup: true`) — PASS.
 - **Ограничения проверки**: живая проверка `okcdn.ru` выполнена на реальном публичном VK DASH-потоке (`vkvd674.okcdn.ru`, `20.04 с`); авторизованный раздел «Моя музыка» VK (требующий личную сессию пользователя) в изолированном профиле не открывался, личный профиль `Data` пользователя не затрагивался.
 
+## 3.2.12 · 28.12.2026
+
+- `node native/assemble.cjs`: проверено 145 файлов, `changes required: 0`.
+- Живой тест панели закладок в чистом изолированном профиле:
+  - Значение по умолчанию «Всегда показывать панель закладок»: `true` — PASS.
+  - Отключение пользователем + полный перезапуск браузера → сохранено `false` — PASS.
+- `node native/smoke.cjs`: запуск нативной новой вкладки и сохранение плитки после перезапуска — PASS.
+- Живой тест фонового авточекера (`toolbar_update.h`):
+  - `3.2.11` в фоне за 10 с без кликов автоматически обнаружила `3.2.12` (`availVer: '3.2.12'`) — PASS.
+  - `3.2.12` в фоне за 8 с обновила `lastCheck` и не дала ложного срабатывания на саму себя (`availVer: ''`) — PASS.
+- Упаковка, аудит и подпись `3.2.12` (финальная сборка `main`):
+  - `KRbrowser-Portable-3.2.12-x64.zip` (`4C93115C6D8506182F22A53243372A0EDBFBFE02AD1BF5C07C82C5F543D81E9B`).
+  - MSI audit (`45FEFD99C3C2D503FDCCBE33BD224453639FA793FFA81D181AB939433173841D`): 280 файлов, user-scope, 2 ярлыка — PASS.
+  - `KRbrowser-Setup-3.2.12-x64.exe` (266.9 MiB, `8D1314018245EB2ECD73E775286FD3BB6E52186934C2D3C496CA32EEED190572`).
+  - `dist/update-manifest.json`: обе подписи ECDSA P-256 (`KRUPDATE1` и `KRSETUP1`) созданы существующим ключом и верифицированы по `native/updater_pubkey.pem` (`okZip: true`, `okSetup: true`) — PASS.
+
+## 3.2.13 · 28.12.2026
+
+- `node native/assemble.cjs`: проверено 145 файлов, `changes required: 0`.
+- `node native/i18n-test.cjs` (живой прогон на собранном `chrome.exe`):
+  - `--lang=en`: 0 утечек кириллицы на Стартовой странице, во всех 14 разделах Центра управления, в панели VPN и в `chrome://settings` (устранена утечка «Профиль KRbrowser» в английском `en-US.pak`) — PASS.
+  - `--lang=ru`: полный русский интерфейс (Стартовая, Центр управления, выбор `Автоматически / Русский / English`) — PASS.
+  - `--lang=de` (неподдерживаемая локаль KRbrowser): Chromium работает на немецком (многоязычность сохранена), KRbrowser чисто переключается на английский с 0 кириллицы — PASS.
+  - Ручное переключение `en → ru → en` в Центре управления без флага `--lang`: запись `kr.ui_lang` в `Preferences` и `intl.app_locale` в `Local State`, появление кнопки перезапуска, корректный запуск на выбранном языке после перезапуска (привязка WebUI к `$i18n{language}` независимо от `Accept-Language`) — PASS.
+- `node native/smoke.cjs`: запуск нативной новой вкладки и сохранение плитки после перезапуска — PASS.
+- Визуальная проверка установщика `KRbrowser-Setup-3.2.13-x64.exe`: сняты и проверены скриншоты `--lang=en` (`work/setup-ui-3.2.13-en.png`) и `--lang=ru` (`work/setup-ui-3.2.13-ru.png`) — 0 обрезаний, чистый EN/RU UI — PASS.
+- Упаковка, аудит и подпись `3.2.13`:
+  - `KRbrowser-Portable-3.2.13-x64.zip` (`0929CA8931D658BDF0A9B962FD5957D9179B2FE8686BD97D2903826411018D6F`).
+  - MSI audit (`DF0C6F1283DA1FA22288497EF8D9F82151987DAE6EC312628689DECB40CEE871`): 280 файлов, user-scope, 2 ярлыка, 0 флагов `--lang=ru` — PASS.
+  - `KRbrowser-Setup-3.2.13-x64.exe` (266.9 MiB, `DA72111E9652AB5304D8D00E45D94B57F89BB3FA5EB99F5590BE90F5A2AEDB59`).
+  - `dist/update-manifest.json`: обе подписи ECDSA P-256 (`KRUPDATE1` и `KRSETUP1`) созданы существующим ключом и верифицированы по `native/updater_pubkey.pem` (`okZip: true`, `okSetup: true`) — PASS.
+
+
 ## KR4 · первый проход
 node native/assemble.cjs --stage прошёл, изменились home.js и ui.css. Локальный work/kr4preview.cjs подставил их в копию resources.pak KRbrowser 3.2.11 на отдельном профиле. Проверены отображение Сатурна при 1440×850 и переключение на Землю. Полной сборки и проверки нативной рамки ещё не было.
 KR4, вкладка — node native/assemble.cjs --stage успешно. Clang-cl собрал horizontal_tab_style_views.cc из work/shield-check с флагами GN out/KR в отдельный work/kr4-tabs.obj. Линковка и визуальная проверка рамки ещё не выполнены.

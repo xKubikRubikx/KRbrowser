@@ -58,7 +58,7 @@
  }
  const link=field(form,tr('Ссылка подписки (https://...) или ключ сервера','Subscription URL (https://...) or server link'),'krLink','text')
  link.required=false;link.maxLength=65536
- const examples='https://...  или  vless://  hy2://  trojan://  ss://  vmess://'
+ const examples='https://...  '+tr('или','or')+'  vless://  hy2://  trojan://  ss://  vmess://'
  link.placeholder=examples
  const name=field(form,tr('Название (необязательно — определится само)','Name (optional — auto-detected)'),'krLabel')
  name.required=false;name.maxLength=120
@@ -208,8 +208,12 @@
    const group=el('div',serverList);group.className='kr-sub-group'
    const sh=el('div',group);sh.className='kr-sub-head'
    const sinfo=el('div',sh)
-   el('strong',sinfo,sub.name+' ('+(bySub.get(sub.id)?.length||0)+')')
-   if(sub.info)el('small',sinfo,' · '+sub.info)
+   const subTitle=(lang!=='ru'&&sub.name==='Подписка')?'Subscription':sub.name
+   el('strong',sinfo,subTitle+' ('+(bySub.get(sub.id)?.length||0)+')')
+   if(sub.info){
+    const infoTxt=lang==='ru'?sub.info:String(sub.info).replace(/ ГБ\b/g,' GB').replace(/ МБ\b/g,' MB').replace(/\bдо (\d{2}\.\d{2}\.\d{4})/g,'until $1').replace(/^Подписка\b/,'Subscription')
+    el('small',sinfo,' · '+infoTxt)
+   }
    const sact=el('div',sh);sact.className='kr-sub-acts'
    const upd=el('button',sact,tr('↻ Обновить','↻ Update'))
    upd.type='button'

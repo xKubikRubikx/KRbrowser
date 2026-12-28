@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -12,10 +13,96 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyTitle("KRbrowser")]
 [assembly: AssemblyProduct("KRbrowser")]
 [assembly: AssemblyCompany("Kubik Rubik")]
-[assembly: AssemblyVersion("3.2.11.0")]
-[assembly: AssemblyFileVersion("3.2.11.0")]
+[assembly: AssemblyVersion("3.2.13.0")]
+[assembly: AssemblyFileVersion("3.2.13.0")]
 
 internal static class Launcher {
+    static bool IsRussianWindows() {
+        try {
+            return string.Equals(
+                CultureInfo.CurrentUICulture.TwoLetterISOLanguageName,
+                "ru",
+                StringComparison.OrdinalIgnoreCase);
+        } catch {
+            return false;
+        }
+    }
+
+    static string DefaultAppLocale() {
+        return IsRussianWindows() ? "ru" : "en-US";
+    }
+
+    static string DefaultAcceptLanguages() {
+        return IsRussianWindows() ? "ru-RU,ru,en-US,en" : "en-US,en";
+    }
+
+    static string ReadKrUiLang(string preferencesPath) {
+        try {
+            if (!File.Exists(preferencesPath)) return "auto";
+            var ser = new JavaScriptSerializer { MaxJsonLength = 32 * 1024 * 1024, RecursionLimit = 128 };
+            var root = ser.Deserialize<Dictionary<string, object>>(File.ReadAllText(preferencesPath, Encoding.UTF8));
+            if (root == null) return "auto";
+            object krObj;
+            if (root.TryGetValue("kr", out krObj)) {
+                var kr = krObj as Dictionary<string, object>;
+                object ul;
+                if (kr != null && kr.TryGetValue("ui_lang", out ul)) {
+                    string s = ul as string;
+                    if (s == "ru" || s == "en" || s == "auto") return s;
+                }
+            }
+        } catch { }
+        return "auto";
+    }
+
+    static void SyncLocalStateLocale(string localStatePath, string preferencesPath) {
+        try {
+            var ser = new JavaScriptSerializer { MaxJsonLength = 32 * 1024 * 1024, RecursionLimit = 128 };
+            Dictionary<string, object> root = null;
+            if (File.Exists(localStatePath)) {
+                string txt = File.ReadAllText(localStatePath, Encoding.UTF8);
+                if (!string.IsNullOrWhiteSpace(txt)) {
+                    root = ser.Deserialize<Dictionary<string, object>>(txt);
+                }
+            }
+            if (root == null) {
+                root = new Dictionary<string, object>();
+                root["background_mode"] = new Dictionary<string, object> { { "enabled", false } };
+            }
+            Dictionary<string, object> intl = null;
+            object intlObj;
+            if (root.TryGetValue("intl", out intlObj)) {
+                intl = intlObj as Dictionary<string, object>;
+            }
+            string existing = null;
+            if (intl != null) {
+                object locObj;
+                if (intl.TryGetValue("app_locale", out locObj)) existing = locObj as string;
+            }
+            string uiLang = ReadKrUiLang(preferencesPath);
+            string target = null;
+            if (uiLang == "ru") {
+                target = "ru";
+            } else if (uiLang == "en") {
+                target = "en-US";
+            } else {
+                // Auto mode: initialize missing locale from Windows UI language, or update if previously managed by KRbrowser ("ru"/"en-US").
+                // Preserve any other Chromium-selected locale (e.g. "de", "fr", "uk") chosen in chrome://settings/languages.
+                if (string.IsNullOrWhiteSpace(existing) || existing == "ru" || existing == "en-US") {
+                    target = DefaultAppLocale();
+                }
+            }
+            if (!string.IsNullOrEmpty(target) && !string.Equals(existing, target, StringComparison.Ordinal)) {
+                if (intl == null) {
+                    intl = new Dictionary<string, object>();
+                    root["intl"] = intl;
+                }
+                intl["app_locale"] = target;
+                File.WriteAllText(localStatePath, ser.Serialize(root), new UTF8Encoding(false));
+            }
+        } catch { }
+    }
+
     static bool ValidateBookmarkNode(object obj, int depth) {
         if (depth > 96) return false;
         var dict = obj as Dictionary<string, object>;
@@ -92,14 +179,15 @@ internal static class Launcher {
 
     [STAThread]
     static int Main(string[] args) {
+        bool ru = IsRussianWindows();
         try {
             string root=AppDomain.CurrentDomain.BaseDirectory;
             string app=Path.Combine(root,"Application");
             string engine=Path.Combine(app,"chrome.exe");
-            if(!File.Exists(engine))throw new FileNotFoundException("Не найден движок KRbrowser.");
+            if(!File.Exists(engine))throw new FileNotFoundException(ru?"Не найден движок KRbrowser.":"KRbrowser engine not found.");
             // Same restricted AppContainer read/execute access as Chromium out/KR.
             if((File.GetAttributes(app) & FileAttributes.ReparsePoint)!=0)
-                throw new IOException("Application must be a regular directory.");
+                throw new IOException(ru?"Папка Application должна быть обычным каталогом.":"Application must be a regular directory.");
             var sid=new SecurityIdentifier("S-1-15-2-2");
             var acl=Directory.GetAccessControl(app,AccessControlSections.Access);
             var flagsForChildren=InheritanceFlags.ContainerInherit|InheritanceFlags.ObjectInherit;
@@ -119,18 +207,20 @@ internal static class Launcher {
             string localState=Path.Combine(data,"Local State");
             if(!Directory.Exists(data)){
                 Directory.CreateDirectory(Path.GetDirectoryName(preferences));
-                const string initial=@"{""browser"":{""check_default_browser"":false,""has_seen_welcome_page"":true},""translate"":{""enabled"":false},""autofill"":{""payment_cvc_storage"":false},""signin"":{""allowed"":false},""alternate_error_pages"":{""enabled"":false},""url_keyed_anonymized_data_collection"":{""enabled"":false}}";
+                string initial="{\"browser\":{\"check_default_browser\":false,\"has_seen_welcome_page\":true},\"intl\":{\"accept_languages\":\""+DefaultAcceptLanguages()+"\"},\"kr\":{\"ui_lang\":\"auto\"},\"translate\":{\"enabled\":false},\"autofill\":{\"payment_cvc_storage\":false},\"signin\":{\"allowed\":false},\"alternate_error_pages\":{\"enabled\":false},\"url_keyed_anonymized_data_collection\":{\"enabled\":false}}";
                 using(var file=new FileStream(preferences,FileMode.CreateNew,FileAccess.Write,FileShare.None))
                 using(var writer=new StreamWriter(file,new UTF8Encoding(false)))writer.Write(initial);
             }
             if(!File.Exists(localState)){
                 Directory.CreateDirectory(data);
-                const string initialLocal=@"{""background_mode"":{""enabled"":false}}";
+                string initialLocal="{\"background_mode\":{\"enabled\":false},\"intl\":{\"app_locale\":\""+DefaultAppLocale()+"\"}}";
                 using(var file=new FileStream(localState,FileMode.CreateNew,FileAccess.Write,FileShare.None))
                 using(var writer=new StreamWriter(file,new UTF8Encoding(false)))writer.Write(initialLocal);
+            } else {
+                SyncLocalStateLocale(localState, preferences);
             }
             RepairBrokenBookmarksIfNeeded(data);
-            string flags="--user-data-dir=\""+data+"\" --no-first-run --no-default-browser-check --lang=ru --force-dark-mode --disable-quic";
+            string flags="--user-data-dir=\""+data+"\" --no-first-run --no-default-browser-check --force-dark-mode --disable-quic";
             if(args.Length>0){
                 Uri url;
                 if(args.Length!=1 || !Uri.TryCreate(args[0],UriKind.Absolute,out url) ||
@@ -146,4 +236,3 @@ internal static class Launcher {
         }
     }
 }
-

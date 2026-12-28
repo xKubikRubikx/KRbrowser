@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Web.Script.Serialization;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -19,8 +20,45 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("KRbrowser Setup")]
 [assembly: AssemblyProduct("KRbrowser")]
 [assembly: AssemblyCompany("Kubik Rubik")]
-[assembly: AssemblyVersion("3.2.5.0")]
-[assembly: AssemblyFileVersion("3.2.5.0")]
+[assembly: AssemblyVersion("3.2.13.0")]
+[assembly: AssemblyFileVersion("3.2.13.0")]
+
+internal static class I18n {
+    private static string langOverride;
+
+    internal static void SetOverride(string raw) {
+        if (string.IsNullOrWhiteSpace(raw)) return;
+        string s = raw.Trim().ToLowerInvariant();
+        if (s.StartsWith("ru")) langOverride = "ru";
+        else langOverride = "en";
+    }
+
+    internal static bool IsRu {
+        get {
+            if (!string.IsNullOrEmpty(langOverride)) return langOverride == "ru";
+            try {
+                return string.Equals(
+                    CultureInfo.CurrentUICulture.TwoLetterISOLanguageName,
+                    "ru",
+                    StringComparison.OrdinalIgnoreCase);
+            } catch {
+                return false;
+            }
+        }
+    }
+
+    internal static string T(string ru, string en) {
+        return IsRu ? ru : en;
+    }
+
+    internal static string DefaultAppLocale() {
+        return IsRu ? "ru" : "en-US";
+    }
+
+    internal static string DefaultAcceptLanguages() {
+        return IsRu ? "ru-RU,ru,en-US,en" : "en-US,en";
+    }
+}
 
 internal static class Program {
     [DllImport("user32.dll")]
@@ -43,6 +81,8 @@ internal static class Program {
             else if (args[i] == "--install-dir" && i + 1 < args.Length) installDirArg = args[++i];
             else if (args[i] == "--silent-update") silentUpdate = true;
             else if (args[i] == "--relaunch") relaunch = true;
+            else if (args[i].StartsWith("--lang=", StringComparison.OrdinalIgnoreCase)) I18n.SetOverride(args[i].Substring(7));
+            else if (args[i] == "--lang" && i + 1 < args.Length) I18n.SetOverride(args[++i]);
         }
         if (silentUpdate) {
             Application.Run(new SilentUpdateForm(installDirArg, relaunch));
@@ -52,14 +92,18 @@ internal static class Program {
     }
 
     internal static string ReadEmbeddedVersion() {
-        try {
-            using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("app.version"))
-            using (var r = new StreamReader(s)) {
-                string v = (r.ReadToEnd() ?? "").Trim();
-                if (!string.IsNullOrEmpty(v)) return v;
-            }
-        } catch { }
-        return "3.2.3";
+        foreach (string res in new[] { "version.txt", "app.version" }) {
+            try {
+                using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(res)) {
+                    if (s == null) continue;
+                    using (var r = new StreamReader(s)) {
+                        string v = (r.ReadToEnd() ?? "").Trim();
+                        if (!string.IsNullOrEmpty(v)) return v;
+                    }
+                }
+            } catch { }
+        }
+        return Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
     }
 
     internal static string DefaultInstallDir() {
@@ -166,6 +210,67 @@ internal static class Program {
         } catch { }
     }
 
+    private static string ReadKrUiLang(string prefsPath) {
+        try {
+            if (!File.Exists(prefsPath)) return "auto";
+            var ser = new JavaScriptSerializer { MaxJsonLength = 32 * 1024 * 1024, RecursionLimit = 128 };
+            var root = ser.Deserialize<Dictionary<string, object>>(File.ReadAllText(prefsPath, Encoding.UTF8));
+            if (root == null) return "auto";
+            object krObj;
+            if (root.TryGetValue("kr", out krObj)) {
+                var kr = krObj as Dictionary<string, object>;
+                object ul;
+                if (kr != null && kr.TryGetValue("ui_lang", out ul)) {
+                    string s = ul as string;
+                    if (s == "ru" || s == "en" || s == "auto") return s;
+                }
+            }
+        } catch { }
+        return "auto";
+    }
+
+    private static void SyncLocalStateLocale(string localStatePath, string prefsPath) {
+        try {
+            var ser = new JavaScriptSerializer { MaxJsonLength = 32 * 1024 * 1024, RecursionLimit = 128 };
+            Dictionary<string, object> root = null;
+            if (File.Exists(localStatePath)) {
+                string txt = File.ReadAllText(localStatePath, Encoding.UTF8);
+                if (!string.IsNullOrWhiteSpace(txt)) {
+                    root = ser.Deserialize<Dictionary<string, object>>(txt);
+                }
+            }
+            if (root == null) {
+                root = new Dictionary<string, object>();
+                root["background_mode"] = new Dictionary<string, object> { { "enabled", false } };
+            }
+            Dictionary<string, object> intl = null;
+            object intlObj;
+            if (root.TryGetValue("intl", out intlObj)) {
+                intl = intlObj as Dictionary<string, object>;
+            }
+            string existing = null;
+            if (intl != null) {
+                object locObj;
+                if (intl.TryGetValue("app_locale", out locObj)) existing = locObj as string;
+            }
+            string uiLang = ReadKrUiLang(prefsPath);
+            string target = null;
+            if (uiLang == "ru") target = "ru";
+            else if (uiLang == "en") target = "en-US";
+            else if (string.IsNullOrWhiteSpace(existing) || existing == "ru" || existing == "en-US") {
+                target = I18n.DefaultAppLocale();
+            }
+            if (!string.IsNullOrEmpty(target) && !string.Equals(existing, target, StringComparison.Ordinal)) {
+                if (intl == null) {
+                    intl = new Dictionary<string, object>();
+                    root["intl"] = intl;
+                }
+                intl["app_locale"] = target;
+                File.WriteAllText(localStatePath, ser.Serialize(root), new UTF8Encoding(false));
+            }
+        } catch { }
+    }
+
     internal static void EnsureRuntimePermissionsAndData(string targetDir) {
         try {
             string app = Path.Combine(targetDir, "Application");
@@ -192,12 +297,14 @@ internal static class Program {
             string localState = Path.Combine(data, "Local State");
             if (!Directory.Exists(data)) {
                 Directory.CreateDirectory(Path.GetDirectoryName(prefs));
-                const string initial = "{\"browser\":{\"check_default_browser\":false,\"has_seen_welcome_page\":true},\"translate\":{\"enabled\":false},\"autofill\":{\"payment_cvc_storage\":false},\"signin\":{\"allowed\":false},\"alternate_error_pages\":{\"enabled\":false},\"url_keyed_anonymized_data_collection\":{\"enabled\":false}}";
+                string initial = "{\"browser\":{\"check_default_browser\":false,\"has_seen_welcome_page\":true},\"intl\":{\"accept_languages\":\"" + I18n.DefaultAcceptLanguages() + "\"},\"kr\":{\"ui_lang\":\"auto\"},\"translate\":{\"enabled\":false},\"autofill\":{\"payment_cvc_storage\":false},\"signin\":{\"allowed\":false},\"alternate_error_pages\":{\"enabled\":false},\"url_keyed_anonymized_data_collection\":{\"enabled\":false}}";
                 File.WriteAllText(prefs, initial, new UTF8Encoding(false));
             }
             if (!File.Exists(localState)) {
                 Directory.CreateDirectory(data);
-                File.WriteAllText(localState, "{\"background_mode\":{\"enabled\":false}}", new UTF8Encoding(false));
+                File.WriteAllText(localState, "{\"background_mode\":{\"enabled\":false},\"intl\":{\"app_locale\":\"" + I18n.DefaultAppLocale() + "\"}}", new UTF8Encoding(false));
+            } else {
+                SyncLocalStateLocale(localState, prefs);
             }
             RepairBrokenBookmarksIfNeeded(targetDir);
             ApplyShortcutAppUserModelIds();
@@ -283,7 +390,7 @@ internal static class Program {
         string engine = Path.Combine(app, "chrome.exe");
         string data = Path.Combine(targetDir, "Data");
         if (File.Exists(engine)) {
-            string flags = "--user-data-dir=\"" + data + "\" --no-first-run --no-default-browser-check --lang=ru --force-dark-mode --disable-quic";
+            string flags = "--user-data-dir=\"" + data + "\" --no-first-run --no-default-browser-check --force-dark-mode --disable-quic";
             Process.Start(new ProcessStartInfo(engine, flags) { WorkingDirectory = app, UseShellExecute = false });
             return;
         }
@@ -313,7 +420,9 @@ internal static class Program {
             actualHash = BitConverter.ToString(sha.Hash).Replace("-", "").ToUpperInvariant();
         }
         if (actualHash != expectedHash) {
-            throw new InvalidOperationException("Нарушена целостность установочного пакета (SHA-256 не совпал).");
+            throw new InvalidOperationException(I18n.T(
+                "Нарушена целостность установочного пакета (SHA-256 не совпал).",
+                "Installer package integrity check failed (SHA-256 mismatch)."));
         }
         return actualHash;
     }
@@ -331,7 +440,7 @@ internal sealed class SilentUpdateForm : Form {
             : Program.DefaultInstallDir();
         relaunch = doRelaunch;
         string ver = Program.ReadEmbeddedVersion();
-        Text = "Обновление KRbrowser " + ver;
+        Text = I18n.T("Обновление KRbrowser ", "Updating KRbrowser ") + ver;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(440, 132);
@@ -340,13 +449,13 @@ internal sealed class SilentUpdateForm : Form {
         TopMost = true;
 
         var title = new Label {
-            Text = "Обновляю KRbrowser до " + ver + "…",
+            Text = I18n.T("Обновляю KRbrowser до ", "Updating KRbrowser to ") + ver + "…",
             Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
             ForeColor = Color.FromArgb(238, 244, 250),
             Bounds = new Rectangle(24, 22, 392, 28)
         };
         lbl = new Label {
-            Text = "Ожидание закрытия браузера…",
+            Text = I18n.T("Ожидание закрытия браузера…", "Waiting for KRbrowser to close…"),
             Font = new Font("Segoe UI", 9.2f),
             ForeColor = Color.FromArgb(134, 155, 176),
             Bounds = new Rectangle(24, 54, 392, 22)
@@ -387,11 +496,11 @@ internal sealed class SilentUpdateForm : Form {
                 await Task.Delay(400);
             }
             Directory.CreateDirectory(tempDir);
-            lbl.Text = "Проверка целостности пакета (SHA-256)…";
+            lbl.Text = I18n.T("Проверка целостности пакета (SHA-256)…", "Verifying package integrity (SHA-256)…");
             bar.Value = 30;
             await Task.Run(() => Program.ExtractAndVerifyMsi(msiPath));
 
-            lbl.Text = "Установка KRbrowser " + ver + "…";
+            lbl.Text = I18n.T("Установка KRbrowser ", "Installing KRbrowser ") + ver + "…";
             bar.Value = 55;
             string msiArgs = string.Format(
                 "/i \"{0}\" /qn /norestart INSTALLFOLDER=\"{1}\" /L*V \"{2}\"",
@@ -411,17 +520,17 @@ internal sealed class SilentUpdateForm : Form {
             timer.Dispose();
 
             if (code != 0 && code != 3010) {
-                throw new InvalidOperationException("Windows Installer завершился с кодом " + code);
+                throw new InvalidOperationException(I18n.T("Windows Installer завершился с кодом ", "Windows Installer exited with code ") + code);
             }
             bar.Value = 100;
-            lbl.Text = "Готово! Запускаю обновлённый KRbrowser…";
+            lbl.Text = I18n.T("Готово! Запускаю обновлённый KRbrowser…", "Done! Launching updated KRbrowser…");
             Program.EnsureRuntimePermissionsAndData(targetDir);
             if (relaunch) {
                 Program.LaunchBrowser(targetDir);
             }
             await Task.Delay(450);
         } catch (Exception ex) {
-            MessageBox.Show(this, "Не удалось завершить автообновление: " + ex.Message, "KRbrowser", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(this, I18n.T("Не удалось завершить автообновление: ", "Could not complete auto-update: ") + ex.Message, "KRbrowser", MessageBoxButtons.OK, MessageBoxIcon.Error);
         } finally {
             try { if (File.Exists(msiPath)) File.Delete(msiPath); } catch { }
             try {
@@ -525,21 +634,10 @@ internal sealed class SetupForm : Form {
     private bool busy;
     private Point dragStart;
 
-    private static string ReadEmbeddedVersion() {
-        try {
-            using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("version.txt"))
-            if (s != null) using (var sr = new StreamReader(s)) {
-                string v = (sr.ReadToEnd() ?? "").Trim();
-                if (!string.IsNullOrEmpty(v)) return v;
-            }
-        } catch { }
-        return Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
-    }
-
     public SetupForm(string snapPath) {
-        string appVersion = ReadEmbeddedVersion();
+        string appVersion = Program.ReadEmbeddedVersion();
         screenshotPath = snapPath;
-        Text = "Установка KRbrowser";
+        Text = I18n.T("Установка KRbrowser", "Install KRbrowser");
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(590, 504);
@@ -559,7 +657,7 @@ internal sealed class SetupForm : Form {
         topBar.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) dragStart = e.Location; };
         topBar.MouseMove += (s, e) => { if (e.Button == MouseButtons.Left) Location = new Point(Left + e.X - dragStart.X, Top + e.Y - dragStart.Y); };
         var topTitle = new Label {
-            Text = "KRbrowser · Установщик Windows x64",
+            Text = I18n.T("KRbrowser · Установщик Windows x64", "KRbrowser · Windows x64 Setup"),
             ForeColor = TextMuted,
             Font = new Font("Segoe UI", 9f),
             Bounds = new Rectangle(16, 11, 360, 20),
@@ -604,7 +702,7 @@ internal sealed class SetupForm : Form {
             BackColor = Color.Transparent
         });
         Controls.Add(new Label {
-            Text = "Твой интернет. Твои правила. · Orbital Glass Final",
+            Text = I18n.T("Твой интернет. Твои правила. · Orbital Glass Final", "Your internet. Your rules. · Orbital Glass Final"),
             Font = new Font("Segoe UI", 9.5f),
             ForeColor = Ice,
             Bounds = new Rectangle(104, 94, 440, 22),
@@ -613,7 +711,9 @@ internal sealed class SetupForm : Form {
 
         // Info note
         Controls.Add(new Label {
-            Text = "Всё в комплекте: кодеки H.264/AAC/VP9/AV1, встроенный VPN KRNet и Media Hunter.\nДоп. программы не нужны. Текущий браузер по умолчанию НЕ изменится.",
+            Text = I18n.T(
+                "Всё в комплекте: кодеки H.264/AAC/VP9/AV1, встроенный VPN KRNet и Media Hunter.\nДоп. программы не нужны. Текущий браузер по умолчанию НЕ изменится.",
+                "Everything included: H.264/AAC/VP9/AV1 codecs, built-in KRNet VPN and Media Hunter.\nNo extra software needed. Your current default browser will NOT be changed."),
             Font = new Font("Segoe UI", 8.8f),
             ForeColor = TextMuted,
             Bounds = new Rectangle(28, 132, 534, 40),
@@ -627,15 +727,13 @@ internal sealed class SetupForm : Form {
         };
 
         card.Controls.Add(new Label {
-            Text = "Папка установки (права администратора не требуются):",
+            Text = I18n.T("Папка установки (права администратора не требуются):", "Installation folder (no administrator rights required):"),
             ForeColor = TextMuted,
             Font = new Font("Segoe UI", 8.8f),
             Bounds = new Rectangle(16, 14, 470, 20)
         });
 
-        string defaultDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Programs", "KRbrowser");
+        string defaultDir = Program.DefaultInstallDir();
 
         pathBox = new TextBox {
             Text = defaultDir,
@@ -646,7 +744,7 @@ internal sealed class SetupForm : Form {
             Font = new Font("Segoe UI", 9.2f)
         };
         browseBtn = new RoundButton {
-            Text = "Обзор…",
+            Text = I18n.T("Обзор…", "Browse…"),
             Bounds = new Rectangle(424, 36, 94, 28),
             FillColor = Color.FromArgb(43, 55, 68),
             HoverColor = Color.FromArgb(56, 72, 88),
@@ -656,7 +754,7 @@ internal sealed class SetupForm : Form {
         };
         browseBtn.Click += (s, e) => {
             using (var dlg = new FolderBrowserDialog()) {
-                dlg.Description = "Выбери папку для установки KRbrowser";
+                dlg.Description = I18n.T("Выбери папку для установки KRbrowser", "Choose a folder to install KRbrowser");
                 dlg.SelectedPath = Directory.Exists(pathBox.Text) ? pathBox.Text : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
                 if (dlg.ShowDialog(this) == DialogResult.OK && !string.IsNullOrWhiteSpace(dlg.SelectedPath)) {
                     string p = dlg.SelectedPath.TrimEnd('\\');
@@ -667,21 +765,21 @@ internal sealed class SetupForm : Form {
         };
 
         chkDesktop = new CheckBox {
-            Text = "Создать ярлык на рабочем столе (ярлык в меню Пуск создаётся всегда)",
+            Text = I18n.T("Создать ярлык на рабочем столе (ярлык в меню Пуск создаётся всегда)", "Create Desktop shortcut (Start Menu shortcut is always created)"),
             Checked = true,
             ForeColor = TextMain,
             Bounds = new Rectangle(16, 80, 502, 24),
             Cursor = Cursors.Hand
         };
         chkLaunch = new CheckBox {
-            Text = "Запустить KRbrowser сразу после установки",
+            Text = I18n.T("Запустить KRbrowser сразу после установки", "Launch KRbrowser right after installation"),
             Checked = true,
             ForeColor = TextMain,
             Bounds = new Rectangle(16, 110, 502, 24),
             Cursor = Cursors.Hand
         };
         chkDefaultSettings = new CheckBox {
-            Text = "Открыть Параметры Windows (выбрать KRbrowser по умолчанию)",
+            Text = I18n.T("Открыть Параметры Windows (выбрать KRbrowser по умолчанию)", "Open Windows Settings (set KRbrowser as default)"),
             Checked = false,
             ForeColor = TextMuted,
             Bounds = new Rectangle(16, 140, 502, 24),
@@ -697,7 +795,7 @@ internal sealed class SetupForm : Form {
 
         // Progress + status
         statusLabel = new Label {
-            Text = "Готов к установке · ~860 МБ · профиль Data сохраняется при обновлении",
+            Text = I18n.T("Готов к установке · ~860 МБ · профиль Data сохраняется при обновлении", "Ready to install · ~860 MB · your Data profile is preserved on update"),
             ForeColor = TextMuted,
             Font = new Font("Segoe UI", 8.8f),
             Bounds = new Rectangle(28, 384, 534, 22)
@@ -708,7 +806,7 @@ internal sealed class SetupForm : Form {
 
         // Bottom buttons
         cancelBtn = new RoundButton {
-            Text = "Отмена",
+            Text = I18n.T("Отмена", "Cancel"),
             Bounds = new Rectangle(28, 438, 120, 40),
             FillColor = Color.FromArgb(36, 44, 54),
             HoverColor = Color.FromArgb(48, 58, 71),
@@ -719,7 +817,7 @@ internal sealed class SetupForm : Form {
         cancelBtn.Click += (s, e) => { if (!busy) Close(); };
 
         installBtn = new RoundButton {
-            Text = "Установить KRbrowser",
+            Text = I18n.T("Установить KRbrowser", "Install KRbrowser"),
             Bounds = new Rectangle(342, 440, 220, 40),
             FillColor = Ice,
             HoverColor = Color.FromArgb(190, 222, 237),
@@ -752,47 +850,24 @@ internal sealed class SetupForm : Form {
         if (busy) return;
         string targetDir = (pathBox.Text ?? "").Trim().TrimEnd('\\');
         if (string.IsNullOrWhiteSpace(targetDir) || !Path.IsPathRooted(targetDir)) {
-            MessageBox.Show(this, "Укажи корректную папку установки.", "KRbrowser", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, I18n.T("Укажи корректную папку установки.", "Please enter a valid installation folder."), "KRbrowser", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
         busy = true;
         pathBox.Enabled = browseBtn.Enabled = chkDesktop.Enabled = chkLaunch.Enabled = chkDefaultSettings.Enabled = installBtn.Enabled = cancelBtn.Enabled = false;
-        string appVer = ReadEmbeddedVersion();
+        string appVer = Program.ReadEmbeddedVersion();
         string tempDir = Path.Combine(Path.GetTempPath(), "KRbrowser-Setup-" + Guid.NewGuid().ToString("N"));
         string msiPath = Path.Combine(tempDir, "KRbrowser-" + appVer + "-x64.msi");
         string logPath = Path.Combine(tempDir, "install.log");
 
         try {
             Directory.CreateDirectory(tempDir);
-            statusLabel.Text = "Извлечение и проверка целостности пакета…";
+            statusLabel.Text = I18n.T("Извлечение и проверка целостности пакета…", "Extracting and verifying package integrity…");
             progress.Value = 18;
 
-            string expectedHash;
-            using (var hs = Assembly.GetExecutingAssembly().GetManifestResourceStream("msi.sha256"))
-            using (var sr = new StreamReader(hs)) {
-                expectedHash = (sr.ReadToEnd() ?? "").Trim().ToUpperInvariant();
-            }
+            await Task.Run(() => Program.ExtractAndVerifyMsi(msiPath));
 
-            string actualHash = await Task.Run(() => {
-                using (var src = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.msi"))
-                using (var dst = File.Create(msiPath))
-                using (var sha = SHA256.Create()) {
-                    var buf = new byte[1024 * 1024];
-                    int read;
-                    while ((read = src.Read(buf, 0, buf.Length)) > 0) {
-                        dst.Write(buf, 0, read);
-                        sha.TransformBlock(buf, 0, read, null, 0);
-                    }
-                    sha.TransformFinalBlock(new byte[0], 0, 0);
-                    return BitConverter.ToString(sha.Hash).Replace("-", "").ToUpperInvariant();
-                }
-            });
-
-            if (actualHash != expectedHash) {
-                throw new InvalidOperationException("Нарушена целостность установочного пакета (SHA-256 не совпал).");
-            }
-
-            statusLabel.Text = "Установка KRbrowser в " + targetDir + "…";
+            statusLabel.Text = I18n.T("Установка KRbrowser в ", "Installing KRbrowser to ") + targetDir + "…";
             progress.Value = 45;
             Program.StopRunningIn(targetDir);
 
@@ -820,11 +895,13 @@ internal sealed class SetupForm : Form {
             timer.Dispose();
 
             if (exitCode != 0 && exitCode != 3010) {
-                throw new InvalidOperationException("Windows Installer завершился с кодом " + exitCode + ". Журнал: " + logPath);
+                throw new InvalidOperationException(I18n.T(
+                    "Windows Installer завершился с кодом " + exitCode + ". Журнал: " + logPath,
+                    "Windows Installer exited with code " + exitCode + ". Log: " + logPath));
             }
 
             progress.Value = 100;
-            statusLabel.Text = "KRbrowser успешно установлен!";
+            statusLabel.Text = I18n.T("KRbrowser успешно установлен!", "KRbrowser installed successfully!");
 
             Program.EnsureRuntimePermissionsAndData(targetDir);
             if (chkLaunch.Checked) {
@@ -838,8 +915,8 @@ internal sealed class SetupForm : Form {
             Close();
         } catch (Exception ex) {
             progress.Value = 0;
-            statusLabel.Text = "Ошибка установки: " + ex.Message;
-            MessageBox.Show(this, ex.Message, "Ошибка установки KRbrowser", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            statusLabel.Text = I18n.T("Ошибка установки: ", "Installation failed: ") + ex.Message;
+            MessageBox.Show(this, ex.Message, I18n.T("Ошибка установки KRbrowser", "KRbrowser Installation Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             pathBox.Enabled = browseBtn.Enabled = chkDesktop.Enabled = chkLaunch.Enabled = chkDefaultSettings.Enabled = installBtn.Enabled = cancelBtn.Enabled = true;
             busy = false;
         } finally {

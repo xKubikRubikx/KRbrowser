@@ -428,6 +428,7 @@
   struct LoadedBrowserImport {
     bool ok = false;
     std::string name_ru;
+    std::string name_en;
     int bookmark_count = 0;
     base::ListValue rows;
     std::vector<ImportedTile> tiles;
@@ -443,6 +444,7 @@
     for (const auto& b : FindLocalBrowsersOnBg()) {
       if (b.id != target_id) continue;
       res.name_ru = b.name_ru;
+      res.name_en = b.name_en;
       std::vector<base::FilePath> selected_dirs;
       for (const auto& dir : b.profile_dirs) {
         if (target_profile.empty() || target_profile == "all" ||
@@ -512,10 +514,12 @@
       auto* model = BookmarkModelFactory::GetForBrowserContext(profile);
       if (model && model->loaded()) {
         model->BeginExtensiveChanges();
+        const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
         const auto* root_folder = model->AddFolder(
             model->bookmark_bar_node(),
             model->bookmark_bar_node()->children().size(),
-            base::UTF8ToUTF16(std::string("Импорт · ") + loaded.name_ru));
+            base::UTF8ToUTF16(std::string(ru ? "Импорт · " : "Import · ") +
+                              (ru ? loaded.name_ru : loaded.name_en)));
         std::vector<const Node*> nodes;
         nodes.reserve(loaded.rows.size());
         for (const auto& item : loaded.rows) {
