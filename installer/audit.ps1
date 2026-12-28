@@ -13,14 +13,18 @@ Write-Output $stage
 [xml]$xml=Get-Content "$stage\tables.wxs" -Raw
 $nodes=$xml.SelectNodes("//*[local-name()='File']")
 $base="$project\release\KRbrowser-$Version-dev"
+$sha = [Security.Cryptography.SHA256]::Create()
+function Get-ShaHex([string]$s) {
+ return ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($s))).Replace('-','').ToLowerInvariant())
+}
 $expected=@{}
 foreach($line in Get-Content "$base\SHA256SUMS.txt"){
  $name=$line.Substring(66)
- $digest=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($name.ToLowerInvariant()))).ToLowerInvariant()
+ $digest=Get-ShaHex $name.ToLowerInvariant()
  $id=if($name -eq 'KRbrowser.exe'){'KrLauncher'}else{'fr'+$digest.Substring(0,30)}
  $expected[$id]=$line.Substring(0,64)
 }
-$id='fr'+[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes('sha256sums.txt'))).ToLowerInvariant().Substring(0,30)
+$id='fr'+(Get-ShaHex 'sha256sums.txt').Substring(0,30)
 $expected[$id]=(Get-FileHash "$base\SHA256SUMS.txt").Hash
 if($nodes.Count -ne $expected.Count){throw 'Payload count mismatch'}
 $items=@{}

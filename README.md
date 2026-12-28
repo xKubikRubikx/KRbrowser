@@ -2,22 +2,23 @@
 
 <img src="app/kr/128.png" alt="KRbrowser Logo" width="88" height="88" />
 
-# KRbrowser 4.0 · Dark Liquid Matte
+# KRbrowser 4.1 · Performance Edition · Dark Liquid Matte
 
 **Your Internet. Your Rules.** · **Твой интернет. Твои правила.**
 
-[![Version](https://img.shields.io/badge/Version-4.0.0-D8A95A?style=for-the-badge)](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
+[![Version](https://img.shields.io/badge/Version-4.1.0-D8A95A?style=for-the-badge)](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
+[![Edition](https://img.shields.io/badge/Performance-Edition-3AAFA1?style=for-the-badge)](#-performance-400--410)
 [![Design](https://img.shields.io/badge/Design-Dark%20Liquid%20Matte-1A1D24?style=for-the-badge)](#-english)
 [![Chromium](https://img.shields.io/badge/Chromium-159.0.8154.107-232730?style=for-the-badge)](https://www.chromium.org/)
 [![Platform](https://img.shields.io/badge/Windows-x64-0D1016?style=for-the-badge)](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
 [![Languages](https://img.shields.io/badge/Languages-EN%20%7C%20RU%20%2B%2050%2B-6E7AF2?style=for-the-badge)](#-english)
 [![License](https://img.shields.io/badge/License-MIT-3AAFA1?style=for-the-badge)](LICENSE)
 
-[**🇬🇧 English**](#-english) · [**🇷🇺 Русский**](#-русский) · [**⬇ Download / Скачать v4.0.0**](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
+[**🇬🇧 English**](#-english) · [**🇷🇺 Русский**](#-русский) · [**⚡ Benchmarks**](#-performance-400--410) · [**⬇ Download / Скачать v4.1.0**](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
 
 <br />
 
-<img src="docs/screenshots/03-saturn.png" alt="KRbrowser 4.0.0 Dark Liquid Matte — Saturn 2K" width="960" />
+<img src="docs/screenshots/03-saturn.png" alt="KRbrowser 4.1.0 Dark Liquid Matte — Saturn 2K" width="960" />
 
 </div>
 
@@ -25,23 +26,47 @@
 
 ## 🇬🇧 English
 
-**KRbrowser 4.0** is an independent desktop web browser for Windows x64 by **Kubik Rubik**, built directly on **Chromium 159** (`proprietary_codecs = true`, H.264/AAC/VP9/AV1/Opus) with the brand-new native **Dark Liquid Matte** interface, adaptive world-matched capsule chrome, 2K NASA planetary worlds, built-in VPN (`KRNet`), native anti-fingerprinting, Media Hunter video & audio downloader, adaptive EN/RU localization, and instant 1-click translation.
+**KRbrowser 4.1 Performance Edition** is an independent desktop web browser for Windows x64 by **Kubik Rubik**, built directly on **Chromium 159** (`proprietary_codecs = true`, H.264/AAC/VP9/AV1/Opus) with the native **Dark Liquid Matte** interface, adaptive world-matched capsule chrome, 2K NASA planetary worlds, built-in VPN (`KRNet`), Zero-RAM native ad blocking (`KRShield`), native anti-fingerprinting, Media Hunter video & audio downloader, adaptive EN/RU localization, and instant 1-click translation.
 
-Zero Google telemetry, no forced browser accounts, no ads, and no AI clutter in the omnibox — just speed, visual craft, and full control over your browsing.
+Zero Google telemetry, no forced browser accounts, no ads, and no AI clutter in the omnibox — now engineered to match and outperform stock Google Chrome on multi-tab memory efficiency, closed-tab memory release, and video CPU usage while keeping 100% of the approved Dark Liquid Matte visuals and security.
 
 ### ⬇ Quick Download
 
-Head to [**Releases → v4.0.0**](https://github.com/xKubikRubikx/KRbrowser/releases/latest) and choose your package:
-- **`KRbrowser-Setup-4.0.0-x64.exe`** *(recommended)* — single-file Windows x64 installer in Dark Liquid Matte style:
+Head to [**Releases → v4.1.0**](https://github.com/xKubikRubikx/KRbrowser/releases/latest) and choose your package:
+- **`KRbrowser-Setup-4.1.0-x64.exe`** *(recommended)* — single-file Windows x64 installer in Dark Liquid Matte style:
   - automatically adapts to your Windows language (Russian on Russian Windows, English on English and all other Windows locales);
   - requires no administrator rights;
-  - seamlessly upgrades from `3.2.x` while preserving your `Data` profile, passwords, history, bookmarks, speed dial, extensions, and VPN;
+  - seamlessly upgrades from `4.0.0` / `3.2.x` while preserving your `Data` profile, passwords, history, bookmarks, speed dial, extensions, and VPN;
   - never hijacks your default browser without permission;
   - supports custom install paths and clean Windows uninstall.
-- **`KRbrowser-Portable-4.0.0-x64.zip`** — portable build with a self-contained `Data` folder next to `KRbrowser.exe`.
+- **`KRbrowser-Portable-4.1.0-x64.zip`** — portable build with a self-contained `Data` folder next to `KRbrowser.exe`.
 
 > [!NOTE]
 > Binaries are not signed with a commercial Authenticode EV certificate (self-signed certificates are intentionally never installed into Windows), so Windows SmartScreen may show an "Unknown publisher" prompt on first launch. Click **More info → Run anyway**. Always verify downloads against [SHA256.txt](https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/SHA256.txt).
+
+---
+
+### ⚡ Performance (`4.0.0 → 4.1.0`)
+
+Real-world benchmarks measured on Windows x64 (Xeon E5-2667 v4, 32 GB RAM, RTX 5060 Ti, 100 Hz) using `native/perf-bench.cjs` with full hardware acceleration, sandbox, Site Isolation, KRShield, and Dark Liquid Matte enabled (no `EmptyWorkingSet` tricks). Full methodology & per-process breakdown: [**PERFORMANCE_REPORT.md**](PERFORMANCE_REPORT.md).
+
+| Metric | KRbrowser 4.0.0 | **KRbrowser 4.1.0** | Google Chrome 159 | Change (`4.1.0` vs `4.0.0`) |
+|---|---:|---:|---:|---:|
+| **Cold start (`chrome.exe`, median)** | `6035 ms` | **`1491 ms`** | `530 ms` | **`-75.3%`** (`4×` faster) |
+| **Warm start (`chrome.exe`, median)** | `891 ms` | **`554 ms`** | `454 ms` | **`-37.8%`** |
+| **10 tabs — Private RAM** | `893.3 MB` | **`757.0 MB`** | `711.4 MB` | **`-15.3%`** (`-136.3 MB`) |
+| **30 tabs — Private RAM** | `1690.1 MB` | **`1364.0 MB`** | `1353.8 MB` | **`-19.3%`** (`-326.1 MB`) |
+| **50 tabs (burst) — Private RAM** | `2455.7 MB` | **`1984.7 MB`** | `1915.5 MB` | **`-19.2%`** (`-471.0 MB`) |
+| **50 tabs (settled 10 s) — Private RAM** | — | **`1724.2 MB`** | `1922.7 MB` | **`-10.3%` lighter than Chrome** |
+| **After closing 40 tabs — Private RAM (procs)** | `1306.1 MB (32)` | **`745.7 MB (19)`** | `762.6 MB (23)` | **`-42.9%`** (`-560.4 MB`, lighter than Chrome) |
+| **1080p video — Private RAM / CPU** | `653.2 MB / 10.35%` | **`461.7 MB / 1.17%`** | `489.6 MB / 0.31%` | **`-29.3% RAM` / `-88.7% CPU`** |
+| **4K video — Private RAM / CPU / dropped** | `729.5 MB / 1.48% / 0` | **`581.6 MB / 0.58% / 0`** | `642.9 MB / 2.03% / 0` | **`-20.3% RAM` / `-60.8% CPU`** |
+| **Audio + Media Hunter hover — RAM / CPU** | `537.9 MB / 2.57%` | **`392.8 MB / 0.49%`** | `473.0 MB / 0.97%` | **`-27.0% RAM` / `-80.9% CPU`** |
+| **Personalization open — RAM / CPU** | `692.0 MB / 5.21%` | **`535.4 MB / 0.68%`** | — | **`-22.6% RAM` / `-86.9% CPU`** |
+| **15-tab session restore (no CDP) — RAM / renderers** | `543.8 MB / 14` | **`389.6 MB / 7`** | — | **`-28.4% RAM` / `-50%` renderers** |
+| **Fresh profile disk growth (12 s idle)** | `71.10 MB` | **`14.14 MB`** | `15.28 MB` | **`-80.1%`** (smaller than Chrome) |
+
+**What powers 4.1.0:** Zero-RAM Blink-native `.rodata` cosmetic filter (0 heap bytes per tab for all 12,805 selectors), production Chromium variations handling (eliminates 10 zombie keep-alive renderers), Adaptive Memory Saver enabled by default + lazy session restore, per-world lazy WebGL shaders with timer-paced VSync and full hidden-tab GPU disposal, cached Views `cc::PaintShader` gradients, event-driven `KrVideoTranslate` & Smart Layout, lazy `KRNet.exe`, and zero-allocation Media Hunter subresource filtering.
 
 ---
 
@@ -148,7 +173,7 @@ KRbrowser checks the signed GitHub Releases manifest quietly on startup and ever
    ```powershell
    pwsh -NoProfile -ExecutionPolicy Bypass -File native\update-apply.ps1 `
      -InstallDir "C:\Path\To\KRbrowser" `
-     -ZipPath "KRbrowser-Portable-4.0.0-x64.zip" `
+     -ZipPath "KRbrowser-Portable-4.1.0-x64.zip" `
      -ManifestPath "update-manifest.json"
    ```
 
@@ -156,27 +181,51 @@ KRbrowser checks the signed GitHub Releases manifest quietly on startup and ever
 
 ## 🇷🇺 Русский
 
-**KRbrowser 4.0** — самостоятельный настольный браузер для Windows x64 от **Kubik Rubik**, собранный на базе **Chromium 159** (`proprietary_codecs = true`, H.264/AAC/VP9/AV1/Opus) с новым нативным дизайном **Dark Liquid Matte**, адаптивными вкладками-капсулами, 2K-планетами NASA, встроенным VPN (`KRNet`), нативной защитой от трекинга, загрузчиком видео и аудио Media Hunter, адаптивной локализацией (RU/EN) и мгновенным переводом текста.
+**KRbrowser 4.1 Performance Edition** — самостоятельный настольный браузер для Windows x64 от **Kubik Rubik**, собранный на базе **Chromium 159** (`proprietary_codecs = true`, H.264/AAC/VP9/AV1/Opus) с нативным дизайном **Dark Liquid Matte**, адаптивными вкладками-капсулами, 2K-планетами NASA, встроенным VPN (`KRNet`), Zero-RAM нативным блокировщиком рекламы (`KRShield`), защитой от трекинга, загрузчиком видео и аудио Media Hunter, адаптивной локализацией (RU/EN) и мгновенным переводом текста.
 
-Никакой телеметрии Google, навязанных аккаунтов, рекламы и «ИИ-помощников» в адресной строке — только скорость, эстетика и полный контроль над интернетом.
+Никакой телеметрии Google, навязанных аккаунтов, рекламы и «ИИ-помощников» в адресной строке — в версии **4.1.0** браузер радикально оптимизирован по памяти, запуску, CPU/GPU и диску, догнав и во многих сценариях обогнав обычный Google Chrome при полном сохранении дизайна Dark Liquid Matte и всех функций.
 
 ### ⬇ Быстрая установка
 
-Перейди в [**Releases → v4.0.0**](https://github.com/xKubikRubikx/KRbrowser/releases/latest) и выбери нужный вариант:
-- **`KRbrowser-Setup-4.0.0-x64.exe`** *(рекомендуется)* — однофайловый установщик Windows x64 в стиле Dark Liquid Matte:
+Перейди в [**Releases → v4.1.0**](https://github.com/xKubikRubikx/KRbrowser/releases/latest) и выбери нужный вариант:
+- **`KRbrowser-Setup-4.1.0-x64.exe`** *(рекомендуется)* — однофайловый установщик Windows x64 в стиле Dark Liquid Matte:
   - автоматически подстраивается под язык Windows (русский для русскоязычной Windows, английский для английской и остальных языков);
   - не требует прав администратора;
-  - обновляет версию `3.2.x` поверх с полным сохранением профиля `Data`, паролей, истории, закладок, табло, расширений и VPN;
+  - обновляет версию `4.0.0` / `3.2.x` поверх с полным сохранением профиля `Data`, паролей, истории, закладок, табло, расширений и VPN;
   - не меняет браузер по умолчанию без твоего согласия;
   - поддерживает выбор папки и чистое удаление через Windows.
-- **`KRbrowser-Portable-4.0.0-x64.zip`** — портативная версия (профиль хранится рядом в папке `Data`).
+- **`KRbrowser-Portable-4.1.0-x64.zip`** — портативная версия (профиль хранится рядом в папке `Data`).
 
 > [!NOTE]
 > При первом запуске Windows SmartScreen может показать «Неизвестный издатель», так как сборка не подписана платным коммерческим EV-сертификатом Windows (самоподписанные сертификаты в систему намеренно не ставятся). Нажми **«Подробнее» → «Выполнить в любом случае»**. Проверить подлинность файлов всегда можно по [SHA256.txt](https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/SHA256.txt).
 
 ---
 
-### 🚀 Ключевые возможности KRbrowser 4.0
+### ⚡ Реальные результаты оптимизации (`4.0.0 → 4.1.0`)
+
+Замеры на реальном ПК (Windows x64, Xeon E5-2667 v4, 32 ГБ RAM, RTX 5060 Ti, 100 Гц) стендом `native/perf-bench.cjs` при включённом аппаратном ускорении, песочнице, Site Isolation, KRShield и полном дизайне Dark Liquid Matte (без `EmptyWorkingSet` и урезания графики). Подробный отчёт и по-процессный аудит: [**PERFORMANCE_REPORT.md**](PERFORMANCE_REPORT.md).
+
+| Показатель | KRbrowser 4.0.0 | **KRbrowser 4.1.0** | Google Chrome 159 | Изменение (`4.1.0` vs `4.0.0`) |
+|---|---:|---:|---:|---:|
+| **Холодный старт (`chrome.exe`, медиана)** | `6035 мс` | **`1491 мс`** | `530 мс` | **`-75.3%`** (`4×` быстрее) |
+| **Повторный старт (`chrome.exe`, медиана)** | `891 мс` | **`554 мс`** | `454 мс` | **`-37.8%`** |
+| **10 вкладок — Private RAM** | `893.3 МБ` | **`757.0 МБ`** | `711.4 МБ` | **`-15.3%`** (`-136.3 МБ`) |
+| **30 вкладок — Private RAM** | `1690.1 МБ` | **`1364.0 МБ`** | `1353.8 МБ` | **`-19.3%`** (`-326.1 МБ`) |
+| **50 вкладок (залп) — Private RAM** | `2455.7 МБ` | **`1984.7 МБ`** | `1915.5 МБ` | **`-19.2%`** (`-471.0 МБ`) |
+| **50 вкладок (установивш., 10 с) — Private RAM** | — | **`1724.2 МБ`** | `1922.7 МБ` | **на `10.3%` легче Chrome** |
+| **После закрытия 40 вкладок — RAM (проц.)** | `1306.1 МБ (32)` | **`745.7 МБ (19)`** | `762.6 МБ (23)` | **`-42.9%`** (`-560.4 МБ`, легче Chrome) |
+| **Видео 1080p — Private RAM / CPU** | `653.2 МБ / 10.35%` | **`461.7 МБ / 1.17%`** | `489.6 МБ / 0.31%` | **`-29.3% RAM` / `-88.7% CPU`** |
+| **Видео 4K — Private RAM / CPU / пропуски** | `729.5 МБ / 1.48% / 0` | **`581.6 МБ / 0.58% / 0`** | `642.9 МБ / 2.03% / 0` | **`-20.3% RAM` / `-60.8% CPU`** |
+| **Аудио + Media Hunter hover — RAM / CPU** | `537.9 МБ / 2.57%` | **`392.8 МБ / 0.49%`** | `473.0 МБ / 0.97%` | **`-27.0% RAM` / `-80.9% CPU`** |
+| **Персонализация открыта — RAM / CPU** | `692.0 МБ / 5.21%` | **`535.4 МБ / 0.68%`** | — | **`-22.6% RAM` / `-86.9% CPU`** |
+| **Восстановление 15 вкладок (без CDP) — RAM / ренд.** | `543.8 МБ / 14` | **`389.6 МБ / 7`** | — | **`-28.4% RAM` / `-50%` рендереров** |
+| **Рост чистого профиля на диске (12 с idle)** | `71.10 МБ` | **`14.14 МБ`** | `15.28 МБ` | **`-80.1%`** (меньше Chrome) |
+
+**За счёт чего ускорился 4.1.0:** Zero-RAM косметический фильтр KRShield на `.rodata`-таблицах в Blink (`0 байт` кучи на вкладку для 12 805 селекторов), отключение тестовых canary-экспериментов Chromium (убрало 10 зависающих рендереров после закрытия вкладок), адаптивный Memory Saver по умолчанию + ленивое восстановление сессий, попланетные ленивые WebGL-шейдеры с timer-paced VSync и полным освобождением WebGL на скрытых вкладках, кэширование градиентов `cc::PaintShader` в нативной оболочке Views, событийный видеопереводчик и Smart Layout, ленивый `KRNet.exe` и zero-alloc фильтрация в Media Hunter.
+
+---
+
+### 🚀 Ключевые возможности KRbrowser 4.1
 
 #### 1. Новый нативный дизайн Dark Liquid Matte 4.0 (Chromium Views / Skia)
 - **Адаптивная нативная рамка с капсулами:** глубокая матовая графитовая поверхность (`#0B0D11`), объёмная активная вкладка-капсула с тёплой/ледяной световой гранью под цвет выбранной планеты, спокойные читаемые неактивные вкладки, обновлённая плавающая адресная строка, 3D-куб KR слева в шапке, аккуратные кнопки `VPN` и `✦ KR` и панель закладок на всех вкладках по умолчанию (отключается через `Ctrl+Shift+B` или Настройки).
@@ -226,4 +275,4 @@ This repository contains the deterministic overlay generator and all KRbrowser s
    pwsh -NoProfile -File installer/build-setup.ps1
    ```
 
-Documentation: [CHANGELOG.md](CHANGELOG.md) · [KNOWN_ISSUES.md](KNOWN_ISSUES.md) · [TESTS.md](TESTS.md) · [SPEC.md](SPEC.md) · [LICENSE](LICENSE)
+Documentation: [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md) · [CHANGELOG.md](CHANGELOG.md) · [KNOWN_ISSUES.md](KNOWN_ISSUES.md) · [TESTS.md](TESTS.md) · [SPEC.md](SPEC.md) · [LICENSE](LICENSE)

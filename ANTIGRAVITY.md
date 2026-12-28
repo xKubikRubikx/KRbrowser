@@ -1,7 +1,11 @@
-# KRbrowser 4.1.0 Performance Edition · Локальная тестовая сборка (29 декабря 2026, ветка `performance/4.1`, Round 2)
+# KRbrowser 4.1.0 Performance Edition · Актуальный релиз на `main` (29 декабря 2026)
 
-- **НЕ опубликовано на GitHub и НЕ заменена установленная у владельца версия** (ожидает проверки Димы).
-- Рабочая локальная сборка 4.1.0: `release/KRbrowser-4.1.0-dev/KRbrowser.exe` и `release/KRbrowser-4.1.0-dev.zip` (`SHA-256: C6D557FB9FD632BCD1DFA393920D3113DC183647506112127F1A89FB78D9AAE7`). Базовая `4.0.0` (`release/KRbrowser-4.0.0-dev`) сохранена нетронутой.
+- **Ветка `performance/4.1` (`a06fd68`) объединена в `main`**, опубликован GitHub Release `v4.1.0` (`Latest`) в `xKubikRubikx/KRbrowser` с 4 файлами (`KRbrowser-Setup-4.1.0-x64.exe`, `KRbrowser-Portable-4.1.0-x64.zip`, `SHA256.txt`, подписанный `update-manifest.json` с обеими подписями ECDSA P-256 `KRUPDATE1` и `KRSETUP1`).
+- Релизные артефакты `4.1.0`:
+  - `dist/KRbrowser-Setup-4.1.0-x64.exe` (267.0 MiB, `SHA-256: C4F75D06CDDFC99A2943F39D26AC760BE7BB5604EAA9B621E4F84CCBA6D6B7E5`)
+  - `dist/KRbrowser-Portable-4.1.0-x64.zip` (327.3 MiB, `SHA-256: D661538463E7A49F4146017198B65EB70BA4F004B5DE1480049B18CBC23D55EF`)
+  - MSI audit (`8BDC5EE69E7FF2D50C7B6082AF397B9FEF3476570CA7EDD32387CEE76FE10190`): 280 файлов, user-scope, 2 ярлыка — PASS.
+- Базовая локальная `4.0.0` (`release/KRbrowser-4.0.0-dev`) сохранена нетронутой.
 - Полный сравнительный отчёт (`4.0.0` / `первоначальная 4.1.0` / `доработанная 4.1.0` / `Google Chrome 159`) и по-процессный аудит 50 вкладок: `PERFORMANCE_REPORT.md`.
 - **Ключевые результаты Round 2 (100% сохранение утверждённого дизайна Dark Liquid Matte, песочницы, Site Isolation, TLS, Privacy Shield, KRShield, VPN/Kill Switch, Media Hunter/VK/Suno, локализации, перевода, доступности и озвучивания):**
   - **50 вкладок RAM:** `2455.7 МБ` (4.0.0) / `2479.9 МБ` (R1) → **`1984.7 МБ`** (залп, `-19.2%`, в пределах `+3.6%` от Chrome `1915.5 МБ`) и **`1724.2 МБ`** в установившемся режиме (`-10.3%` легче Chrome `1922.7 МБ`!).

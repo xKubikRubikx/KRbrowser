@@ -357,3 +357,24 @@
 - **Релизные артефакты (`dist/`)**:
   - `KRbrowser-Setup-4.0.0-x64.exe` (266.9 MiB, `FileVersion 4.0.0.0`, SHA-256 `2241DB8E81B4FF94EE0FCF804BB4534D22FBB8E3F0958497CA1FD2A3D904F619`)
   - `KRbrowser-Portable-4.0.0-x64.zip` (`FileVersion 4.0.0.0`, SHA-256 `F0B15238AFF0EA345A687F87ECE1B0B44FED40B17C325287ED346ED71C96FF4D`)
+
+
+# 4.1.0 — Performance Edition (максимальная оптимизация RAM, запуска, CPU, GPU и диска)
+- **Радикальное снижение потребления ОЗУ (до уровня и ниже Google Chrome 159 при сохранении всех встроенных функций)**:
+  - **50 вкладок:** `2455.7 МБ → 1984.7 МБ` в залповом тесте (`-19.2%`, `-471.0 МБ`) и **`1724.2 МБ`** в установившемся режиме (**на `10.3%` легче Chrome `1922.7 МБ`**).
+  - **После закрытия 40 вкладок:** `1306.1 МБ (32 проц.) → 745.7 МБ (19 проц.)` (**`-42.9%`**, легче Chrome `762.6 МБ / 23 проц.`).
+  - **Zero-RAM Blink-native косметический фильтр KRShield (`native/filters/cosmetic.cjs`, `cosmetic-renderer.inc`, `style_resolver.cc`):** 12 805 `#id`/`.class` правил переведены из per-document 190-КБ CSS (`+5.3 МБ`/рендерер) в общие read-only `.rodata` `std::array`-таблицы с 256-элементным индексом и O(log N) хуком в `StyleResolver::MatchAllRules` (`0 байт` приватной кучи на вкладку).
+  - **Отключение canary-экспериментов `fieldtrial_testing_config.json` (`native/perf_opt.cjs` → `variations_field_trial_creator.cc`):** приведено к поведению официального Chrome; устранена утечка 10 закрытых рендереров `TransientKeepAlivePolicy` (`-360 МБ`) и `+148 МБ` экспериментального оверхеда на 50 вкладках.
+  - **Событийный видеопереводчик `KrVideoTranslate` (`native/vot.h`):** перестал создавать V8 Isolated World на обычных страницах без видео (запускается только на `IsVideoHost` или по `MediaStartedPlaying(has_video)`).
+  - **Включён адаптивный Chromium Memory Saver по умолчанию + ленивое восстановление больших сессий (`native/perf_opt.cjs`):** масштабирует таймаут усыпления по доступной RAM и числу вкладок (строго `PROACTIVE`, защищая звук, звонки, загрузки и формы); реальное восстановление 15 вкладок снизило RAM на `-28.4%` (`543.8 → 389.6 МБ`) и рендереры на `-50%` (`14 → 7`).
+- **Скорость запуска, WebGL, GPU и нативный интерфейс Views (при 100% сохранении дизайна Dark Liquid Matte)**:
+  - **Холодный / тёплый старт `chrome.exe`:** `6035 → 1491 мс` (`-75.3%`) / `891 → 554 мс` (`-37.8%`).
+  - **Попланетные ленивые WebGL-шейдеры + timer-paced VSync + полное освобождение GPU (`native/singularity_bg.js`, `native/control_center.js`):** убран 100-Гц rAF busy-polling, скрытые NTP не создают WebGL-контекст, на `mainPipe` хранится 1 активная `WebGLProgram`, через 8 с скрытия / `pagehide` / `minimal` / свой фон контекст освобождается (`WEBGL_lose_context` + `1×1` canvas). В Персонализации CPU упал на **`-86.9%`** (`5.21% → 0.68%`), RAM на **`-22.6%`**.
+  - **Кэширование градиентов `cc::PaintShader` в нативном интерфейсе Views (`native/matte.patch`):** в `KrSingularityGlassPainter`, `HorizontalTabStyleViews` и `VerticalTabStyleViews` устранены повторные аллокации шейдеров при каждой перерисовке без единого визуального отличия.
+  - **Ленивый `KRNet.exe` (`native/kr_network.cc`) и кэш-маркеры лаунчера (`native/Launcher.cs`):** при выключенном VPN 35-МБ `.NET`-процесс не стартует впустую.
+- **Media Hunter, скрипты и диск**:
+  - Zero-allocation fast-reject в `native/kr_media.cc` для ~99.5% обычных подресурсов, динамические `scroll`/`resize` listeners + кэш коллекций в `native/media_overlay.js`, однократная инъекция по `WeakDocumentPtr` и 120-мс дебаунс в `native/media_dlp.h`, событийный Smart Layout (`OnFocusChangedInPage`) с ленивыми словарями, rAF-throttle в `native/cryo_board.js`. На стресс-тесте аудио+hover RAM упала до `392.8 МБ` (`-27%`), CPU до `0.49%` (`-80.9%`, в 2× ниже Chrome).
+  - Отключены облачные Google-подсказки/шопинг/AI-телеметрия при **полном сохранении** всех компонентов безопасности, `ScreenAI`, `TranslateKit` и `WasmTtsEngine` — рост чистого профиля за 12 с упал на `-80.1%` (`71.1 → 14.14 МБ`, меньше Chrome `15.28 МБ`).
+- **Релизные артефакты (`dist/`)**:
+  - `KRbrowser-Setup-4.1.0-x64.exe` (267.0 MiB, `FileVersion 4.1.0.0`, SHA-256 `C4F75D06CDDFC99A2943F39D26AC760BE7BB5604EAA9B621E4F84CCBA6D6B7E5`)
+  - `KRbrowser-Portable-4.1.0-x64.zip` (327.3 MiB, `FileVersion 4.1.0.0`, SHA-256 `D661538463E7A49F4146017198B65EB70BA4F004B5DE1480049B18CBC23D55EF`)

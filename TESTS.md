@@ -318,3 +318,8 @@ KR4. Изолированные прогоны work/kr4-final.cjs и work/kr4qa.
   - `node native/audio-hunter-test.cjs` — PASS (8/8).
   - `node native/smoke.cjs` — PASS.
 - Локальная упаковка `release/KRbrowser-4.1.0-dev` и `release/KRbrowser-4.1.0-dev.zip` (`SHA-256: C6D557FB9FD632BCD1DFA393920D3113DC183647506112127F1A89FB78D9AAE7`, `327.3 МиБ`) — PASS.
+- Релизная упаковка `4.1.0` (`main`):
+  - `KRbrowser-Portable-4.1.0-x64.zip` (327.3 MiB, `D661538463E7A49F4146017198B65EB70BA4F004B5DE1480049B18CBC23D55EF`).
+  - MSI audit (`8BDC5EE69E7FF2D50C7B6082AF397B9FEF3476570CA7EDD32387CEE76FE10190`): 280 файлов, user-scope, 2 ярлыка — PASS.
+  - `KRbrowser-Setup-4.1.0-x64.exe` (267.0 MiB, `C4F75D06CDDFC99A2943F39D26AC760BE7BB5604EAA9B621E4F84CCBA6D6B7E5`) + визуальный снимок окна установщика `work/setup-ui-4.1.0.png` — PASS.
+  - `dist/update-manifest.json`: обе подписи ECDSA P-256 (`KRUPDATE1` и `KRSETUP1`) созданы существующим ключом и верифицированы по `native/updater_pubkey.pem` (`okZip: true`, `okSetup: true`) — PASS.
