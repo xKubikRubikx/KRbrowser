@@ -379,7 +379,7 @@ KR4. Изолированные прогоны work/kr4-final.cjs и work/kr4qa.
 ## 4.3.3 · Codex Audit Hardening: Notebook Data Safety, Auto EXE Versioning & Side-Panel Verification (локально · 29.12.2026)
 
 - `node native/assemble.cjs --apply --test` (160 файлов, 0 расхождений) — PASS.
-- **Блокнот (`work/verify-433.cjs`):**
+- **Блокнот (`native/notes-storage-test.cjs`):**
   - **[1A] Миграция `localStorage → IndexedDB + Disk Backup`:** перенесены заголовок, кириллица, кликабельная ссылка, 2 задачи и клип; создан `KRNotesMedia\notebook-backup.json` (`idbRev=1`) — PASS.
   - **[1B] Полностью заполненный `localStorage` (`QuotaExceededError`, воспроизведение аудита Codex):** ввод текста, добавление задачи, вставка ссылки и прикрепление реального PNG + полная перезагрузка страницы — `0` потерь данных, всё сохранено в IndexedDB и на диск (попутно выявлена и исправлена гонка перезаписи `state=committedState` при наборе во время асинхронного коммита IDB через `localMutationGen`) — PASS.
   - **[1C] Симуляция `QuotaExceededError` в IndexedDB:** баннер `.np-alert` появился мгновенно, кнопка «⬇ Экспорт JSON» скачала валидный `kr-notebook-backup-v1` с несохранённой строкой, кнопка «↻ Повторить» после снятия ошибки восстановила сохранение и скрыла баннер — PASS.
@@ -389,7 +389,7 @@ KR4. Изолированные прогоны work/kr4-final.cjs и work/kr4qa.
 - **KR Dock + проверка утечек памяти при многократном открытии/закрытии боковых панелей:**
   - `10×` открытие/закрытие Блокнота: число процессов неизменно (`8 → 8`), память стабилизировалась и после цикла KR Dock снизилась (`459.7 → 427.9 МБ`).
   - `6×` открытие/выгрузка KR Dock на сервере с `X-Frame-Options: DENY` (`12` реальных HTTP-хитов `WebContents`): `runtime.loaded = false`, число процессов `8 → 8`, steady-state дельта после прогрева `+13.4 МБ` — PASS.
-- **Изолированное обновление `4.3.2 → 4.3.3` (`work/verify-433-upgrade.cjs`):**
+- **Изолированное обновление `4.3.2 → 4.3.3` (`native/upgrade-test.cjs`):**
   - Проверено применение подписанного `dist/update-manifest.json` через `native/update-apply.ps1` (ECDSA P-256 + SHA-256 под Windows PowerShell 5.1).
   - `KRbrowser.exe FileVersion: 4.1.0.0 → 4.3.3.0`, `Setup.exe FileVersion: 4.3.3.0`, `О KRbrowser` показывает `KRbrowser 4.3.3`.
   - Сохранены `Data`, Закладки, настройки KR Dock (`right`, `overlay`, `width=477`), заметки Блокнота (восстановлены из `notebook-backup.json` в IndexedDB) и безаварийный запуск при `exit_type: "Crashed"` — PASS.
@@ -398,7 +398,7 @@ KR4. Изолированные прогоны work/kr4-final.cjs и work/kr4qa.
 ## 4.3.4 · KR Dock Full Browser Integration, Video Fullscreen & Taskbar Shortcut Fix (29.12.2026)
 
 - `node native/assemble.cjs --apply --test` (`160` файлов, `0` расхождений) — PASS.
-- Живой тест `work/test-434-dock.cjs` на реальном `WebContents` KR Dock:
+- Живой тест `native/dock-integration-test.cjs` на реальном `WebContents` KR Dock:
   - Счётчик непрочитанных из `Входящие (17) — Gmail` → `unread: 17` — PASS.
   - Умная раскладка внутри KR Dock (реальный доверенный ввод CDP `ghbdtn `) → автоматически исправлено в `"привет "` — PASS.
   - Полноэкранный режим видео из 420 px боковой панели KR Dock → `{ fs: true, w: 1920, h: 1080 }`, выход из полного экрана → `{ fs: false, w: 420, h: 637 }` — PASS.
