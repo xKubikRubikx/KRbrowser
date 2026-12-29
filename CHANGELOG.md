@@ -415,3 +415,35 @@
 - **Релизные артефакты (`dist/`):**
   - `KRbrowser-Setup-4.2.0-x64.exe` (271.4 MiB, `FileVersion 4.2.0.0`, SHA-256 `D9E8D778F2D93398348F7E789A004F70AFB5EC40FEF7B51908341752A499C7A4`)
   - `KRbrowser-Portable-4.2.0-x64.zip` (327.5 MiB, `FileVersion 4.2.0.0`, SHA-256 `DC6BBA6DD240A934615A104120B8A6802A20F778587376E9B24910FCAD07DB13`)
+
+
+# 4.3.0 — KR Dock (Universal Sidebar Web Apps) / KR Dock — универсальная боковая панель веб-приложений *(local test build on `feature/kr-dock`, not published)*
+
+### English
+- **KR Dock — Native Sidebar Web Applications (`native/kr_dock_layout.h`, `native/kr_dock.inc`, `native/dock.cjs`, `native/control_center.js`, `native/kr_network.cc`):**
+  - Independent vertical Dark Liquid Matte icon rail (left or right) and smoothly sliding web-app pane built on full Chromium `content::WebContents` (never `iframe`) — stays alive across regular tab switches and works alongside Split View and KR Notebook.
+  - Full web-app capabilities with intact Chromium security (CSP, CORS, X-Frame-Options, Sandbox, Site Isolation, VPN/Kill Switch, KRShield): JS, Cookies, LocalStorage, IndexedDB, Service Workers, file upload/download, clipboard, audio/video/calls, OAuth popups (`window.opener`), opening external links in normal tabs, and per-app Web Notification permissions.
+  - 8 ready-made presets (Telegram Web, WhatsApp Web, VK, Discord, ChatGPT, Google Gemini, Gmail, Yandex Mail — never auto-loaded) plus `+` popover & Control Center section (`kr://settings/dock`) to add, edit, reorder (drag & drop), resize (per-app saved width), switch Push/Overlay mode, or hide KR Dock completely (`0` extra processes, `0%` CPU).
+  - Strict lazy initialization (`0` apps loaded at startup), event-driven unread counter badges from `TitleWasSet` (zero DOM polling), and 3 per-app lifecycle modes: **Active**, **Eco**, and **Unload** (never interrupts active calls/audio).
+- **Split View Home Page (`native/dock.cjs` → `browser_commands.cc`, `toolbar_view.cc`):**
+  - New Split View panes now open the KRbrowser Start Page (Speed Dial) instead of Chromium's `tab-search` stub, plus a quick `⌂ Home in this split pane` action.
+- **Capsule Tab Favicon Vertical Alignment (`native/dock.cjs` → `tab.cc`):**
+  - Centered tab favicons vertically on the same axis as title text and close button `×` on both active and inactive tabs across 100%, 125%, and 150% DPI without changing Dark Liquid Matte capsule dimensions.
+- **KR Notebook Upgrade (`native/cryo.cjs`, `native/kr_network.cc`, `native/kr_notes.js`, `native/kr_notes.css`):**
+  - Replaced toolbar icon with a clear notepad + pencil icon (`vector_icons::kEditSquareIcon`).
+  - Added local attachments (images, `Ctrl+V` screenshots, video, audio) and auto-clickable URLs in note text. Media files are stored separately on disk in `<Profile>\KRNotesMedia\` (zero Base64 in JSON), video/audio load strictly on-demand, copies survive deleting originals from Downloads, and deleting an attachment or sheet physically deletes the files from disk.
+
+### Русский
+- **KR Dock — нативная боковая панель веб-приложений (`native/kr_dock_layout.h`, `native/kr_dock.inc`, `native/dock.cjs`, `native/control_center.js`, `native/kr_network.cc`):**
+  - Независимая вертикальная рельса иконок в стиле Dark Liquid Matte (слева или справа) и плавно выезжающая панель на базе полноценных `content::WebContents` (не `iframe`) — не зависит от переключения обычных вкладок и дружит со Split View и Блокнотом.
+  - Полная поддержка JS, Cookies, LocalStorage, IndexedDB, Service Workers, загрузки/отправки файлов, буфера обмена, аудио/видео/звонков, OAuth-окон (`window.opener`), открытия внешних ссылок в обычных вкладках и веб-уведомлений с сохранением всех защит Chromium (CSP, CORS, X-Frame-Options, песочница, Site Isolation, VPN/Kill Switch, KRShield).
+  - 8 готовых пресетов (Telegram Web, WhatsApp Web, ВКонтакте, Discord, ChatGPT, Google Gemini, Gmail, Яндекс Почта — не загружаются автоматически) + кнопка `+` и полноценный раздел **KR Dock** в Центре управления (добавление любого сайта, своя иконка или авто-favicon, перетаскивание порядка, запоминание ширины, режимы «Сдвиг» / «Поверх», полное скрытие с `0` лишних процессов и `0%` CPU).
+  - Строгая ленивая инициализация (`0` загруженных приложений на старте), событийные счётчики непрочитанных из `TitleWasSet` (без DOM-парсинга) и 3 режима фоновой работы: **Активный**, **Экономичный** и **Выгрузка** (с защитой активных звонков и звука).
+- **Главная страница KRbrowser в Split View (`native/dock.cjs` → `browser_commands.cc`, `toolbar_view.cc`):**
+  - Новая половина Split View теперь открывает стартовую страницу KRbrowser (Табло) вместо заглушки Chromium `tab-search`, плюс добавлена кнопка `⌂ Главная в этой половине`.
+- **Выравнивание фавиконок в капсульных вкладках (`native/dock.cjs` → `tab.cc`):**
+  - Фавиконки активных и неактивных вкладок выровнены по единому вертикальному центру с текстом и кнопкой `×` на масштабах 100%, 125% и 150% DPI без изменения геометрии и дизайна Dark Liquid Matte.
+- **Улучшения KR Блокнота (`native/cryo.cjs`, `native/kr_network.cc`, `native/kr_notes.js`, `native/kr_notes.css`):**
+  - Иконка на панели заменена на узнаваемый блокнот с карандашом (`vector_icons::kEditSquareIcon`).
+  - Добавлено прикрепление картинок, скриншотов (`Ctrl+V`), видео и аудио + авто-кликабельные ссылки в тексте заметок. Медиафайлы хранятся отдельно на диске в `<Profile>\KRNotesMedia\` (без Base64 в JSON), видео и аудио грузятся строго по клику, копии сохраняются после удаления оригинала из Загрузок, а при удалении карточки или листка файлы физически удаляются с диска ПК.
+- **Локальная тестовая сборка (без публикации):** `release/KRbrowser-4.3.0-dev` и `release/KRbrowser-4.3.0-dev.zip` (`SHA-256: ECB74F68A3F3497F591E7ED41CFD51C624CFCBC01D921FCE0DEC4EA1F81DBBCD`). Подробный отчёт: `KR_DOCK_REPORT.md`.

@@ -3,7 +3,9 @@
 
 #include <windows.h>
 
+#include "base/base64.h"
 #include "base/i18n/rtl.h"
+#include "chrome/browser/ui/views/frame/kr_dock_layout.h"
 #include "chrome/browser/ui/webui/new_tab_page_third_party/kr_studio.h"
 #include "content/public/browser/web_ui_data_source.h"
 
@@ -22,6 +24,7 @@
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/memory/weak_ptr.h"
+#include "base/no_destructor.h"
 #include "base/path_service.h"
 #include "base/process/launch.h"
 #include "base/process/process.h"
@@ -54,6 +57,98 @@ constexpr char kSessionKey = 0;
 constexpr char kRtcPolicy[] = "disable_non_proxied_udp";
 constexpr char kNetPredPref[] = "net.network_prediction_options";
 constexpr auto* kProxyKey = proxy_config::prefs::kProxy;
+
+std::mutex& NotesMediaMutex() {
+  static std::mutex m;
+  return m;
+}
+
+base::FilePath& NotesMediaDirStorage() {
+  static base::NoDestructor<base::FilePath> dir;
+  return *dir;
+}
+
+void SetNotesMediaDir(const base::FilePath& profile_path) {
+  if (profile_path.empty()) return;
+  std::lock_guard<std::mutex> lock(NotesMediaMutex());
+  NotesMediaDirStorage() = profile_path.AppendASCII("KRNotesMedia");
+}
+
+base::FilePath GetNotesMediaDir() {
+  std::lock_guard<std::mutex> lock(NotesMediaMutex());
+  return NotesMediaDirStorage();
+}
+
+bool IsSafeNotesMediaFileName(const std::string& name) {
+  if (name.empty() || name.size() > 96) return false;
+  if (name.find("..") != std::string::npos) return false;
+  for (unsigned char c : name) {
+    if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+          (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.')) {
+      return false;
+    }
+  }
+  return name.find('.') != std::string::npos && name.front() != '.' &&
+         name.back() != '.';
+}
+
+std::string NormalizeNotesMediaExt(const std::string& raw_ext,
+                                   const std::string& mime,
+                                   std::string* out_kind) {
+  std::string ext = base::ToLowerASCII(raw_ext);
+  if (!ext.empty() && ext[0] == '.') ext.erase(0, 1);
+  if (ext == "png" || ext == "jpg" || ext == "jpeg" || ext == "webp" ||
+      ext == "gif" || ext == "bmp") {
+    if (out_kind) *out_kind = "image";
+    return ext;
+  }
+  if (ext == "mp4" || ext == "webm" || ext == "mov" || ext == "m4v" ||
+      ext == "mkv") {
+    if (out_kind) *out_kind = "video";
+    return ext;
+  }
+  if (ext == "mp3" || ext == "wav" || ext == "ogg" || ext == "m4a" ||
+      ext == "flac" || ext == "aac" || ext == "opus") {
+    if (out_kind) *out_kind = "audio";
+    return ext;
+  }
+  std::string m = base::ToLowerASCII(mime);
+  if (m.starts_with("image/")) {
+    if (out_kind) *out_kind = "image";
+    if (m.find("jpeg") != std::string::npos) return "jpg";
+    if (m.find("webp") != std::string::npos) return "webp";
+    if (m.find("gif") != std::string::npos) return "gif";
+    return "png";
+  }
+  if (m.starts_with("video/")) {
+    if (out_kind) *out_kind = "video";
+    if (m.find("webm") != std::string::npos) return "webm";
+    return "mp4";
+  }
+  if (m.starts_with("audio/")) {
+    if (out_kind) *out_kind = "audio";
+    if (m.find("wav") != std::string::npos) return "wav";
+    if (m.find("ogg") != std::string::npos) return "ogg";
+    if (m.find("mp4") != std::string::npos || m.find("aac") != std::string::npos)
+      return "m4a";
+    if (m.find("flac") != std::string::npos) return "flac";
+    return "mp3";
+  }
+  return {};
+}
+
+scoped_refptr<base::RefCountedMemory> LoadNotesMediaBytesBlocking(
+    const base::FilePath& dir,
+    const std::string& file_name) {
+  if (dir.empty() || !IsSafeNotesMediaFileName(file_name)) return nullptr;
+  base::FilePath full = dir.AppendASCII(file_name);
+  std::optional<int64_t> sz = base::GetFileSize(full);
+  if (!sz.has_value() || *sz <= 0 || *sz > 256 * 1024 * 1024) return nullptr;
+  std::string bytes;
+  if (!base::ReadFileToString(full, &bytes)) return nullptr;
+  auto vec = std::vector<uint8_t>(bytes.begin(), bytes.end());
+  return base::MakeRefCounted<base::RefCountedBytes>(std::move(vec));
+}
 
 base::DictValue Error(std::string reason) {
   base::DictValue result;
@@ -400,7 +495,8 @@ class KrNetworkHandler final : public content::WebUIMessageHandler {
     int token = args[0].GetInt();
     const auto& cmd = args[1].GetDict();
     const auto* op = cmd.FindString("op");
-    if (!op || ((*op != "status" && *op != "list") &&
+    if (!op || ((*op != "status" && *op != "list" && *op != "dock-read" &&
+                 *op != "notes-media-save" && *op != "notes-media-delete") &&
                 !contents->GetPrimaryMainFrame()->HasTransientUserActivation())) {
       Reply(token, Error("gesture-required"));
       return;
@@ -496,6 +592,192 @@ class KrNetworkHandler final : public content::WebUIMessageHandler {
       Reply(token, std::move(result));
       return;
     }
+    if (*op == "notes-media-pick") {
+      const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
+      const base::FilePath media_dir =
+          profile->GetPath().AppendASCII("KRNotesMedia");
+      SetNotesMediaDir(profile->GetPath());
+      base::ThreadPool::CreateCOMSTATaskRunner(
+          {base::MayBlock(), base::TaskPriority::USER_VISIBLE})
+          ->PostTaskAndReplyWithResult(
+              FROM_HERE,
+              base::BindOnce([](base::FilePath dir, bool is_ru) -> base::DictValue {
+                base::DictValue res;
+                res.Set("ok", false);
+                HRESULT hr_init = ::CoInitializeEx(
+                    nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+                std::vector<base::FilePath> picked;
+                {
+                  Microsoft::WRL::ComPtr<IFileOpenDialog> dlg;
+                  if (SUCCEEDED(::CoCreateInstance(CLSID_FileOpenDialog, nullptr,
+                                                   CLSCTX_ALL,
+                                                   IID_PPV_ARGS(&dlg)))) {
+                    dlg->SetTitle(is_ru ? L"Прикрепить медиа в Блокнот · KRbrowser"
+                                        : L"Attach Media to Notebook · KRbrowser");
+                    const COMDLG_FILTERSPEC filters[] = {
+                        {is_ru ? L"Фото, видео и аудио" : L"Images, Video & Audio",
+                         L"*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp;*.mp4;*.webm;*.mov;*.mp3;*.wav;*.ogg;*.m4a;*.flac;*.aac;*.opus"},
+                        {is_ru ? L"Изображения" : L"Images",
+                         L"*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp"},
+                        {is_ru ? L"Видео" : L"Video", L"*.mp4;*.webm;*.mov"},
+                        {is_ru ? L"Аудио" : L"Audio",
+                         L"*.mp3;*.wav;*.ogg;*.m4a;*.flac;*.aac;*.opus"},
+                    };
+                    dlg->SetFileTypes(4, filters);
+                    DWORD opts = 0;
+                    if (SUCCEEDED(dlg->GetOptions(&opts))) {
+                      dlg->SetOptions(opts | FOS_FORCEFILESYSTEM |
+                                      FOS_FILEMUSTEXIST | FOS_ALLOWMULTISELECT);
+                    }
+                    if (SUCCEEDED(dlg->Show(nullptr))) {
+                      Microsoft::WRL::ComPtr<IShellItemArray> items;
+                      if (SUCCEEDED(dlg->GetResults(&items))) {
+                        DWORD count = 0;
+                        items->GetCount(&count);
+                        for (DWORD i = 0; i < count && i < 20; ++i) {
+                          Microsoft::WRL::ComPtr<IShellItem> it;
+                          if (SUCCEEDED(items->GetItemAt(i, &it))) {
+                            PWSTR pw = nullptr;
+                            if (SUCCEEDED(it->GetDisplayName(SIGDN_FILESYSPATH,
+                                                             &pw)) &&
+                                pw) {
+                              picked.emplace_back(pw);
+                              ::CoTaskMemFree(pw);
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+                if (SUCCEEDED(hr_init)) ::CoUninitialize();
+                if (picked.empty()) {
+                  res.Set("cancelled", true);
+                  return res;
+                }
+                base::CreateDirectory(dir);
+                base::ListValue added;
+                for (const auto& src : picked) {
+                  std::optional<int64_t> sz = base::GetFileSize(src);
+                  if (!sz.has_value() || *sz <= 0 || *sz > 200 * 1024 * 1024)
+                    continue;
+                  std::string raw_ext = base::WideToUTF8(src.Extension());
+                  std::string kind;
+                  std::string ext = NormalizeNotesMediaExt(raw_ext, "", &kind);
+                  if (ext.empty() || kind.empty()) continue;
+                  std::string id = "att_" + kr_studio::RandomHexToken().substr(0, 14);
+                  std::string file_name = id + "." + ext;
+                  base::FilePath dst = dir.AppendASCII(file_name);
+                  if (!base::CopyFile(src, dst)) continue;
+                  base::DictValue item;
+                  item.Set("id", id);
+                  item.Set("fileName", file_name);
+                  item.Set("kind", kind);
+                  item.Set("name", base::WideToUTF8(src.BaseName().value()));
+                  item.Set("mime", kr_studio::MimeForExt("." + ext));
+                  item.Set("size", static_cast<double>(*sz));
+                  added.Append(std::move(item));
+                }
+                res.Set("ok", true);
+                res.Set("items", std::move(added));
+                return res;
+              }, media_dir, ru),
+              base::BindOnce(&KrNetworkHandler::Reply, weak_.GetWeakPtr(),
+                             token));
+      return;
+    }
+    if (*op == "notes-media-save") {
+      const std::string name =
+          cmd.FindString("name") ? *cmd.FindString("name") : std::string("media");
+      const std::string mime =
+          cmd.FindString("mime") ? *cmd.FindString("mime") : std::string();
+      const std::string* b64 = cmd.FindString("dataBase64");
+      if (!b64 || b64->empty() || b64->size() > 96 * 1024 * 1024) {
+        Reply(token, Error("invalid-media"));
+        return;
+      }
+      const base::FilePath media_dir =
+          profile->GetPath().AppendASCII("KRNotesMedia");
+      SetNotesMediaDir(profile->GetPath());
+      base::ThreadPool::PostTaskAndReplyWithResult(
+          FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+          base::BindOnce(
+              [](base::FilePath dir, std::string orig_name, std::string mime_s,
+                 std::string b64_s) -> base::DictValue {
+                base::DictValue res;
+                res.Set("ok", false);
+                std::string raw_ext;
+                size_t dot = orig_name.rfind('.');
+                if (dot != std::string::npos) raw_ext = orig_name.substr(dot);
+                std::string kind;
+                std::string ext = NormalizeNotesMediaExt(raw_ext, mime_s, &kind);
+                if (ext.empty() || kind.empty()) {
+                  res.Set("error", "unsupported-type");
+                  return res;
+                }
+                std::string raw;
+                if (!base::Base64Decode(b64_s, &raw) || raw.empty()) {
+                  res.Set("error", "decode-failed");
+                  return res;
+                }
+                base::CreateDirectory(dir);
+                std::string id = "att_" + kr_studio::RandomHexToken().substr(0, 14);
+                std::string file_name = id + "." + ext;
+                base::FilePath dst = dir.AppendASCII(file_name);
+                if (!base::WriteFile(dst, raw)) {
+                  res.Set("error", "write-failed");
+                  return res;
+                }
+                res.Set("ok", true);
+                res.Set("id", id);
+                res.Set("fileName", file_name);
+                res.Set("kind", kind);
+                res.Set("name", orig_name);
+                res.Set("mime", mime_s.empty() ? kr_studio::MimeForExt("." + ext) : mime_s);
+                res.Set("size", static_cast<double>(raw.size()));
+                return res;
+              },
+              media_dir, name, mime, *b64),
+          base::BindOnce(&KrNetworkHandler::Reply, weak_.GetWeakPtr(), token));
+      return;
+    }
+    if (*op == "notes-media-delete") {
+      std::vector<std::string> targets;
+      if (const auto* single = cmd.FindString("fileName"); single && !single->empty()) {
+        targets.push_back(*single);
+      }
+      if (const auto* arr = cmd.FindList("fileNames")) {
+        for (const auto& v : *arr) {
+          if (const auto* s = v.GetIfString(); s && !s->empty()) {
+            targets.push_back(*s);
+          }
+        }
+      }
+      const base::FilePath media_dir =
+          profile->GetPath().AppendASCII("KRNotesMedia");
+      SetNotesMediaDir(profile->GetPath());
+      base::ThreadPool::PostTaskAndReplyWithResult(
+          FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+          base::BindOnce(
+              [](base::FilePath dir,
+                 std::vector<std::string> names) -> base::DictValue {
+                int deleted = 0;
+                for (const auto& fn : names) {
+                  if (!IsSafeNotesMediaFileName(fn)) continue;
+                  base::FilePath target = dir.AppendASCII(fn);
+                  if (base::PathExists(target) && base::DeleteFile(target)) {
+                    ++deleted;
+                  }
+                }
+                base::DictValue res;
+                res.Set("ok", true);
+                res.Set("deleted", deleted);
+                return res;
+              },
+              media_dir, std::move(targets)),
+          base::BindOnce(&KrNetworkHandler::Reply, weak_.GetWeakPtr(), token));
+      return;
+    }
     if (*op == "studio-pick") {
       const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
       base::ThreadPool::CreateCOMSTATaskRunner(
@@ -536,6 +818,213 @@ class KrNetworkHandler final : public content::WebUIMessageHandler {
       Reply(token, std::move(result));
       return;
     }
+    if (*op == "dock-read") {
+      auto* prefs = profile->GetPrefs();
+      base::DictValue result;
+      result.Set("ok", true);
+      result.Set("enabled", prefs->FindPreference("kr.dock.enabled")
+                                ? prefs->GetBoolean("kr.dock.enabled")
+                                : true);
+      result.Set("side", prefs->FindPreference("kr.dock.side")
+                             ? prefs->GetString("kr.dock.side")
+                             : std::string("left"));
+      result.Set("overlay", prefs->FindPreference("kr.dock.overlay")
+                                ? prefs->GetBoolean("kr.dock.overlay")
+                                : false);
+      if (prefs->FindPreference("kr.dock.apps")) {
+        result.Set("apps", prefs->GetList("kr.dock.apps").Clone());
+      } else {
+        result.Set("apps", base::ListValue());
+      }
+      result.Set("runtime", kr_dock::GetRuntimeStatus(profile));
+      Reply(token, std::move(result));
+      return;
+    }
+    if (*op == "dock-save") {
+      auto* prefs = profile->GetPrefs();
+      if (auto en = cmd.FindBool("enabled"); en.has_value() &&
+          prefs->FindPreference("kr.dock.enabled")) {
+        prefs->SetBoolean("kr.dock.enabled", *en);
+      }
+      if (const auto* side = cmd.FindString("side"); side &&
+          (*side == "left" || *side == "right") &&
+          prefs->FindPreference("kr.dock.side")) {
+        prefs->SetString("kr.dock.side", *side);
+      }
+      if (auto ov = cmd.FindBool("overlay"); ov.has_value() &&
+          prefs->FindPreference("kr.dock.overlay")) {
+        prefs->SetBoolean("kr.dock.overlay", *ov);
+      }
+      if (const auto* apps = cmd.FindList("apps");
+          apps && prefs->FindPreference("kr.dock.apps")) {
+        base::ListValue clean;
+        for (const auto& item : *apps) {
+          const auto* d = item.GetIfDict();
+          if (!d) continue;
+          const auto* id = d->FindString("id");
+          const auto* url = d->FindString("url");
+          if (!id || id->empty() || !url || url->empty()) continue;
+          GURL g(*url);
+          if (!g.is_valid() || !g.SchemeIsHTTPOrHTTPS()) continue;
+          base::DictValue row;
+          row.Set("id", *id);
+          row.Set("name", d->FindString("name") ? *d->FindString("name") : *id);
+          row.Set("url", g.spec());
+          const std::string icon =
+              d->FindString("icon") ? *d->FindString("icon") : std::string();
+          row.Set("icon", icon.size() <= 140000 ? icon : std::string());
+          row.Set("accent", d->FindString("accent") ? *d->FindString("accent")
+                                                    : std::string("#5BB6F5"));
+          const std::string mode =
+              d->FindString("mode") ? *d->FindString("mode") : std::string("eco");
+          row.Set("mode", (mode == "active" || mode == "eco" || mode == "unload")
+                              ? mode
+                              : std::string("eco"));
+          const std::string notif = d->FindString("notifications")
+                                        ? *d->FindString("notifications")
+                                        : std::string("ask");
+          const std::string safe_notif =
+              (notif == "allow" || notif == "block" || notif == "ask")
+                  ? notif
+                  : std::string("ask");
+          row.Set("notifications", safe_notif);
+          row.Set("width", std::clamp(d->FindInt("width").value_or(440), 320, 900));
+          kr_dock::ApplyNotificationSetting(profile, g.spec(), safe_notif);
+          clean.Append(std::move(row));
+        }
+        prefs->SetList("kr.dock.apps", std::move(clean));
+      }
+      prefs->CommitPendingWrite();
+      base::DictValue result;
+      result.Set("ok", true);
+      result.Set("enabled", prefs->GetBoolean("kr.dock.enabled"));
+      result.Set("side", prefs->GetString("kr.dock.side"));
+      result.Set("overlay", prefs->GetBoolean("kr.dock.overlay"));
+      result.Set("apps", prefs->GetList("kr.dock.apps").Clone());
+      result.Set("runtime", kr_dock::GetRuntimeStatus(profile));
+      Reply(token, std::move(result));
+      return;
+    }
+    if (*op == "dock-action") {
+      const std::string act =
+          cmd.FindString("action") ? *cmd.FindString("action") : std::string();
+      const std::string app_id =
+          cmd.FindString("id") ? *cmd.FindString("id") : std::string();
+      BrowserWindowInterface* target = nullptr;
+      GlobalBrowserCollection::GetInstance()->ForEach(
+          [&](BrowserWindowInterface* b) {
+            if (b && b->GetProfile() == profile && !target) target = b;
+            return !target;
+          },
+          BrowserCollection::Order::kActivation);
+      if (act == "open" && target && !app_id.empty()) {
+        kr_dock::OpenAppInBrowser(target, app_id);
+      } else if (act == "close") {
+        kr_dock::CloseActiveApp(profile);
+      } else if (act == "unload" && !app_id.empty()) {
+        kr_dock::UnloadApp(profile, app_id);
+      } else if (act == "reload" && !app_id.empty()) {
+        kr_dock::ReloadApp(profile, app_id);
+      } else if (act == "open-tab" && target && !app_id.empty()) {
+        kr_dock::OpenAppInNewTab(target, app_id);
+      }
+      base::DictValue result;
+      result.Set("ok", true);
+      result.Set("runtime", kr_dock::GetRuntimeStatus(profile));
+      Reply(token, std::move(result));
+      return;
+    }
+    if (*op == "dock-pick-icon") {
+      const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
+      base::ThreadPool::CreateCOMSTATaskRunner(
+          {base::MayBlock(), base::TaskPriority::USER_VISIBLE})
+          ->PostTaskAndReplyWithResult(
+              FROM_HERE,
+              base::BindOnce([](bool is_ru) -> base::DictValue {
+                base::DictValue res;
+                res.Set("ok", false);
+                HRESULT hr_init = ::CoInitializeEx(
+                    nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+                base::FilePath chosen;
+                {
+                  Microsoft::WRL::ComPtr<IFileOpenDialog> dlg;
+                  if (SUCCEEDED(::CoCreateInstance(CLSID_FileOpenDialog, nullptr,
+                                                   CLSCTX_ALL,
+                                                   IID_PPV_ARGS(&dlg)))) {
+                    dlg->SetTitle(is_ru ? L"Выберите иконку приложения · KR Dock"
+                                        : L"Choose App Icon · KR Dock");
+                    const COMDLG_FILTERSPEC filters[] = {
+                        {is_ru ? L"Изображения" : L"Images",
+                         L"*.png;*.jpg;*.jpeg;*.webp;*.ico;*.bmp"},
+                    };
+                    dlg->SetFileTypes(1, filters);
+                    DWORD opts = 0;
+                    if (SUCCEEDED(dlg->GetOptions(&opts))) {
+                      dlg->SetOptions(opts | FOS_FORCEFILESYSTEM |
+                                      FOS_FILEMUSTEXIST);
+                    }
+                    if (SUCCEEDED(dlg->Show(nullptr))) {
+                      Microsoft::WRL::ComPtr<IShellItem> item;
+                      if (SUCCEEDED(dlg->GetResult(&item))) {
+                        PWSTR pw = nullptr;
+                        if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH,
+                                                           &pw)) &&
+                            pw) {
+                          chosen = base::FilePath(pw);
+                          ::CoTaskMemFree(pw);
+                        }
+                      }
+                    }
+                  }
+                }
+                if (SUCCEEDED(hr_init)) ::CoUninitialize();
+                if (chosen.empty()) {
+                  res.Set("cancelled", true);
+                  return res;
+                }
+                std::string png_bytes;
+                base::FilePath ffmpeg = kr_studio::FindBundledFfmpeg();
+                if (!ffmpeg.empty()) {
+                  base::CommandLine c(ffmpeg);
+                  c.AppendArg("-hide_banner");
+                  c.AppendArg("-v");
+                  c.AppendArg("error");
+                  c.AppendArg("-i");
+                  c.AppendArgPath(chosen);
+                  c.AppendArg("-vf");
+                  c.AppendArg("scale=64:64:force_original_aspect_ratio=decrease");
+                  c.AppendArg("-frames:v");
+                  c.AppendArg("1");
+                  c.AppendArg("-f");
+                  c.AppendArg("image2pipe");
+                  c.AppendArg("-vcodec");
+                  c.AppendArg("png");
+                  c.AppendArg("pipe:1");
+                  std::string err;
+                  kr_studio::RunFfmpeg(c, &png_bytes, &err, 128 * 1024);
+                }
+                if (png_bytes.empty()) {
+                  // Fallback for direct small PNG files
+                  std::optional<int64_t> sz = base::GetFileSize(chosen);
+                  if (sz.has_value() && *sz > 0 && *sz <= 96 * 1024) {
+                    base::ReadFileToString(chosen, &png_bytes);
+                  }
+                }
+                if (png_bytes.empty()) {
+                  res.Set("error", is_ru ? "Не удалось прочитать изображение"
+                                         : "Failed to read image");
+                  return res;
+                }
+                res.Set("ok", true);
+                res.Set("dataUri",
+                        "data:image/png;base64," +
+                            base::Base64Encode(base::as_byte_span(png_bytes)));
+                return res;
+              }, ru),
+              base::BindOnce(&KrNetworkHandler::Reply, weak_.GetWeakPtr(),
+                             token));
+      return;
+    }
     if (*op == "window-accent") {
       auto* service = ThemeServiceFactory::GetForProfile(profile);
       const auto rgb = cmd.FindInt("rgb");
@@ -574,16 +1063,32 @@ class KrNetworkHandler final : public content::WebUIMessageHandler {
 }  // namespace
 
 void RegisterKrNetwork(content::WebUI* web_ui) {
+  if (auto* profile = Profile::FromWebUI(web_ui)) {
+    if (!profile->IsOffTheRecord()) {
+      SetNotesMediaDir(profile->GetPath());
+    }
+  }
   web_ui->AddMessageHandler(std::make_unique<KrNetworkHandler>());
 }
 
 void RegisterKrStudioSource(content::WebUIDataSource* source) {
   source->SetRequestFilter(
       base::BindRepeating([](const std::string& path) {
-        return path.starts_with("kr-studio-media/");
+        return path.starts_with("kr-studio-media/") ||
+               path.starts_with("kr-notes-media/");
       }),
       base::BindRepeating([](const std::string& path,
                              content::WebUIDataSource::GotDataCallback cb) {
+        if (path.starts_with("kr-notes-media/")) {
+          std::string fn = path.substr(15);  // len("kr-notes-media/")
+          base::FilePath dir = GetNotesMediaDir();
+          base::ThreadPool::PostTaskAndReplyWithResult(
+              FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+              base::BindOnce(&LoadNotesMediaBytesBlocking, std::move(dir),
+                             std::move(fn)),
+              std::move(cb));
+          return;
+        }
         std::string rest = path.substr(16);  // len("kr-studio-media/")
         size_t dot = rest.find('.');
         std::string tok = (dot == std::string::npos) ? rest : rest.substr(0, dot);

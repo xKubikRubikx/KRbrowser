@@ -7,6 +7,7 @@
  const t=(ru,en)=>isEn?en:ru
 
  const STORE_KEY='kr-notebook-v1'
+ const MAX_FILE_BYTES=64*1024*1024
  const COLORS=['#D8A95A','#5BB6F5','#4EC4A8','#D97A54','#9B8DF2']
  const RULINGS=['lines','dots','grid','blank']
  const RULING_NAMES={
@@ -25,17 +26,59 @@
   if(fn){pending.delete(tok);fn(res);return}
   if(typeof prevReply==='function')prevReply(tok,res)
  }
- function send(cmd){
+ function send(cmd,timeoutMs=15000){
   return new Promise(resolve=>{
    if(typeof window.chrome?.send!=='function')return resolve({ok:false})
    const id=++seq
-   const timer=setTimeout(()=>{pending.delete(id);resolve({ok:false})},6000)
+   const timer=setTimeout(()=>{pending.delete(id);resolve({ok:false})},timeoutMs)
    pending.set(id,r=>{clearTimeout(timer);resolve(r||{ok:false})})
    try{window.chrome.send('krNetwork',[id,cmd])}catch{clearTimeout(timer);pending.delete(id);resolve({ok:false})}
   })
  }
 
  function makeId(){return 'n_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,6)}
+ function mediaUrlFor(att){
+  return att&&att.fileName?('/kr-notes-media/'+encodeURIComponent(att.fileName)):''
+ }
+ async function deleteStoredMedia(atts){
+  const list=Array.isArray(atts)?atts:[atts]
+  const fileNames=list.map(x=>x&&x.fileName).filter(Boolean)
+  if(fileNames.length){
+   await send({op:'notes-media-delete',fileNames},10000)
+  }
+ }
+ function readFileAsBase64(file){
+  return new Promise((resolve,reject)=>{
+   const r=new FileReader()
+   r.onload=()=>{
+    const s=String(r.result||'')
+    const comma=s.indexOf(',')
+    resolve(comma>=0?s.slice(comma+1):s)
+   }
+   r.onerror=()=>reject(r.error)
+   r.readAsDataURL(file)
+  })
+ }
+ function extractUrlsFromText(text){
+  if(!text)return []
+  const re=/(?:https?:\/\/[^\s<>"'`)\]]+|(?:www\.|(?:vk\.com|youtube\.com|youtu\.be|t\.me|github\.com|chatgpt\.com|gemini\.google\.com|yandex\.ru|google\.com|mail\.ru|rutube\.ru|discord\.com)\/)[^\s<>"'`)\]]+)/gi
+  const seen=new Set(),out=[]
+  let m
+  while((m=re.exec(text))!==null){
+   let raw=m[0].replace(/[.,;:!?]+$/,'')
+   if(!raw)continue
+   const href=/^https?:\/\//i.test(raw)?raw:('https://'+raw)
+   try{
+    const u=new URL(href)
+    if((u.protocol==='http:'||u.protocol==='https:')&&!seen.has(u.href)){
+     seen.add(u.href)
+     out.push({href:u.href,label:raw.replace(/^https?:\/\//i,'').slice(0,48)})
+    }
+   }catch{}
+   if(out.length>=12)break
+  }
+  return out
+ }
  function fmtDate(ts){
   try{
    return new Date(ts||Date.now()).toLocaleDateString(isEn?'en-US':'ru-RU',{
@@ -57,7 +100,8 @@
     createdAt:now,
     updatedAt:now,
     todos:[],
-    clips:[]
+    clips:[],
+    attachments:[]
    }]
   }
  }
@@ -79,7 +123,8 @@
        createdAt:Number(n.createdAt)||Date.now(),
        updatedAt:Number(n.updatedAt)||Date.now(),
        todos:Array.isArray(n.todos)?n.todos.map(x=>({text:String(x.text||''),done:!!x.done})):[],
-       clips:Array.isArray(n.clips)?n.clips.filter(x=>x&&x.url).map(x=>({title:String(x.title||x.url),url:String(x.url)})):[]
+       clips:Array.isArray(n.clips)?n.clips.filter(x=>x&&x.url).map(x=>({title:String(x.title||x.url),url:String(x.url)})):[],
+       attachments:Array.isArray(n.attachments)?n.attachments.filter(x=>x&&x.id&&x.kind&&x.fileName).map(x=>({id:String(x.id),fileName:String(x.fileName),kind:String(x.kind),name:String(x.name||'media'),mime:String(x.mime||''),size:Number(x.size)||0,addedAt:Number(x.addedAt)||Date.now()})):[]
       }))
      }
     }
@@ -132,6 +177,7 @@
   flip:[['path',{d:'M7 16l-4-4 4-4m10 8l4-4-4-4M3 12h18'}]],
   close:[['path',{d:'M18 6L6 18M6 6l12 12'}]],
   clip:[['path',{d:'M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5'}]],
+  media:[['rect',{x:3,y:4,width:18,height:16,rx:3}],['circle',{cx:8.5,cy:9.5,r:1.5}],['path',{d:'M21 15l-5-5L5 20'}]],
   check:[['rect',{x:3,y:5,width:14,height:14,rx:3}],['path',{d:'M7 12l3 3 6-7'}]],
   copy:[['rect',{x:9,y:9,width:11,height:11,rx:2}],['path',{d:'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'}]],
   export:[['path',{d:'M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2'}]],
@@ -188,7 +234,25 @@
  const npTodos=mk('div','np-todos',npScroll)
  const npBody=mk('textarea','np-paper-area',npScroll)
  npBody.spellcheck=true
- npBody.placeholder=t('Пиши здесь… Или перетащи текст / ссылку прямо с сайта.','Write here… Or drag text / link right from any page.')
+ npBody.placeholder=t('Пиши здесь… Вставь скрин (Ctrl+V), перетащи картинку/видео/аудио или впиши ссылку.','Write here… Paste screenshot (Ctrl+V), drop image/video/audio, or type any link.')
+ const npInlineLinks=mk('div','np-inline-links',npScroll)
+ const npMediaGrid=mk('div','np-media-grid',npScroll)
+ const npFileInput=mk('input','',app)
+ npFileInput.type='file'
+ npFileInput.accept='image/*,video/*,audio/*'
+ npFileInput.multiple=true
+ npFileInput.hidden=true
+
+ // Lightbox for zooming attached images/screenshots
+ const npLightbox=mk('div','np-lightbox',app);npLightbox.hidden=true
+ const npLbImg=mk('img','',npLightbox)
+ const npLbBar=mk('div','np-lb-bar',npLightbox)
+ const npLbName=mk('span','',npLbBar)
+ const npLbBtns=mk('div','np-pill-group',npLbBar)
+ const npLbDl=mk('button','np-pill',npLbBtns);npLbDl.type='button';npLbDl.textContent=t('Скачать','Download')
+ const npLbClose=mk('button','np-pill',npLbBtns);npLbClose.type='button';npLbClose.textContent=t('Закрыть','Close')
+ npLbClose.onclick=()=>{npLightbox.hidden=true;npLbImg.src=''}
+ npLightbox.onclick=e=>{if(e.target===npLightbox){npLightbox.hidden=true;npLbImg.src=''}}
 
  const foot=mk('div','np-foot',app)
  const toolsRow=mk('div','np-tools-row',foot)
@@ -196,7 +260,12 @@
  const npGrabTab=mk('button','np-pill accent',grpLeft);npGrabTab.type='button'
  npGrabTab.title=t('Прикрепить ссылку открытой вкладки','Attach active tab link')
  npGrabTab.appendChild(mkSvg(ICON_DEFS.clip))
- mk('span','',npGrabTab).textContent=t('Вкладка','Tab link')
+ mk('span','',npGrabTab).textContent=t('Вкладка','Tab')
+
+ const npAddMedia=mk('button','np-pill',grpLeft);npAddMedia.type='button'
+ npAddMedia.title=t('Прикрепить фото, скрин, видео или аудио (или Ctrl+V)','Attach image, screenshot, video or audio (or Ctrl+V)')
+ npAddMedia.appendChild(mkSvg(ICON_DEFS.media))
+ mk('span','',npAddMedia).textContent=t('Медиа','Media')
 
  const npAddTodo=mk('button','np-pill',grpLeft);npAddTodo.type='button'
  npAddTodo.title=t('Добавить пункт списка','Add checklist item')
@@ -261,7 +330,7 @@
   add.onclick=()=>{
    const col=COLORS[state.notes.length%COLORS.length]
    const now=Date.now()
-   const fresh={id:makeId(),title:'',body:'',color:col,createdAt:now,updatedAt:now,todos:[],clips:[]}
+   const fresh={id:makeId(),title:'',body:'',color:col,createdAt:now,updatedAt:now,todos:[],clips:[],attachments:[]}
    state.notes.push(fresh)
    state.activeId=fresh.id
    armDel=false
@@ -366,9 +435,137 @@
   })
  }
 
+ function releaseActiveMedia(){
+  for(const el of npMediaGrid.querySelectorAll('video,audio')){
+   try{el.pause();el.removeAttribute('src');el.load()}catch{}
+  }
+ }
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseActiveMedia()})
+ window.addEventListener('pagehide',releaseActiveMedia)
+
+ function renderInlineLinks(note){
+  npInlineLinks.replaceChildren()
+  const urls=extractUrlsFromText(note.body||'')
+  if(!urls.length)return
+  for(const item of urls){
+   const b=mk('button','np-link-chip',npInlineLinks)
+   b.type='button'
+   b.title=item.href
+   b.textContent='🔗 '+item.label
+   b.onclick=()=>send({op:'notes-open',url:item.href})
+  }
+ }
+
+ function fmtFileSize(bytes){
+  if(bytes>=1024*1024)return (bytes/(1024*1024)).toFixed(1)+(isEn?' MB':' МБ')
+  return Math.max(1,Math.round(bytes/1024))+(isEn?' KB':' КБ')
+ }
+
+ function renderAttachments(note){
+  releaseActiveMedia()
+  npMediaGrid.replaceChildren()
+  const list=Array.isArray(note.attachments)?note.attachments:[]
+  if(!list.length)return
+  for(const att of list){
+   const url=mediaUrlFor(att)
+   if(!url)continue
+   const card=mk('div','np-media-card kind-'+att.kind,npMediaGrid)
+   const del=mk('button','np-media-del',card)
+   del.type='button';del.textContent='×'
+   del.title=t('Удалить вложение с диска','Delete attachment from disk')
+   del.onclick=async e=>{
+    e.stopPropagation()
+    note.attachments=note.attachments.filter(x=>x.id!==att.id)
+    note.updatedAt=Date.now()
+    scheduleSave()
+    await deleteStoredMedia(att)
+    renderAttachments(note)
+    updateStats()
+    showToast(t('Вложение удалено','Attachment deleted'))
+   }
+   if(att.kind==='image'){
+    const img=mk('img','np-media-img',card)
+    img.loading='lazy'
+    img.src=url;img.alt=att.name
+    img.onclick=()=>{
+     npLbImg.src=url
+     npLbName.textContent=att.name
+     npLbDl.onclick=()=>{const a=document.createElement('a');a.href=url;a.download=att.name||'image.png';a.click()}
+     npLightbox.hidden=false
+    }
+    const cap=mk('div','np-media-cap',card)
+    cap.textContent=att.name+(att.size?(' · '+fmtFileSize(att.size)):'')
+   }else{
+    // Strict on-demand loading for video & audio: zero disk read / decoder RAM until user clicks play!
+    const stub=mk('button','np-media-stub',card)
+    stub.type='button'
+    const ico=mk('span','np-stub-ico',stub)
+    ico.textContent=att.kind==='video'?'▶':'♪'
+    const meta=mk('span','np-stub-meta',stub)
+    const nameEl=mk('span','np-stub-name',meta)
+    nameEl.textContent=att.name
+    const subEl=mk('span','np-stub-sub',meta)
+    subEl.textContent=(att.kind==='video'?t('Видео','Video'):t('Аудио','Audio'))+(att.size?(' · '+fmtFileSize(att.size)):'')+' · '+t('Нажми для загрузки','Click to load')
+    stub.onclick=()=>{
+     stub.remove()
+     if(att.kind==='video'){
+      const v=mk('video','np-media-vid',card)
+      v.src=url;v.controls=true;v.autoplay=true;v.preload='metadata'
+      const cap=mk('div','np-media-cap',card)
+      cap.textContent='🎬 '+att.name+(att.size?(' · '+fmtFileSize(att.size)):'')
+     }else{
+      const cap=mk('div','np-media-cap',card)
+      cap.textContent='♪ '+att.name+(att.size?(' · '+fmtFileSize(att.size)):'')
+      const a=mk('audio','np-media-aud',card)
+      a.src=url;a.controls=true;a.autoplay=true;a.preload='metadata'
+     }
+    }
+   }
+  }
+ }
+
+ async function attachFiles(files){
+  const n=activeNote()
+  if(!Array.isArray(n.attachments))n.attachments=[]
+  let added=0
+  for(const f of files){
+   if(!f||!f.size)continue
+   if(f.size>MAX_FILE_BYTES){
+    showToast(t('Файл больше 64 МБ пропущен (используй кнопку «Медиа»)','File over 64 MB skipped (use Media button)'))
+    continue
+   }
+   const mime=(f.type||'').toLowerCase()
+   let kind=''
+   if(mime.startsWith('image/'))kind='image'
+   else if(mime.startsWith('video/'))kind='video'
+   else if(mime.startsWith('audio/'))kind='audio'
+   else continue
+   const name=f.name||(kind==='image'?(t('Скриншот ','Screenshot ')+new Date().toLocaleTimeString().replace(/:/g,'-')+'.png'):(kind+'.bin'))
+   try{
+    const dataBase64=await readFileAsBase64(f)
+    const r=await send({op:'notes-media-save',name,mime,dataBase64},30000)
+    if(r&&r.ok&&r.fileName){
+     n.attachments.push({id:r.id,fileName:r.fileName,kind:r.kind||kind,name:r.name||name,mime:r.mime||mime,size:Number(r.size)||f.size,addedAt:Date.now()})
+     added++
+    }else{
+     showToast(t('Не удалось сохранить вложение','Could not save attachment'))
+    }
+   }catch{
+    showToast(t('Не удалось сохранить вложение','Could not save attachment'))
+   }
+  }
+  if(added>0){
+   n.updatedAt=Date.now()
+   scheduleSave()
+   renderAttachments(n)
+   updateStats()
+   showToast(added===1?t('Вложение сохранено локально','Attachment saved locally'):t('Прикреплено файлов: '+added,'Attached files: '+added))
+  }
+ }
+
  function autoGrowBody(){
   npBody.style.height='auto'
-  npBody.style.height=Math.max(280,npBody.scrollHeight)+'px'
+  npBody.style.height=Math.max(220,npBody.scrollHeight)+'px'
  }
 
  function renderSheet(animate){
@@ -388,6 +585,8 @@
   renderSwatches(n)
   renderClips(n)
   renderTodos(n)
+  renderInlineLinks(n)
+  renderAttachments(n)
   autoGrowBody()
   updateStats()
  }
@@ -427,7 +626,59 @@
   n.updatedAt=Date.now()
   scheduleSave()
   autoGrowBody()
+  renderInlineLinks(n)
   updateStats()
+ }
+ // Ctrl+Click directly on a URL inside the textarea opens it in a browser tab
+ npBody.addEventListener('click',e=>{
+  if(!e.ctrlKey&&!e.metaKey)return
+  const pos=npBody.selectionStart||0
+  const val=npBody.value||''
+  let s=pos,en=pos
+  while(s>0&&!/\s/.test(val[s-1]))s--
+  while(en<val.length&&!/\s/.test(val[en]))en++
+  const token=val.slice(s,en).replace(/[.,;:!?)'"]+$/,'')
+  const found=extractUrlsFromText(token)
+  if(found.length){e.preventDefault();send({op:'notes-open',url:found[0].href})}
+ })
+ // Paste screenshots/images directly from clipboard (Ctrl+V) anywhere in Notebook!
+ document.addEventListener('paste',e=>{
+  const items=e.clipboardData?.items
+  if(!items)return
+  const files=[]
+  for(const it of items){
+   if(it.kind==='file'){
+    const f=it.getAsFile()
+    if(f&&/^(image|video|audio)\//i.test(f.type||''))files.push(f)
+   }
+  }
+  if(files.length){
+   e.preventDefault()
+   attachFiles(files)
+  }
+ })
+ npAddMedia.onclick=async()=>{
+  const r=await send({op:'notes-media-pick'},120000)
+  if(r&&r.ok&&Array.isArray(r.items)&&r.items.length){
+   const n=activeNote()
+   if(!Array.isArray(n.attachments))n.attachments=[]
+   for(const it of r.items){
+    n.attachments.push({id:it.id,fileName:it.fileName,kind:it.kind,name:it.name,mime:it.mime,size:Number(it.size)||0,addedAt:Date.now()})
+   }
+   n.updatedAt=Date.now()
+   scheduleSave()
+   renderAttachments(n)
+   updateStats()
+   showToast(r.items.length===1?t('Вложение сохранено локально','Attachment saved locally'):t('Прикреплено файлов: '+r.items.length,'Attached files: '+r.items.length))
+  }else if(r&&!r.cancelled&&!r.ok){
+   npFileInput.click()
+  }
+ }
+ npFileInput.onchange=()=>{
+  if(npFileInput.files&&npFileInput.files.length){
+   attachFiles([...npFileInput.files])
+   npFileInput.value=''
+  }
  }
 
  npPaperBtn.onclick=()=>{
@@ -500,7 +751,8 @@
    const n=activeNote()
    if(!armDel){armDel=true;npDelBtn.style.color='#E26B6B';showToast(t('Нажми ещё раз, чтобы очистить лист','Click again to clear sheet'));return}
    armDel=false
-   n.title='';n.body='';n.todos=[];n.clips=[];n.updatedAt=Date.now()
+   deleteStoredMedia(n.attachments||[])
+   n.title='';n.body='';n.todos=[];n.clips=[];n.attachments=[];n.updatedAt=Date.now()
    saveLocal();renderTabs();renderSheet(false)
    showToast(t('Лист очищен','Sheet cleared'))
    return
@@ -508,6 +760,8 @@
   if(!armDel){armDel=true;npDelBtn.style.color='#E26B6B';showToast(t('Нажми ещё раз для удаления','Click again to delete'));return}
   armDel=false
   const idx=state.notes.findIndex(x=>x.id===state.activeId)
+  const victim=state.notes[idx]
+  if(victim&&Array.isArray(victim.attachments)){deleteStoredMedia(victim.attachments)}
   state.notes.splice(idx,1)
   state.activeId=state.notes[Math.max(0,idx-1)].id
   saveLocal();renderTabs();renderSheet(true)
@@ -558,6 +812,10 @@
   npSheet.classList.remove('drop-hot')
   const dt=e.dataTransfer
   if(!dt)return
+  if(dt.files&&dt.files.length){
+   const mediaFiles=[...dt.files].filter(f=>/^(image|video|audio)\//i.test(f.type||''))
+   if(mediaFiles.length){attachFiles(mediaFiles);return}
+  }
   const uri=(dt.getData('text/uri-list')||'').split('\n').find(l=>/^https?:\/\//i.test(l.trim()))
   const txt=(dt.getData('text/plain')||'').trim()
   const n=activeNote()
@@ -572,7 +830,7 @@
    n.body=(n.body?(n.body.trimEnd()+'\n\n'):'')+txt
    n.updatedAt=Date.now()
    npBody.value=n.body
-   scheduleSave();autoGrowBody();updateStats()
+   scheduleSave();autoGrowBody();renderInlineLinks(n);updateStats()
    showToast(t('Текст добавлен на лист','Text added to sheet'))
   }
  })

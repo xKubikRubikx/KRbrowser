@@ -46,12 +46,12 @@ function generate(original){
   for(const [file,data] of original)put(stage,file,data)
   for(const file of ['VERSION','logo.svg','logo.ico','app/kr','native/filters','native/theme'])fs.cpSync(path.join(project,file),path.join(tmp,file),{recursive:true})
   for(const f of fs.readdirSync(__dirname,{withFileTypes:true})){
-   if(f.isFile()&&/\.(?:cjs|js|cc|h|json|css|patch)$/.test(f.name))fs.copyFileSync(path.join(__dirname,f.name),path.join(tmp,'native',f.name))
+   if(f.isFile()&&/\.(?:cjs|js|cc|h|inc|json|css|patch)$/.test(f.name))fs.copyFileSync(path.join(__dirname,f.name),path.join(tmp,'native',f.name))
   }
   fs.mkdirSync(path.join(tmp,'work','filters'),{recursive:true})
   git(stage,['init','-q'])
   git(stage,['-c','core.autocrlf=false','apply','../matte.patch'])
-  for(const cmd of ['baseline','session','brand','webui','controls','media','pin','network','filters/overlay','payments','downloads','nuc','audio','split','capture','sites','translate','rate','portable','dns','privacy','privacy_shield','history','center','polish','vot','data_ext','updater','media_dlp','auto_import','cryo','singularity','independence','perf_opt']){
+  for(const cmd of ['baseline','session','brand','webui','controls','media','pin','network','filters/overlay','payments','downloads','nuc','audio','split','capture','sites','translate','rate','portable','dns','privacy','privacy_shield','history','center','polish','vot','data_ext','updater','media_dlp','auto_import','cryo','singularity','independence','perf_opt','dock']){
    cp.execFileSync(process.execPath,[path.join(tmp,'native',cmd+'.cjs'),'--sources'],{cwd:tmp,windowsHide:true})
   }
   cp.execFileSync(process.execPath,['--check',path.join(stage,'chrome/browser/resources/kr/home.js')],{windowsHide:true})

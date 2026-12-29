@@ -56,6 +56,7 @@
   profile:[['circle',{cx:'12',cy:'8',r:'4'}],['path',{d:'M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6'}]],
   appearance:[['path',{d:'M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z'}]],
   tabs:[['rect',{x:'3',y:'4',width:'18',height:'16',rx:'2.5'}],['path',{d:'M3 9h18M10 4v5'}]],
+  dock:[['rect',{x:'3',y:'4',width:'18',height:'16',rx:'2.5'}],['path',{d:'M9 4v16M5.5 8.5h1M5.5 12h1M5.5 15.5h1'}]],
   privacy:[['path',{d:'M12 3l7 3v5c0 4.6-3 8.5-7 10-4-1.5-7-5.4-7-10V6l7-3z'}]],
   vpn:[['circle',{cx:'12',cy:'12',r:'2.2'}],['path',{d:'M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.5 5.5a9.2 9.2 0 0 0 0 13M18.5 5.5a9.2 9.2 0 0 1 0 13'}]],
   performance:[['path',{d:'M13 2L4 14h7l-1 8 10-12h-7l0-8z'}]],
@@ -95,6 +96,7 @@
   {id:'profile',ru:'Профиль',en:'Profile',kw:'профиль аккаунт google локальный данные очистить profile account local data clear'},
   {id:'appearance',ru:'Персонализация',en:'Personalization',kw:'тема планеты земля марс сатурн затмение солнце сингулярность акцент прозрачность анимация фон закладки цвета theme worlds planets earth mars saturn accent bookmarks'},
   {id:'tabs',ru:'Вкладки',en:'Tabs',kw:'вкладки запуск восстановить стартовая табло плитки анимации tabs startup restore speed dial tiles'},
+  {id:'dock',ru:'KR Dock',en:'KR Dock',kw:'dock панель боковая приложения telegram whatsapp vk discord chatgpt gemini gmail яндекс почта sidebar web apps'},
   {id:'privacy',ru:'Приватность',en:'Privacy',kw:'безопасность защита приватность щит cookie safe browsing фишинг телеметрия фингерпринт security shield fingerprint telemetry'},
   {id:'vpn',ru:'VPN и сеть',en:'VPN & Network',kw:'vpn прокси подписка серверы страны dns doh нуц минцифры сеть proxy subscription servers countries network'},
   {id:'downloads',ru:'Загрузки',en:'Downloads',kw:'загрузки скачать папка сохранять exe msi downloads folder save'},
@@ -110,7 +112,7 @@
 
  let root=null,navEl=null,bodyEl=null,statusEl=null,searchEl=null,heroRaf=0,heroTimer=0,ccFocused=true
  let resumeHeroFn=null,repaintPersCanvases=null
- let activeCat='appearance',query='',state={},vpnInfo={status:null,count:0,subs:0},perfState=null,updState=null
+ let activeCat='appearance',query='',state={},vpnInfo={status:null,count:0,subs:0},perfState=null,updState=null,dockState=null,dockEditApp=null
 
  function stopHeroAnim(){
   if(heroRaf){cancelAnimationFrame(heroRaf);heroRaf=0}
@@ -131,12 +133,13 @@
  }
 
  async function loadAll(){
-  const [st,vs,vl,pf,up]=await Promise.all([
+  const [st,vs,vl,pf,up,dk]=await Promise.all([
    netCall({op:'kr-settings-read'}),
    netCall({op:'status'}),
    netCall({op:'list'}),
    netCall({op:'perf-read'}),
-   netCall({op:'update-read'})
+   netCall({op:'update-read'}),
+   netCall({op:'dock-read'})
   ])
   if(st&&st.ok)state=st
   vpnInfo={
@@ -146,6 +149,7 @@
   }
   if(pf&&pf.ok)perfState=pf
   if(up&&up.ok)updState=up
+  if(dk&&dk.ok)dockState=dk
  }
 
  async function savePref(patch){
@@ -1082,6 +1086,220 @@
    bv.type='button';bv.onclick=()=>openUrl('chrome://version')
   }
 
+  if(catId==='dock'){
+   const DOCK_PRESETS=[
+    {id:'tg',ru:'Telegram Web',en:'Telegram Web',url:'https://web.telegram.org/a/',accent:'#2AABEE',width:460},
+    {id:'wa',ru:'WhatsApp Web',en:'WhatsApp Web',url:'https://web.whatsapp.com/',accent:'#25D366',width:460},
+    {id:'vk',ru:'ВКонтакте',en:'VK',url:'https://vk.com/',accent:'#0077FF',width:480},
+    {id:'dc',ru:'Discord',en:'Discord',url:'https://discord.com/app',accent:'#5865F2',width:520},
+    {id:'gpt',ru:'ChatGPT',en:'ChatGPT',url:'https://chatgpt.com/',accent:'#10A37F',width:500},
+    {id:'gem',ru:'Google Gemini',en:'Google Gemini',url:'https://gemini.google.com/',accent:'#4285F4',width:500},
+    {id:'gmail',ru:'Gmail',en:'Gmail',url:'https://mail.google.com/',accent:'#EA4335',width:540},
+    {id:'ymail',ru:'Яндекс Почта',en:'Yandex Mail',url:'https://mail.yandex.ru/',accent:'#FFCC00',width:540}
+   ]
+   const ds=dockState||{enabled:true,side:'left',overlay:false,apps:[],runtime:[]}
+   const apps=Array.isArray(ds.apps)?ds.apps:[]
+   const rtMap=new Map((Array.isArray(ds.runtime)?ds.runtime:[]).map(r=>[r.id,r]))
+   const saveDock=async patch=>{
+    const r=await netCall(Object.assign({op:'dock-save'},patch))
+    if(r&&r.ok){dockState=r;setStatus(L('✓ KR Dock обновлён','✓ KR Dock updated'));render()}
+    else setStatus(L('Не удалось сохранить настройки KR Dock','Could not save KR Dock settings'))
+   }
+
+   const c0=card(wrap,L('KR Dock — боковая панель веб-приложений','KR Dock — Sidebar Web Apps'))
+   makeEl('p',c0,'kr-cc-row-desc',L(
+    'Полноценные интерактивные веб-приложения сбоку (Telegram, WhatsApp, ChatGPT, почта и любые сайты) — работают независимо от обычных вкладок и Split View, загружаются лениво только при открытии.',
+    'Full interactive web applications in a dedicated sidebar (Telegram, WhatsApp, ChatGPT, email & any website) — independent from regular tabs and Split View, lazily loaded only when opened.'
+   ))
+
+   const rEn=makeEl('div',c0,'kr-cc-row')
+   const rEnI=makeEl('div',rEn)
+   makeEl('div',rEnI,'kr-cc-row-title',L('Показывать KR Dock','Show KR Dock'))
+   makeEl('div',rEnI,'kr-cc-row-desc',L('Когда отключено, панель полностью скрыта и приложения не загружаются (0 МБ ОЗУ)','When disabled, the dock is hidden and zero apps are loaded (0 MB RAM)'))
+   const bEn=makeEl('button',rEn,'kr-cc-btn'+(ds.enabled?' primary':''),ds.enabled?L('Включён','Enabled'):L('Скрыт','Hidden'))
+   bEn.type='button';bEn.onclick=()=>saveDock({enabled:!ds.enabled})
+
+   const rSide=makeEl('div',c0,'kr-cc-row')
+   const rSideI=makeEl('div',rSide)
+   makeEl('div',rSideI,'kr-cc-row-title',L('Расположение панели','Dock position'))
+   makeEl('div',rSideI,'kr-cc-row-desc',L('Можно поставить слева или справа — не конфликтует с Блокнотом и Split View','Place on the left or right — works side by side with Notebook and Split View'))
+   const sBtns=makeEl('div',rSide,'kr-cc-actions')
+   for(const [sv,sl] of [['left',L('Слева','Left')],['right',L('Справа','Right')]]){
+    const b=makeEl('button',sBtns,'kr-cc-btn'+(ds.side===sv?' primary':''),sl)
+    b.type='button';b.onclick=()=>saveDock({side:sv})
+   }
+
+   const rOv=makeEl('div',c0,'kr-cc-row')
+   const rOvI=makeEl('div',rOv)
+   makeEl('div',rOvI,'kr-cc-row-title',L('Режим открытия панели','Panel layout mode'))
+   makeEl('div',rOvI,'kr-cc-row-desc',L('Сдвиг аккуратно сжимает сайт; Поверх открывает приложение над текущей страницей','Push resizes the page cleanly; Overlay slides the app above the active page'))
+   const oBtns=makeEl('div',rOv,'kr-cc-actions')
+   for(const [ov,ol] of [[false,L('Сдвиг области','Push workspace')],[true,L('Поверх страницы','Overlay page')]]){
+    const b=makeEl('button',oBtns,'kr-cc-btn'+(!!ds.overlay===ov?' primary':''),ol)
+    b.type='button';b.onclick=()=>saveDock({overlay:ov})
+   }
+
+   // Presets card
+   const cPre=card(wrap,L('Готовые пресеты (добавляются по твоему выбору)','Ready-made Presets (added only on demand)'))
+   const pGrid=makeEl('div',cPre,'kr-cc-actions')
+   pGrid.style.flexWrap='wrap';pGrid.style.gap='8px'
+   for(const p of DOCK_PRESETS){
+    const added=apps.some(a=>a.id===p.id)
+    const b=makeEl('button',pGrid,'kr-cc-btn'+(added?' primary':''),(added?'✓ ':'+ ')+L(p.ru,p.en))
+    b.type='button'
+    b.onclick=async()=>{
+     if(added){
+      await netCall({op:'dock-action',action:'open',id:p.id})
+      return
+     }
+     const next=[...apps,{id:p.id,name:L(p.ru,p.en),url:p.url,icon:'',accent:p.accent,width:p.width,mode:'eco',notifications:'ask'}]
+     await saveDock({enabled:true,apps:next})
+    }
+   }
+
+   // Add / Edit form card
+   if(dockEditApp){
+    const isNew=!apps.some(a=>a.id===dockEditApp.id)
+    const cEd=card(wrap,isNew?L('Добавить своё веб-приложение','Add custom web application'):L('Редактировать приложение','Edit application'))
+    const mkField=(lbl,val,ph,onIn)=>{
+     const row=makeEl('div',cEd,'kr-cc-row')
+     makeEl('div',row,'kr-cc-row-title',lbl)
+     const inp=makeEl('input',row,'kr-cc-input')
+     inp.value=val||'';inp.placeholder=ph||''
+     inp.style.minWidth='260px'
+     inp.oninput=()=>onIn(inp.value)
+     return inp
+    }
+    mkField(L('Адрес сайта (URL)','Website URL'),dockEditApp.url,'https://example.com',v=>{dockEditApp.url=v})
+    mkField(L('Название','Title'),dockEditApp.name,L('Например: Notion','e.g. Notion'),v=>{dockEditApp.name=v})
+
+    // Icon picker row
+    const rIco=makeEl('div',cEd,'kr-cc-row')
+    const rIcoL=makeEl('div',rIco)
+    makeEl('div',rIcoL,'kr-cc-row-title',L('Иконка','Icon'))
+    makeEl('div',rIcoL,'kr-cc-row-desc',dockEditApp.icon?L('Выбрана собственная иконка','Custom icon selected'):L('Используется авто-favicon сайта','Uses site favicon automatically'))
+    const iActs=makeEl('div',rIco,'kr-cc-actions')
+    if(dockEditApp.icon){
+     const img=makeEl('img',iActs)
+     img.src=dockEditApp.icon;img.width=24;img.height=24;img.style.borderRadius='6px'
+    }
+    const bPick=makeEl('button',iActs,'kr-cc-btn',L('Выбрать файл…','Choose file…'))
+    bPick.type='button'
+    bPick.onclick=async()=>{
+     const r=await netCall({op:'dock-pick-icon'})
+     if(r&&r.ok&&r.dataUri){dockEditApp.icon=r.dataUri;render()}
+    }
+    if(dockEditApp.icon){
+     const bClr=makeEl('button',iActs,'kr-cc-btn',L('Авто-favicon','Auto-favicon'))
+     bClr.type='button';bClr.onclick=()=>{dockEditApp.icon='';render()}
+    }
+
+    // Width slider
+    const rW=makeEl('div',cEd,'kr-cc-row')
+    const rWL=makeEl('div',rW)
+    const wTitle=makeEl('div',rWL,'kr-cc-row-title',L('Ширина панели: ','Panel width: ')+(dockEditApp.width||440)+' px')
+    const rng=makeEl('input',rW)
+    rng.type='range';rng.min='320';rng.max='900';rng.step='10';rng.value=String(dockEditApp.width||440)
+    rng.oninput=()=>{dockEditApp.width=Number(rng.value);wTitle.textContent=L('Ширина панели: ','Panel width: ')+dockEditApp.width+' px'}
+
+    // Background mode selector
+    const rM=makeEl('div',cEd,'kr-cc-row')
+    const rML=makeEl('div',rM)
+    makeEl('div',rML,'kr-cc-row-title',L('Фоновая работа','Background mode'))
+    makeEl('div',rML,'kr-cc-row-desc',L('Активный — держит живым в фоне; Экономичный — штатная заморозка Chromium; Выгрузка — освобождает RAM при закрытии','Active keeps it alive; Eco uses Chromium throttling; Unload frees RAM when collapsed'))
+    const mBtns=makeEl('div',rM,'kr-cc-actions')
+    for(const [mv,ml] of [['active',L('Активный','Active')],['eco',L('Экономичный','Eco')],['unload',L('Выгрузка','Unload')]]){
+     const b=makeEl('button',mBtns,'kr-cc-btn'+(dockEditApp.mode===mv?' primary':''),ml)
+     b.type='button';b.onclick=()=>{dockEditApp.mode=mv;render()}
+    }
+
+    // Notifications permission selector
+    const rN=makeEl('div',cEd,'kr-cc-row')
+    const rNL=makeEl('div',rN)
+    makeEl('div',rNL,'kr-cc-row-title',L('Уведомления сайта','Site notifications'))
+    const nBtns=makeEl('div',rN,'kr-cc-actions')
+    for(const [nv,nl] of [['ask',L('По запросу','Ask')],['allow',L('Разрешить','Allow')],['block',L('Блокировать','Block')]]){
+     const b=makeEl('button',nBtns,'kr-cc-btn'+(dockEditApp.notifications===nv?' primary':''),nl)
+     b.type='button';b.onclick=()=>{dockEditApp.notifications=nv;render()}
+    }
+
+    const eActs=makeEl('div',cEd,'kr-cc-actions')
+    const bSave=makeEl('button',eActs,'kr-cc-btn primary',L('Сохранить','Save'))
+    bSave.type='button'
+    bSave.onclick=async()=>{
+     let u=String(dockEditApp.url||'').trim()
+     if(!u)return setStatus(L('Укажи адрес сайта','Enter a website URL'))
+     if(!/^https?:\/\//i.test(u))u='https://'+u
+     let host=''
+     try{host=new URL(u).hostname}catch{return setStatus(L('Некорректный URL','Invalid URL'))}
+     const entry={
+      id:dockEditApp.id||('app_'+Date.now()),
+      name:String(dockEditApp.name||'').trim()||host,
+      url:u,
+      icon:dockEditApp.icon||'',
+      accent:dockEditApp.accent||'#5BB6F5',
+      width:Math.max(320,Math.min(900,Number(dockEditApp.width)||440)),
+      mode:dockEditApp.mode||'eco',
+      notifications:dockEditApp.notifications||'ask'
+     }
+     const idx=apps.findIndex(a=>a.id===entry.id)
+     const next=idx>=0?apps.map((a,i)=>i===idx?entry:a):[...apps,entry]
+     dockEditApp=null
+     await saveDock({enabled:true,apps:next})
+    }
+    const bCancel=makeEl('button',eActs,'kr-cc-btn',L('Отмена','Cancel'))
+    bCancel.type='button';bCancel.onclick=()=>{dockEditApp=null;render()}
+   }
+
+   // Configured apps list card
+   const cList=card(wrap,L('Добавленные приложения ('+apps.length+')','Added Applications ('+apps.length+')'))
+   const topActs=makeEl('div',cList,'kr-cc-actions')
+   topActs.style.marginBottom='10px'
+   const bAddNew=makeEl('button',topActs,'kr-cc-btn primary',L('+ Добавить свой сайт','+ Add custom site'))
+   bAddNew.type='button'
+   bAddNew.onclick=()=>{
+    dockEditApp={id:'app_'+Date.now(),name:'',url:'',icon:'',accent:'#5BB6F5',width:440,mode:'eco',notifications:'ask'}
+    render()
+   }
+   if(!apps.length){
+    makeEl('p',cList,'kr-cc-row-desc',L('Пока ни одно приложение не добавлено. Выбери готовый пресет выше или добавь любой сайт — он появится на вертикальной панели KR Dock.','No applications added yet. Pick a preset above or add any website — it will appear on the KR Dock rail.'))
+   }else{
+    apps.forEach((a,idx)=>{
+     const rt=rtMap.get(a.id)||{}
+     const row=makeEl('div',cList,'kr-cc-row')
+     const info=makeEl('div',row)
+     const badgeTxt=rt.active?L(' · Открыто',' · Open'):(rt.loaded?L(' · В фоне',' · Background'):L(' · Не запущено',' · Idle'))
+     const extra=(rt.audible?L(' · ♪ Звук',' · ♪ Audio'):'')+(rt.unread>0?(' · ('+rt.unread+')'):'')
+     makeEl('div',info,'kr-cc-row-title',a.name+badgeTxt+extra)
+     const modeLbl=a.mode==='active'?L('Активный','Active'):(a.mode==='unload'?L('Выгрузка','Unload'):L('Экономичный','Eco'))
+     makeEl('div',info,'kr-cc-row-desc',a.url+' · '+a.width+'px · '+modeLbl)
+     const btns=makeEl('div',row,'kr-cc-actions')
+     const bOpen=makeEl('button',btns,'kr-cc-btn',L('Открыть','Open'))
+     bOpen.type='button'
+     bOpen.onclick=async()=>{const r=await netCall({op:'dock-action',action:'open',id:a.id});if(r&&r.ok&&dockState){dockState.runtime=r.runtime;render()}}
+     if(rt.loaded){
+      const bUnl=makeEl('button',btns,'kr-cc-btn',L('Выгрузить','Unload'))
+      bUnl.type='button'
+      bUnl.onclick=async()=>{const r=await netCall({op:'dock-action',action:'unload',id:a.id});if(r&&r.ok&&dockState){dockState.runtime=r.runtime;setStatus(L('Приложение выгружено, память освобождена','App unloaded, RAM freed'));render()}}
+     }
+     if(idx>0){
+      const bUp=makeEl('button',btns,'kr-cc-btn','↑')
+      bUp.type='button';bUp.title=L('Выше','Move up')
+      bUp.onclick=()=>{const n=[...apps];[n[idx-1],n[idx]]=[n[idx],n[idx-1]];saveDock({apps:n})}
+     }
+     if(idx<apps.length-1){
+      const bDn=makeEl('button',btns,'kr-cc-btn','↓')
+      bDn.type='button';bDn.title=L('Ниже','Move down')
+      bDn.onclick=()=>{const n=[...apps];[n[idx+1],n[idx]]=[n[idx],n[idx+1]];saveDock({apps:n})}
+     }
+     const bEd=makeEl('button',btns,'kr-cc-btn',L('Править','Edit'))
+     bEd.type='button';bEd.onclick=()=>{dockEditApp={...a};render()}
+     const bDel=makeEl('button',btns,'kr-cc-btn',L('Удалить','Remove'))
+     bDel.type='button';bDel.onclick=()=>saveDock({apps:apps.filter(x=>x.id!==a.id)})
+    })
+   }
+  }
+
   return wrap
  }
 
@@ -1191,7 +1409,16 @@
   const h=(location.hash||'').toLowerCase()
   if(h==='#kr-settings'||h.startsWith('#kr-settings/')){
    const sub=h.slice('#kr-settings'.length).replace(/^\//,'')
-   openCenter(sub||'profile')
+   const parts=sub.split('/')
+   if(parts[0]==='dock'&&parts[1]){
+    openCenter('dock').then(()=>{
+     const apps=dockState&&Array.isArray(dockState.apps)?dockState.apps:[]
+     const found=apps.find(a=>a.id.toLowerCase()===parts[1])
+     if(found){dockEditApp={...found};render()}
+    })
+   }else{
+    openCenter(parts[0]||'profile')
+   }
   }else if(h==='#kr-about'){
    openCenter('about')
   }else if(h==='#kr-vpn'){

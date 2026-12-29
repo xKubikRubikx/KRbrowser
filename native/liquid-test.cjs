@@ -91,10 +91,10 @@ async function inspect(lang) {
     await page.click('#krMenuToggle',{button:'right'})
     await page.evaluate(() => krOpenControlCenter('appearance'))
     const nav = page.locator('.kr-cc-tab')
-    assert.equal(await nav.count(),14)
+    assert.equal(await nav.count(),15)
     for (const width of [1280,425]) {
       await page.setViewportSize({width,height:800})
-      for (let i=0;i<14;i++) {
+      for (let i=0;i<15;i++) {
         await nav.nth(i).click()
         const title = await page.locator('.kr-cc-head h2').innerText()
         assert(title)
@@ -104,7 +104,7 @@ async function inspect(lang) {
       }
     }
     assert.deepEqual(errors,[])
-    console.log(lang, '14 sections at 1280 and 425, menu, worlds and accents OK')
+    console.log(lang, '15 sections at 1280 and 425, menu, worlds and accents OK')
   } finally {
     await context.close()
   }

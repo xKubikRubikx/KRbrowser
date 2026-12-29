@@ -399,7 +399,7 @@ void ToolbarView::RefreshKrMedia() {`],
     kr_notes_button_->SetHorizontalAlignment(gfx::ALIGN_CENTER);
     kr_notes_button_->SetImageModel(
         views::Button::STATE_NORMAL,
-        ui::ImageModel::FromVectorIcon(kNotesIcon,
+        ui::ImageModel::FromVectorIcon(vector_icons::kEditSquareIcon,
                                        SkColorSetRGB(172, 194, 214), 16));
     kr_notes_button_->SetBackground(
         views::CreateRoundedRectBackground(SK_ColorTRANSPARENT, 14));
