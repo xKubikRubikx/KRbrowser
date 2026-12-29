@@ -534,3 +534,31 @@
 - **Локальные релизные артефакты (`dist/`):**
   - `KRbrowser-Setup-4.3.3-x64.exe` (271.4 MiB, `FileVersion 4.3.3.0`, SHA-256 `C47E687B05ABA365AFC4595863E3B30E5ABF344903FFD4E253B1D283F4BF53AD`)
   - `KRbrowser-Portable-4.3.3-x64.zip` (327.6 MiB, `FileVersion 4.3.3.0`, SHA-256 `54EEB8E07FBC9F5C085909DC22D56F2C69E1F9B652297D56A34CB6D80BC58724`)
+
+
+# 4.3.4 — KR Dock Full Browser Integration, True Video Fullscreen & Taskbar Shortcut Fix / Умная раскладка, перевод, Media Hunter и полный экран видео в KR Dock + фикс иконки обновления
+
+### English
+- **Full KRbrowser Integration Inside KR Dock (`native/kr_dock.inc`, `native/kr_dock_layout.h`, `native/dock.cjs`):**
+  - Connected **Smart Layout** (`EN ↔ RU` auto-correction), **1-click Selection Translate**, and **Media Hunter** (floating download button for videos & audio) directly to every KR Dock `WebContents` via `kr_dock::AttachKrTabHelpers()` — sidebar apps now behave like first-class KRbrowser tabs.
+- **True Full-Monitor Video Fullscreen from KR Dock (`native/kr_dock.inc`, `native/dock.cjs`):**
+  - Implemented `EnterFullscreenModeForTab`, `ExitFullscreenModeForTab`, and `IsFullscreenForTabOrPending` in `KrDockAppHost` + `KrDockView::SetFullscreenActive()`. Clicking fullscreen on any video inside KR Dock now expands to the entire monitor (hiding sidebar chrome & browser UI), and pressing `Esc` or exiting snaps cleanly back into the sidebar.
+- **Improved Unread Badge Parser (`native/kr_dock.inc`):**
+  - Extended `ParseUnreadFromTitle()` to recognize `(N)` / `[N]` anywhere in the page title (e.g. `Inbox (17) — Gmail` as well as `(3) Telegram`).
+- **Permanent Taskbar Icon & Desktop Shortcut Update Fixes (`installer/generate.cjs`, `installer/Setup.cs`):**
+  - Removed the version-specific MSI cache `Icon="KR.ico"` from Start Menu / Desktop shortcuts so pinned Windows Taskbar icons use the stable executable icon and never turn into a blank white sheet after updates.
+  - Silent updates now respect the user's Desktop shortcut choice (`ADDLOCAL=Core` if `Desktop\KRbrowser.lnk` does not exist) and call `SHChangeNotify` to refresh the Windows Shell icon cache.
+
+### Русский
+- **Полноценная интеграция функций KRbrowser внутри KR Dock (`native/kr_dock.inc`, `native/kr_dock_layout.h`, `native/dock.cjs`):**
+  - Подключены **Умная раскладка** (`ghbdtn` → `привет`), **мгновенный перевод выделенного текста в 1 клик** и **Media Hunter (плавающая кнопка «Скачать» для видео и аудио)** напрямую к каждому `WebContents` в KR Dock через `kr_dock::AttachKrTabHelpers()`.
+- **Настоящий полный экран видео из KR Dock (`native/kr_dock.inc`, `native/dock.cjs`):**
+  - Реализованы `EnterFullscreenModeForTab`, `ExitFullscreenModeForTab` и `IsFullscreenForTabOrPending` — при нажатии полного экрана на видео в боковой панели оно разворачивается на **весь монитор** (скрывая рельсу, шапку и рамку браузера), а по `Esc` или закрытию аккуратно возвращается в панель.
+- **Улучшенный счётчик непрочитанных (`native/kr_dock.inc`):**
+  - `ParseUnreadFromTitle()` теперь ловит `(N)` и `[N]` в любом месте заголовка вкладки (включая `Входящие (17) — Gmail`, ВК, WhatsApp, Discord и Telegram).
+- **Постоянный фикс иконки в панели задач и ярлыка на Рабочем столе (`installer/generate.cjs`, `installer/Setup.cs`):**
+  - Убрана привязка ярлыков к временному кэшу MSI (`{GUID}\KR.ico`), из-за которой закреплённая иконка могла становиться белым листком после обновления; теперь используется стабильная иконка самого бинарника + `SHChangeNotify`.
+  - Тихое обновление больше не создаёт ярлык на Рабочем столе, если пользователь его удалил (`ADDLOCAL=Core`).
+- **Релизные артефакты (`dist/`):**
+  - `KRbrowser-Setup-4.3.4-x64.exe` (271.4 MiB, `FileVersion 4.3.4.0`, SHA-256 `EEE55487B5B8FFBC5928F96A5605A36CB83B5B0A0D8A744542D6EC0D0BE930A1`)
+  - `KRbrowser-Portable-4.3.4-x64.zip` (327.6 MiB, `FileVersion 4.3.4.0`, SHA-256 `957AB3E12035BFF350D4E7F1EB247ED5169462F0E0D47312F963E317CFEFE10B`)

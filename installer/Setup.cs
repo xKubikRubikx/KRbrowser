@@ -66,6 +66,9 @@ internal static class Program {
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     internal static extern bool MoveFileEx(string lpExistingFileName, string lpNewFileName, int dwFlags);
 
+    [DllImport("shell32.dll")]
+    internal static extern void SHChangeNotify(int wEventId, uint uFlags, IntPtr dwItem1, IntPtr dwItem2);
+
     [STAThread]
     private static void Main(string[] args) {
         try { SetProcessDPIAware(); } catch { }
@@ -502,9 +505,12 @@ internal sealed class SilentUpdateForm : Form {
 
             lbl.Text = I18n.T("Установка KRbrowser ", "Installing KRbrowser ") + ver + "…";
             bar.Value = 55;
+            // Respect user's Desktop shortcut preference: never recreate Desktop shortcut if user deleted it!
+            string desktopLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "KRbrowser.lnk");
+            string features = File.Exists(desktopLnk) ? "Core,Desktop" : "Core";
             string msiArgs = string.Format(
-                "/i \"{0}\" /qn /norestart REINSTALLMODE=amus INSTALLFOLDER=\"{1}\" /L*V \"{2}\"",
-                msiPath, targetDir, logPath);
+                "/i \"{0}\" /qn /norestart REINSTALLMODE=amus INSTALLFOLDER=\"{1}\" ADDLOCAL={2} /L*V \"{3}\"",
+                msiPath, targetDir, features, logPath);
             var timer = new Timer { Interval = 300 };
             timer.Tick += (s, e) => { if (bar.Value < 92) bar.Value += 2; };
             timer.Start();
@@ -525,6 +531,7 @@ internal sealed class SilentUpdateForm : Form {
             bar.Value = 100;
             lbl.Text = I18n.T("Готово! Запускаю обновлённый KRbrowser…", "Done! Launching updated KRbrowser…");
             Program.EnsureRuntimePermissionsAndData(targetDir);
+            try { Program.SHChangeNotify(0x08000000, 0x0000, IntPtr.Zero, IntPtr.Zero); } catch { }
             if (relaunch) {
                 Program.LaunchBrowser(targetDir);
             }

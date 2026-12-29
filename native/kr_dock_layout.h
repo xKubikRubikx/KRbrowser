@@ -10,6 +10,10 @@
 class BrowserWindowInterface;
 class Profile;
 
+namespace content {
+class WebContents;
+}  // namespace content
+
 namespace views {
 class View;
 }  // namespace views
@@ -20,6 +24,7 @@ struct DockLayoutMetrics {
   bool visible = false;
   bool right_side = false;
   bool overlay = false;
+  bool fullscreen = false;
   int rail_width = 0;
   int total_width = 0;
 };
@@ -40,6 +45,10 @@ void ApplyNotificationSetting(Profile* profile,
                               const std::string& url_str,
                               const std::string& setting);
 base::ListValue GetRuntimeStatus(Profile* profile);
+
+// Attach KRbrowser tab helpers (Smart Layout, Selection Translate, Media Hunter)
+// to a KR Dock WebContents (implemented in toolbar_view.cc).
+void AttachKrTabHelpers(content::WebContents* web_contents);
 
 }  // namespace kr_dock
 

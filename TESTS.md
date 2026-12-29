@@ -394,3 +394,13 @@ KR4. Изолированные прогоны work/kr4-final.cjs и work/kr4qa.
   - `KRbrowser.exe FileVersion: 4.1.0.0 → 4.3.3.0`, `Setup.exe FileVersion: 4.3.3.0`, `О KRbrowser` показывает `KRbrowser 4.3.3`.
   - Сохранены `Data`, Закладки, настройки KR Dock (`right`, `overlay`, `width=477`), заметки Блокнота (восстановлены из `notebook-backup.json` в IndexedDB) и безаварийный запуск при `exit_type: "Crashed"` — PASS.
 - **Регрессии и сборка:** `native/smoke.cjs` — PASS; `native/liquid-test.cjs` (RU + EN, 15 разделов, 1280 & 425 px) — PASS; MSI audit (`280` файлов, user-scope, 2 ярлыка) — PASS; `native/verify-versions.ps1` (`VERSION_PARITY_OK`, `ECDSA=PASS`) — PASS.
+
+## 4.3.4 · KR Dock Full Browser Integration, Video Fullscreen & Taskbar Shortcut Fix (29.12.2026)
+
+- `node native/assemble.cjs --apply --test` (`160` файлов, `0` расхождений) — PASS.
+- Живой тест `work/test-434-dock.cjs` на реальном `WebContents` KR Dock:
+  - Счётчик непрочитанных из `Входящие (17) — Gmail` → `unread: 17` — PASS.
+  - Умная раскладка внутри KR Dock (реальный доверенный ввод CDP `ghbdtn `) → автоматически исправлено в `"привет "` — PASS.
+  - Полноэкранный режим видео из 420 px боковой панели KR Dock → `{ fs: true, w: 1920, h: 1080 }`, выход из полного экрана → `{ fs: false, w: 420, h: 637 }` — PASS.
+  - Подключение `KrTranslate`, `KrMedia` и `KrDlp` в KR Dock — PASS.
+- `node native/smoke.cjs` — PASS; MSI audit (`280` файлов, user-scope, 2 ярлыка без временного `Icon="KR.ico"`) — PASS; `native/verify-versions.ps1` (`VERSION=4.3.4`, `Launcher=4.3.4.0`, `Setup=4.3.4.0`, `Manifest=4.3.4`, `ECDSA=PASS`) — PASS.

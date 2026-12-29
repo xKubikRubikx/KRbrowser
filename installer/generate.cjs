@@ -105,7 +105,9 @@ const directArgs='--user-data-dir="[INSTALLFOLDER]Data" --no-first-run --no-defa
 const engineFileId='f'+key('Application\\chrome.exe')
 for(const [name,folder] of [['Menu','ProgramMenuFolder'],['Desktop','DesktopFolder']]){
  put('<Component Id="Kr'+name+'" Guid="*">')
- put('<Shortcut Id="Launch'+name+'" Directory="'+folder+'" Name="KRbrowser" WorkingDirectory="dir'+key('Application')+'" Target="[#'+engineFileId+']" Arguments="'+esc(directArgs)+'" Icon="KR.ico" />')
+ // Omit Icon="KR.ico" (which points to MSI ProductCode cache and turns into a blank white sheet on pinned Taskbar icons after MajorUpgrade);
+ // Target chrome.exe already embeds logo.ico at index 0 at a stable path that never changes across updates!
+ put('<Shortcut Id="Launch'+name+'" Directory="'+folder+'" Name="KRbrowser" WorkingDirectory="dir'+key('Application')+'" Target="[#'+engineFileId+']" Arguments="'+esc(directArgs)+'" />')
  put(reg('Kubik Rubik\\KRbrowser\\Shortcuts',name,version,true))
  put('</Component>')
 }

@@ -76,7 +76,9 @@ edit('chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc', 
     '  CHECK(IsParentedToAndVisible(views().multi_contents_view,\n                               views().browser_view));',
     `  if (views::View* kr_dock = kr_dock::FindDockView(views().browser_view)) {
     const auto m = kr_dock::GetDockLayoutMetrics(views().browser_view);
-    if (m.visible && m.rail_width > 0) {
+    if (m.fullscreen) {
+      layout.AddChild(kr_dock, gfx::Rect(views().browser_view->size()), true);
+    } else if (m.visible && m.rail_width > 0) {
       const int avail_w = params.visual_client_area.width();
       const int clamped_total =
           std::min(m.total_width, std::max(m.rail_width, avail_w - 280));
@@ -250,6 +252,19 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.cc', [
             dock_on ? SkColorSetARGB(42, 91, 182, 245)
                     : SkColorSetRGB(24, 38, 54),
             16));`
+  ],
+  [
+    'void ToolbarView::BindKrMedia(content::WebContents* tab) {',
+    `namespace kr_dock {
+void AttachKrTabHelpers(content::WebContents* wc) {
+  if (!wc) return;
+  KrTranslate::CreateForWebContents(wc);
+  KrMedia::GetOrCreateForWebContents(wc);
+  KrDlp::GetOrCreateForWebContents(wc);
+}
+}  // namespace kr_dock
+
+void ToolbarView::BindKrMedia(content::WebContents* tab) {`
   ]
 ]);
 

@@ -52,6 +52,7 @@
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "third_party/blink/public/common/page/page_zoom.h"
 #include "third_party/blink/public/common/user_agent/user_agent_metadata.h"
+#include "third_party/blink/public/mojom/frame/fullscreen.mojom.h"
 #include "third_party/skia/include/core/SkPath.h"
 #include "ui/base/cursor/cursor.h"
 #include "ui/events/keycodes/keyboard_codes.h"
@@ -186,32 +187,35 @@ std::string NormalizeUrl(const std::string& raw) {
 }
 
 // Parse standard web-app unread indicators from document.title:
-// e.g. "(3) Telegram", "(12) WhatsApp", "[5] Inbox", "(99+) VK".
+// e.g. "(3) Telegram", "(12) WhatsApp", "[5] Inbox", "(99+) VK",
+// "Входящие (12) — Gmail", "Inbox (5) - Mail".
 // Zero DOM polling; driven purely by WebContentsObserver::TitleWasSet.
 int ParseUnreadFromTitle(const std::u16string& title) {
   if (title.empty()) return 0;
-  size_t i = 0;
-  while (i < title.size() && (title[i] == u' ' || title[i] == u'\u2022')) ++i;
-  if (i >= title.size()) return 0;
-  char16_t open = title[i];
-  if (open != u'(' && open != u'[') return 0;
-  char16_t close = (open == u'(') ? u')' : u']';
-  size_t end = title.find(close, i + 1);
-  if (end == std::u16string::npos || end <= i + 1 || end - i > 6) return 0;
-  int val = 0;
-  bool any_digit = false;
-  for (size_t k = i + 1; k < end; ++k) {
-    char16_t c = title[k];
-    if (c >= u'0' && c <= u'9') {
-      any_digit = true;
-      val = std::min(999, val * 10 + (c - u'0'));
-    } else if (c == u'+' && any_digit) {
-      break;
-    } else {
-      return 0;
+  for (size_t i = 0; i < title.size(); ++i) {
+    char16_t open = title[i];
+    if (open != u'(' && open != u'[') continue;
+    char16_t close = (open == u'(') ? u')' : u']';
+    size_t end = title.find(close, i + 1);
+    if (end == std::u16string::npos || end <= i + 1 || end - i > 6) continue;
+    int val = 0;
+    bool ok = true;
+    bool any_digit = false;
+    for (size_t k = i + 1; k < end; ++k) {
+      char16_t c = title[k];
+      if (c >= u'0' && c <= u'9') {
+        any_digit = true;
+        val = std::min(999, val * 10 + (c - u'0'));
+      } else if (c == u'+' && any_digit && k + 1 == end) {
+        break;
+      } else {
+        ok = false;
+        break;
+      }
     }
+    if (ok && any_digit && val > 0) return val;
   }
-  return any_digit ? val : 0;
+  return 0;
 }
 
 gfx::ImageSkia DecodeDataUriPng(const std::string& data_uri) {
@@ -298,7 +302,8 @@ class KrDockAppHost final : public content::WebContentsDelegate,
  public:
   KrDockAppHost(BrowserView* browser_view,
                 const DockAppConfig& cfg,
-                base::RepeatingClosure on_state_changed);
+                base::RepeatingClosure on_state_changed,
+                base::RepeatingCallback<void(bool)> on_fullscreen_changed);
   ~KrDockAppHost() override;
 
   const DockAppConfig& config() const { return cfg_; }
@@ -369,6 +374,13 @@ class KrDockAppHost final : public content::WebContentsDelegate,
       content::WebContents* source,
       const input::NativeWebKeyboardEvent& event) override;
   void ContentsZoomChange(bool zoom_in) override;
+  void EnterFullscreenModeForTab(
+      content::RenderFrameHost* requesting_frame,
+      const blink::mojom::FullscreenOptions& options) override;
+  void ExitFullscreenModeForTab(content::WebContents* web_contents) override;
+  bool IsFullscreenForTabOrPending(
+      const content::WebContents* web_contents) override;
+  void ExitFullscreenIfActive();
 
   // content::WebContentsObserver:
   void TitleWasSet(content::NavigationEntry* entry) override;
@@ -389,20 +401,25 @@ class KrDockAppHost final : public content::WebContentsDelegate,
   raw_ptr<BrowserView> browser_view_ = nullptr;
   DockAppConfig cfg_;
   base::RepeatingClosure on_state_changed_;
+  base::RepeatingCallback<void(bool)> on_fullscreen_changed_;
   std::unique_ptr<content::WebContents> web_contents_;
   raw_ptr<favicon::ContentFaviconDriver> favicon_driver_ = nullptr;
   gfx::ImageSkia icon_;
   int unread_count_ = 0;
+  bool is_fullscreen_ = false;
   base::CancelableTaskTracker favicon_tracker_;
   base::WeakPtrFactory<KrDockAppHost> weak_{this};
 };
 
-KrDockAppHost::KrDockAppHost(BrowserView* browser_view,
-                             const DockAppConfig& cfg,
-                             base::RepeatingClosure on_state_changed)
+KrDockAppHost::KrDockAppHost(
+    BrowserView* browser_view,
+    const DockAppConfig& cfg,
+    base::RepeatingClosure on_state_changed,
+    base::RepeatingCallback<void(bool)> on_fullscreen_changed)
     : browser_view_(browser_view),
       cfg_(cfg),
-      on_state_changed_(std::move(on_state_changed)) {
+      on_state_changed_(std::move(on_state_changed)),
+      on_fullscreen_changed_(std::move(on_fullscreen_changed)) {
   RefreshIcon();
 }
 
@@ -498,10 +515,12 @@ content::WebContents* KrDockAppHost::EnsureLoaded() {
   web_contents_->SetDelegate(this);
   content::WebContentsObserver::Observe(web_contents_.get());
 
-  // Attach essential Chromium helpers for permissions, favicons & priority.
+  // Attach essential Chromium helpers for permissions, favicons & KRbrowser
+  // features (Smart Layout, Selection Translate, Media Hunter video/audio).
   permissions::PermissionRequestManager::CreateForWebContents(
       web_contents_.get());
   favicon::CreateContentFaviconDriverForWebContents(web_contents_.get());
+  AttachKrTabHelpers(web_contents_.get());
   favicon_driver_ =
       favicon::ContentFaviconDriver::FromWebContents(web_contents_.get());
   if (favicon_driver_) {
@@ -602,6 +621,7 @@ void KrDockAppHost::OnBecameVisible() {
 }
 
 void KrDockAppHost::OnBecameHidden() {
+  ExitFullscreenIfActive();
   if (!web_contents_) return;
   // Never interrupt an active call / audio playback / active download.
   if (web_contents_->IsCurrentlyAudible()) {
@@ -638,6 +658,7 @@ bool KrDockAppHost::CanGoBack() const {
 }
 
 void KrDockAppHost::UnloadNow(bool force) {
+  ExitFullscreenIfActive();
   if (!web_contents_) return;
   if (!force && web_contents_->IsCurrentlyAudible()) {
     web_contents_->WasOccluded();
@@ -734,6 +755,15 @@ bool KrDockAppHost::CheckMediaAccessPermission(
 content::KeyboardEventProcessingResult KrDockAppHost::PreHandleKeyboardEvent(
     content::WebContents* source,
     const input::NativeWebKeyboardEvent& event) {
+  if (is_fullscreen_ &&
+      event.GetType() == blink::WebInputEvent::Type::kRawKeyDown &&
+      event.windows_key_code == ui::VKEY_ESCAPE) {
+    if (web_contents_) {
+      web_contents_->ExitFullscreen(/*will_cause_resize=*/true);
+    }
+    ExitFullscreenIfActive();
+    return content::KeyboardEventProcessingResult::HANDLED;
+  }
   if (event.GetType() == blink::WebInputEvent::Type::kRawKeyDown &&
       (event.GetModifiers() & blink::WebInputEvent::kControlKey) &&
       !(event.GetModifiers() & blink::WebInputEvent::kAltKey)) {
@@ -764,6 +794,29 @@ bool KrDockAppHost::HandleKeyboardEvent(
 
 void KrDockAppHost::ContentsZoomChange(bool zoom_in) {
   SetZoomPercent(cfg_.zoom + (zoom_in ? 10 : -10));
+}
+
+void KrDockAppHost::EnterFullscreenModeForTab(
+    content::RenderFrameHost* requesting_frame,
+    const blink::mojom::FullscreenOptions& options) {
+  is_fullscreen_ = true;
+  if (on_fullscreen_changed_) on_fullscreen_changed_.Run(true);
+}
+
+void KrDockAppHost::ExitFullscreenModeForTab(
+    content::WebContents* web_contents) {
+  ExitFullscreenIfActive();
+}
+
+bool KrDockAppHost::IsFullscreenForTabOrPending(
+    const content::WebContents* web_contents) {
+  return is_fullscreen_;
+}
+
+void KrDockAppHost::ExitFullscreenIfActive() {
+  if (!is_fullscreen_) return;
+  is_fullscreen_ = false;
+  if (on_fullscreen_changed_) on_fullscreen_changed_.Run(false);
 }
 
 void KrDockAppHost::PrimaryPageChanged(content::Page& page) {
@@ -1198,6 +1251,7 @@ class KrDockView final : public views::View,
   void ToggleOverlayMode();
   void ToggleSide();
   void HideDock();
+  void SetFullscreenActive(bool active);
   void InvalidateBrowserLayout();
 
   raw_ptr<BrowserView> browser_view_ = nullptr;
@@ -1206,6 +1260,8 @@ class KrDockView final : public views::View,
   bool enabled_ = true;
   bool right_side_ = false;
   bool overlay_ = false;
+  bool fullscreen_active_ = false;
+  bool was_window_fullscreen_ = false;
 
   std::vector<DockAppConfig> apps_;
   std::map<std::string, std::unique_ptr<KrDockAppHost>> hosts_;
@@ -1414,7 +1470,8 @@ DockLayoutMetrics KrDockView::GetLayoutMetrics() const {
   m.visible = enabled_;
   m.right_side = right_side_;
   m.overlay = overlay_;
-  if (!enabled_) return m;
+  m.fullscreen = fullscreen_active_;
+  if (!enabled_ && !fullscreen_active_) return m;
   m.rail_width = kRailWidth;
   const int anim_pane_w =
       base::ClampRound(current_pane_width_ * slide_anim_.GetCurrentValue());
@@ -1466,6 +1523,8 @@ void KrDockView::OnPrefsChanged() {
       hosts_[a.id] = std::make_unique<KrDockAppHost>(
           browser_view_, a,
           base::BindRepeating(&KrDockView::RefreshTileVisuals,
+                              weak_.GetWeakPtr()),
+          base::BindRepeating(&KrDockView::SetFullscreenActive,
                               weak_.GetWeakPtr()));
     }
   }
@@ -1688,7 +1747,16 @@ base::ListValue KrDockView::CollectRuntimeStatus() const {
 
 void KrDockView::Layout(PassKey) {
   const gfx::Rect b = GetLocalBounds();
-  if (b.IsEmpty() || !enabled_) return;
+  if (b.IsEmpty() || (!enabled_ && !fullscreen_active_)) return;
+
+  if (fullscreen_active_) {
+    rail_->SetBounds(0, 0, 0, 0);
+    resize_area_->SetBounds(0, 0, 0, 0);
+    pane_->SetBounds(0, 0, b.width(), b.height());
+    pane_header_->SetBounds(0, 0, 0, 0);
+    web_view_->SetBounds(0, 0, b.width(), b.height());
+    return;
+  }
 
   const int rail_x = right_side_ ? (b.width() - kRailWidth) : 0;
   rail_->SetBounds(rail_x, 0, kRailWidth, b.height());
@@ -1711,7 +1779,11 @@ void KrDockView::Layout(PassKey) {
 
 void KrDockView::OnPaint(gfx::Canvas* canvas) {
   const gfx::Rect b = GetLocalBounds();
-  if (b.IsEmpty() || !enabled_) return;
+  if (b.IsEmpty() || (!enabled_ && !fullscreen_active_)) return;
+  if (fullscreen_active_) {
+    canvas->FillRect(b, SK_ColorBLACK);
+    return;
+  }
 
   // Dark Liquid Matte deep obsidian background
   canvas->FillRect(b, SkColorSetRGB(11, 13, 17));
@@ -2120,9 +2192,37 @@ void KrDockView::ToggleSide() {
 }
 
 void KrDockView::HideDock() {
+  if (fullscreen_active_) SetFullscreenActive(false);
   if (auto* prefs = browser_view_->GetProfile()->GetPrefs()) {
     prefs->SetBoolean(kPrefEnabled, false);
   }
+}
+
+void KrDockView::SetFullscreenActive(bool active) {
+  if (fullscreen_active_ == active) return;
+  fullscreen_active_ = active;
+  views::Widget* widget = browser_view_ ? browser_view_->GetWidget() : nullptr;
+  if (active) {
+    was_window_fullscreen_ = widget && widget->IsFullscreen();
+    if (rail_) rail_->SetVisible(false);
+    if (pane_header_) pane_header_->SetVisible(false);
+    if (resize_area_) resize_area_->SetVisible(false);
+    if (pane_) pane_->SetVisible(true);
+    if (parent()) {
+      parent()->ReorderChildView(this, parent()->children().size());
+    }
+    if (widget && !was_window_fullscreen_) {
+      widget->SetFullscreen(true);
+    }
+  } else {
+    if (rail_) rail_->SetVisible(true);
+    if (pane_header_) pane_header_->SetVisible(true);
+    if (resize_area_) resize_area_->SetVisible(!active_app_id_.empty());
+    if (widget && !was_window_fullscreen_ && widget->IsFullscreen()) {
+      widget->SetFullscreen(false);
+    }
+  }
+  InvalidateBrowserLayout();
 }
 
 void KrDockView::InvalidateBrowserLayout() {

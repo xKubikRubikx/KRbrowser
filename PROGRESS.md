@@ -188,3 +188,9 @@ KR4, полировка стартовой страницы по утвержд�
 2. Убраны захардкоженные `4.1.0.0` из `native/Launcher.cs` и `installer/Setup.cs` — `AssemblyVersion` / `AssemblyFileVersion` генерируются автоматически из `VERSION` в `native/package.ps1` и `installer/build-setup.ps1`, добавлена единая предрелизная проверка `native/verify-versions.ps1`.
 3. В `installer/Setup.cs` добавлен `REINSTALLMODE=amus` (гарантированная замена `chrome.dll` при обновлении поверх), в `native/update-apply.ps1` — нативная ECDSA P-256 проверка под Windows PowerShell 5.1, в `installer/build.ps1` — автоподбор `pwsh.exe`/`powershell.exe`.
 4. Выполнена инкрементальная сборка (`kr_network.obj`, `toolbar_view.obj`, `resources.pak`, `chrome.dll`), упаковка локальных `Setup.exe` (`4.3.3.0`), `Portable.zip` (`4.3.3.0`), MSI audit (280 файлов), двойная подпись `dist/update-manifest.json` и полный цикл проверок (включая изолированный апгрейд `4.3.2 → 4.3.3`). Публикация на GitHub ожидает подтверждения владельца.
+
+## 4.3.4 · Интеграция помощников KRbrowser и полный экран видео в KR Dock + фикс ярлыков при обновлении (29 декабря 2026)
+
+1. В KR Dock подключены **Умная раскладка**, **перевод выделения** и **Media Hunter** (`kr_dock::AttachKrTabHelpers`), реализован **настоящий полноэкранный режим на весь монитор** для видео из KR Dock (`EnterFullscreenModeForTab` / `ExitFullscreenModeForTab` + `Esc`) и расширен парсер счётчиков непрочитанных (`Входящие (17) — Gmail`).
+2. В `installer/generate.cjs` убран `Icon="KR.ico"` (кэш MSI больше не ломает закреплённую иконку на панели задач), в `installer/Setup.cs` тихое обновление уважает отсутствие ярлыка на Рабочем столе (`ADDLOCAL=Core`) и обновляет кэш иконок через `SHChangeNotify`.
+3. Инкрементально собрана `4.3.4` (`4 .obj` + `resources.pak` + `chrome.dll`), пройдены живые тесты `test-434-dock.cjs`, `smoke.cjs`, MSI audit (`280` файлов), `verify-versions.ps1` и опубликован GitHub Release `v4.3.4`.

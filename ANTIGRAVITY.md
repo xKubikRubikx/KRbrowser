@@ -1,4 +1,18 @@
-# KRbrowser 4.3.3 · Notebook IndexedDB & Data Safety, Auto EXE Versioning · Актуальный релиз на `main` (29 декабря 2026)
+# KRbrowser 4.3.4 · KR Dock Helpers, True Video Fullscreen & Taskbar Shortcut Fix · Актуальный релиз на `main` (29 декабря 2026)
+
+- **KR Dock (`native/kr_dock.inc`, `native/kr_dock_layout.h`, `native/dock.cjs`):**
+  - Подключены **Умная раскладка**, **перевод выделения** и **Media Hunter** (`KrTranslate`, `KrMedia`, `KrDlp`) через `kr_dock::AttachKrTabHelpers()` при загрузке любого приложения в KR Dock.
+  - Реализован **настоящий полноэкранный режим на весь монитор** для видео из KR Dock (`EnterFullscreenModeForTab` / `ExitFullscreenModeForTab` / `Esc` + `KrDockView::SetFullscreenActive` + полноразмерный layout в `browser_view_tabbed_layout_impl.cc`).
+  - Расширен `ParseUnreadFromTitle()` для распознавания `(N)`/`[N]` в любом месте заголовка (`Входящие (17) — Gmail`, ВК, WhatsApp, Telegram).
+- **Установщик и автообновление (`installer/generate.cjs`, `installer/Setup.cs`):** убрана привязка ярлыков к удаляемому кэшу MSI (`{GUID}\KR.ico`), тихое обновление сохраняет выбор пользователя по ярлыку на Рабочем столе (`ADDLOCAL=Core` если ярлыка нет) и вызывает `SHChangeNotify`.
+- **Опубликован GitHub Release `v4.3.4` (`Latest`):**
+  - `dist/KRbrowser-Setup-4.3.4-x64.exe` (`271.4 MiB`, `FileVersion 4.3.4.0`, `SHA-256: EEE55487B5B8FFBC5928F96A5605A36CB83B5B0A0D8A744542D6EC0D0BE930A1`)
+  - `dist/KRbrowser-Portable-4.3.4-x64.zip` (`327.6 MiB`, `KRbrowser.exe 4.3.4.0`, `SHA-256: 957AB3E12035BFF350D4E7F1EB247ED5169462F0E0D47312F963E317CFEFE10B`)
+  - `dist/SHA256.txt` и `dist/update-manifest.json` (`KRUPDATE1=true`, `KRSETUP1=true`, `VERSION_PARITY_OK`).
+
+---
+
+# KRbrowser 4.3.3 · Notebook IndexedDB & Data Safety, Auto EXE Versioning · Предыдущий релиз на `main` (29 декабря 2026)
 
 - **Критическая доработка сохранности данных Блокнота (`native/kr_notes.js`, `native/kr_notes.css`, `native/kr_network.cc`):**
   - Основное хранилище переведено на **IndexedDB (`kr-notebook-db`)** с rolling-резервной копией (`main` + `backup`) и автоматической безопасной миграцией существующих заметок из `localStorage['kr-notebook-v1']`.
