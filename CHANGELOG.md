@@ -504,3 +504,33 @@
 - **Релизные артефакты (`dist/`):**
   - `KRbrowser-Setup-4.3.2-x64.exe` (271.4 MiB, `FileVersion 4.3.2.0`, SHA-256 `260952AD796727FCF1C4DA31081240932EB3705675398EC77B72D2FB48D9BE23`)
   - `KRbrowser-Portable-4.3.2-x64.zip` (327.6 MiB, `FileVersion 4.3.2.0`, SHA-256 `D6A7E7FF22FCD03808FC567473BADBD557BA5E1C4997CFDFB607796B80CC8464`)
+
+
+# 4.3.3 — Notebook Data Safety (IndexedDB + Disk Backup), Auto EXE Versioning & Update Hardening / Надёжность данных Блокнота, автоверсии EXE и стабильность обновлений
+
+### English
+- **Critical Notebook Data Safety Upgrade (`native/kr_notes.js`, `native/kr_notes.css`, `native/kr_network.cc`):**
+  - Migrated primary Notebook storage from 5 MB `localStorage` to **IndexedDB (`kr-notebook-db`)** with rolling backup (`main` + `backup`) and automatic, zero-loss migration of existing notes (titles, text, inline links, tab clips, checklists, attachments).
+  - Added atomic native disk backup in `<Profile>\KRNotesMedia\notebook-backup.json` (+ `.prev.json`) written via temp file + `base::ReplaceFile`.
+  - Eliminated silent write failure swallowing: any storage error or `QuotaExceededError` now displays an explicit warning banner with **Export JSON**, **Retry**, and **Restore backup** buttons plus `beforeunload` protection.
+  - Added conflict-safe multi-window editing via `BroadcastChannel`, Web Locks (`navigator.locks`), per-note merging (spawning a `(conflict copy)` sheet on diverging concurrent edits), and `localMutationGen` protection against in-flight typing races.
+- **Automated Binary Versioning (`native/Launcher.cs`, `installer/Setup.cs`, `native/package.ps1`, `installer/build-setup.ps1`, `native/verify-versions.ps1`):**
+  - Removed hardcoded `4.1.0.0` assembly versions; `AssemblyVersion` and `AssemblyFileVersion` are now generated automatically from `VERSION` (`4.3.3.0`) on every build with automated post-compile and pre-publish parity checks.
+- **Installer & Updater Hardening (`installer/Setup.cs`, `installer/build.ps1`, `native/update-apply.ps1`):**
+  - Added `REINSTALLMODE=amus` to MSI upgrades in `Setup.cs` so equal-version Chromium binaries (`chrome.dll`) are always replaced cleanly during in-place upgrades while preserving `Data`.
+  - Added native CNG ECDSA P-256 manifest verification fallback to `native/update-apply.ps1` for stock Windows PowerShell 5.1.
+
+### Русский
+- **Критическая доработка сохранности данных Блокнота (`native/kr_notes.js`, `native/kr_notes.css`, `native/kr_network.cc`):**
+  - Основное хранилище заметок переведено с 5-МБ `localStorage` на **IndexedDB (`kr-notebook-db`)** с rolling-копией (`main` + `backup`) и автоматической безопасной миграцией всех существующих заметок, ссылок, задач и вложений.
+  - Добавлен нативный атомарный дисковый бэкап `<Profile>\KRNotesMedia\notebook-backup.json` (+ `.prev.json`, запись через временный файл и `base::ReplaceFile`).
+  - Полностью исключена молчаливая потеря данных: при ошибке записи или переполнении хранилища сразу появляется баннер с кнопками **«⬇ Экспорт JSON»**, **«↻ Повторить»** и **«↺ Восстановить копию»** плюс предупреждение `beforeunload`.
+  - Исключены конфликты при одновременном редактировании из нескольких окон (`BroadcastChannel` + `navigator.locks` + по-листовое слияние с созданием `(копия конфликта)` и защитой `localMutationGen` от перезаписи при быстром вводе).
+- **Автоматическая версия исполняемых файлов (`native/Launcher.cs`, `installer/Setup.cs`, `native/package.ps1`, `installer/build-setup.ps1`, `native/verify-versions.ps1`):**
+  - Убрана захардкоженная версия `4.1.0.0` из `Launcher.cs` и `Setup.cs` — `AssemblyVersion` и `AssemblyFileVersion` автоматически генерируются из `VERSION` (`4.3.3.0`) и проверяются при каждой сборке и перед публикацией.
+- **Усиление установщика и обновлятора (`installer/Setup.cs`, `installer/build.ps1`, `native/update-apply.ps1`):**
+  - В `Setup.cs` добавлен `REINSTALLMODE=amus` для гарантированного обновления `chrome.dll` поверх существующей версии без затрагивания профиля `Data`.
+  - В `native/update-apply.ps1` добавлена нативная ECDSA P-256 проверка подписи на штатном Windows PowerShell 5.1.
+- **Локальные релизные артефакты (`dist/`):**
+  - `KRbrowser-Setup-4.3.3-x64.exe` (271.4 MiB, `FileVersion 4.3.3.0`, SHA-256 `C47E687B05ABA365AFC4595863E3B30E5ABF344903FFD4E253B1D283F4BF53AD`)
+  - `KRbrowser-Portable-4.3.3-x64.zip` (327.6 MiB, `FileVersion 4.3.3.0`, SHA-256 `54EEB8E07FBC9F5C085909DC22D56F2C69E1F9B652297D56A34CB6D80BC58724`)

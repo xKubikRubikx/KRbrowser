@@ -375,3 +375,22 @@ KR4. Изолированные прогоны work/kr4-final.cjs и work/kr4qa.
 - Воспроизведение и проверка краша запуска на изолированной копии профиля с `exit_type: "Crashed"`: до патча — немедленный краш в `AppMenuButton::GetAnchor()`; после патча `app_menu_button.cc` — стабильный запуск `RUNNING_OK` без вылета — PASS.
 - Визуальная проверка `KrDockIconButton` (нативные векторные иконки Dark Liquid Matte в шапке и внизу рельсы, прозрачный покой, без серых квадратов) и всех 5 новых/обновлённых `1920×1080` скриншотов (`05-tabs-frame.png`, `08-control-center.png`, `13-kr-dock.png`, `14-notebook.png`, `15-media-studio.png`) — PASS.
 - Упаковка `4.3.2`: `KRbrowser-Portable-4.3.2-x64.zip` (`D6A7E7FF22FCD03808FC567473BADBD557BA5E1C4997CFDFB607796B80CC8464`, 327.6 MiB), MSI audit (280 файлов, user-scope, 2 ярлыка — PASS), `KRbrowser-Setup-4.3.2-x64.exe` (`260952AD796727FCF1C4DA31081240932EB3705675398EC77B72D2FB48D9BE23`, 271.4 MiB), `dist/update-manifest.json` (`KRUPDATE1=true`, `KRSETUP1=true`) — PASS.
+
+## 4.3.3 · Codex Audit Hardening: Notebook Data Safety, Auto EXE Versioning & Side-Panel Verification (локально · 29.12.2026)
+
+- `node native/assemble.cjs --apply --test` (160 файлов, 0 расхождений) — PASS.
+- **Блокнот (`work/verify-433.cjs`):**
+  - **[1A] Миграция `localStorage → IndexedDB + Disk Backup`:** перенесены заголовок, кириллица, кликабельная ссылка, 2 задачи и клип; создан `KRNotesMedia\notebook-backup.json` (`idbRev=1`) — PASS.
+  - **[1B] Полностью заполненный `localStorage` (`QuotaExceededError`, воспроизведение аудита Codex):** ввод текста, добавление задачи, вставка ссылки и прикрепление реального PNG + полная перезагрузка страницы — `0` потерь данных, всё сохранено в IndexedDB и на диск (попутно выявлена и исправлена гонка перезаписи `state=committedState` при наборе во время асинхронного коммита IDB через `localMutationGen`) — PASS.
+  - **[1C] Симуляция `QuotaExceededError` в IndexedDB:** баннер `.np-alert` появился мгновенно, кнопка «⬇ Экспорт JSON» скачала валидный `kr-notebook-backup-v1` с несохранённой строкой, кнопка «↻ Повторить» после снятия ошибки восстановила сохранение и скрыла баннер — PASS.
+  - **[1D] Многооконное редактирование:** живая синхронизация нового листа через `BroadcastChannel`, одновременные расходящиеся правки одного листа из двух окон сохранили обе версии (`sheets=3`, создана копия конфликта, `0` потерь) — PASS.
+- **Media Studio:** чистый запуск `#kr-studio`, заголовок `Медиа-студия · KRbrowser`, `0` ошибок консоли — PASS.
+- **Восстановление после аварийного закрытия (`exit_type: "Crashed"`):** стабильный старт без падения — PASS.
+- **KR Dock + проверка утечек памяти при многократном открытии/закрытии боковых панелей:**
+  - `10×` открытие/закрытие Блокнота: число процессов неизменно (`8 → 8`), память стабилизировалась и после цикла KR Dock снизилась (`459.7 → 427.9 МБ`).
+  - `6×` открытие/выгрузка KR Dock на сервере с `X-Frame-Options: DENY` (`12` реальных HTTP-хитов `WebContents`): `runtime.loaded = false`, число процессов `8 → 8`, steady-state дельта после прогрева `+13.4 МБ` — PASS.
+- **Изолированное обновление `4.3.2 → 4.3.3` (`work/verify-433-upgrade.cjs`):**
+  - Проверено применение подписанного `dist/update-manifest.json` через `native/update-apply.ps1` (ECDSA P-256 + SHA-256 под Windows PowerShell 5.1).
+  - `KRbrowser.exe FileVersion: 4.1.0.0 → 4.3.3.0`, `Setup.exe FileVersion: 4.3.3.0`, `О KRbrowser` показывает `KRbrowser 4.3.3`.
+  - Сохранены `Data`, Закладки, настройки KR Dock (`right`, `overlay`, `width=477`), заметки Блокнота (восстановлены из `notebook-backup.json` в IndexedDB) и безаварийный запуск при `exit_type: "Crashed"` — PASS.
+- **Регрессии и сборка:** `native/smoke.cjs` — PASS; `native/liquid-test.cjs` (RU + EN, 15 разделов, 1280 & 425 px) — PASS; MSI audit (`280` файлов, user-scope, 2 ярлыка) — PASS; `native/verify-versions.ps1` (`VERSION_PARITY_OK`, `ECDSA=PASS`) — PASS.

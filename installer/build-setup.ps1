@@ -12,6 +12,14 @@ $shaFile="$root\work\wix-local\msi.sha256"
 Set-Content -Path $shaFile -Value $hash -NoNewline -Encoding ASCII
 $verFile="$root\work\wix-local\version.txt"
 Set-Content -Path $verFile -Value $Version -NoNewline -Encoding ASCII
+$asmVer="$Version.0"
+$verCs="$root\work\wix-local\SetupVersionInfo.cs"
+Set-Content -Path $verCs -Encoding UTF8 -Value @(
+  'using System.Reflection;',
+  "[assembly: AssemblyVersion(`"$asmVer`")]",
+  "[assembly: AssemblyFileVersion(`"$asmVer`")]",
+  "[assembly: AssemblyInformationalVersion(`"$Version`")]"
+)
 $outExe="$dist\KRbrowser-Setup-$Version-x64.exe"
 $csc="$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 & $csc /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 `
@@ -23,8 +31,10 @@ $csc="$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
   "/resource:$root\logo.ico,KR.ico" `
   "/resource:$root\app\kr\128.png,logo.png" `
   /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll `
-  "$PSScriptRoot\Setup.cs"
+  "$PSScriptRoot\Setup.cs" "$verCs"
 if($LASTEXITCODE -ne 0){ throw "Setup.cs compile failed ($LASTEXITCODE)" }
+$actualVer=(Get-Item -LiteralPath $outExe).VersionInfo.FileVersion
+if($actualVer -ne $asmVer){ throw "Setup.exe FileVersion mismatch: expected $asmVer, got $actualVer" }
 # Visual smoke test: render setup window screenshot without installing
 $snap="$root\work\setup-ui-$Version.png"
 $p = Start-Process -FilePath $outExe -ArgumentList @('--screenshot', "`"$snap`"") -Wait -PassThru

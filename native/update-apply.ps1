@@ -55,12 +55,44 @@ if($ManifestPath){
   $payloadBytes=[Text.Encoding]::UTF8.GetBytes($canonical)
   $sigBytes=[Convert]::FromBase64String($m.signature)
   $pubPem=Get-Content -LiteralPath $pubPemPath -Raw
-  $ec=[System.Security.Cryptography.ECDsa]::Create()
-  try{
-    $ec.ImportFromPem($pubPem)
-    $sigOk=$ec.VerifyData($payloadBytes,$sigBytes,[System.Security.Cryptography.HashAlgorithmName]::SHA256,[System.Security.Cryptography.DSASignatureFormat]::Rfc3279DerSequence)
-    if(!$sigOk){ throw 'Manifest ECDSA P-256 signature verification FAILED' }
-  }finally{ $ec.Dispose() }
+  $sigOk=$false
+  if([System.Security.Cryptography.ECDsa].GetMethod('ImportFromPem')){
+    $ec=[System.Security.Cryptography.ECDsa]::Create()
+    try{
+      $ec.ImportFromPem($pubPem)
+      $sigOk=$ec.VerifyData($payloadBytes,$sigBytes,[System.Security.Cryptography.HashAlgorithmName]::SHA256,[System.Security.Cryptography.DSASignatureFormat]::Rfc3279DerSequence)
+    }finally{ $ec.Dispose() }
+  }else{
+    # Windows PowerShell 5.1 (.NET 4.8) native CNG P-256 verification
+    $b64=($pubPem -replace '-----BEGIN PUBLIC KEY-----','' -replace '-----END PUBLIC KEY-----','' -replace '\s+','')
+    $spki=[Convert]::FromBase64String($b64)
+    if($spki.Length -lt 65 -or $spki[$spki.Length-65] -ne 4){ throw 'Unsupported P-256 SPKI key format' }
+    $blob=New-Object byte[] 72
+    $hdr=[byte[]]@(0x45,0x43,0x53,0x31,0x20,0x00,0x00,0x00) # BCRYPT_ECDSA_PUBLIC_P256_MAGIC + cbKey=32
+    [Array]::Copy($hdr,0,$blob,0,8)
+    [Array]::Copy($spki,$spki.Length-64,$blob,8,64)
+    # Convert ASN.1 DER signature (SEQ{INT r, INT s}) to 64-byte IEEE P1363 for ECDsaCng
+    if($sigBytes.Length -lt 8 -or $sigBytes[0] -ne 0x30){ throw 'Invalid DER ECDSA signature' }
+    $pos=2
+    if(($sigBytes[1] -band 0x80) -ne 0){ $pos+=($sigBytes[1] -band 0x7F) }
+    if($sigBytes[$pos] -ne 0x02){ throw 'Invalid DER ECDSA r' }
+    $rLen=$sigBytes[$pos+1]; $rOff=$pos+2; $pos=$rOff+$rLen
+    if($sigBytes[$pos] -ne 0x02){ throw 'Invalid DER ECDSA s' }
+    $sLen=$sigBytes[$pos+1]; $sOff=$pos+2
+    $rawSig=New-Object byte[] 64
+    $rTrim=$rOff; $rCnt=$rLen; while($rCnt -gt 32 -and $sigBytes[$rTrim] -eq 0){ $rTrim++; $rCnt-- }
+    $sTrim=$sOff; $sCnt=$sLen; while($sCnt -gt 32 -and $sigBytes[$sTrim] -eq 0){ $sTrim++; $sCnt-- }
+    if($rCnt -gt 32 -or $sCnt -gt 32){ throw 'Invalid ECDSA scalar length' }
+    [Array]::Copy($sigBytes,$rTrim,$rawSig,32-$rCnt,$rCnt)
+    [Array]::Copy($sigBytes,$sTrim,$rawSig,64-$sCnt,$sCnt)
+    $cng=[System.Security.Cryptography.CngKey]::Import($blob,[System.Security.Cryptography.CngKeyBlobFormat]::EccPublicBlob)
+    $ec=New-Object System.Security.Cryptography.ECDsaCng($cng)
+    try{
+      $ec.HashAlgorithm=[System.Security.Cryptography.CngAlgorithm]::Sha256
+      $sigOk=$ec.VerifyData($payloadBytes,$rawSig)
+    }finally{ $ec.Dispose(); $cng.Dispose() }
+  }
+  if(!$sigOk){ throw 'Manifest ECDSA P-256 signature verification FAILED' }
   $ExpectedSha256=$m.sha256.ToUpperInvariant()
   $manifestVersion=[string]$m.version
   $verifiedSigned=$true

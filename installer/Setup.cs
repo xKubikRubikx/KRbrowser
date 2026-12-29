@@ -20,8 +20,7 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("KRbrowser Setup")]
 [assembly: AssemblyProduct("KRbrowser")]
 [assembly: AssemblyCompany("Kubik Rubik")]
-[assembly: AssemblyVersion("4.1.0.0")]
-[assembly: AssemblyFileVersion("4.1.0.0")]
+// AssemblyVersion and AssemblyFileVersion are auto-generated from VERSION by installer/build-setup.ps1
 
 internal static class I18n {
     private static string langOverride;
@@ -504,7 +503,7 @@ internal sealed class SilentUpdateForm : Form {
             lbl.Text = I18n.T("Установка KRbrowser ", "Installing KRbrowser ") + ver + "…";
             bar.Value = 55;
             string msiArgs = string.Format(
-                "/i \"{0}\" /qn /norestart INSTALLFOLDER=\"{1}\" /L*V \"{2}\"",
+                "/i \"{0}\" /qn /norestart REINSTALLMODE=amus INSTALLFOLDER=\"{1}\" /L*V \"{2}\"",
                 msiPath, targetDir, logPath);
             var timer = new Timer { Interval = 300 };
             timer.Tick += (s, e) => { if (bar.Value < 92) bar.Value += 2; };
@@ -875,7 +874,7 @@ internal sealed class SetupForm : Form {
 
             string features = chkDesktop.Checked ? "Core,Desktop" : "Core";
             string msiArgs = string.Format(
-                "/i \"{0}\" /qn /norestart INSTALLFOLDER=\"{1}\" ADDLOCAL={2} /L*V \"{3}\"",
+                "/i \"{0}\" /qn /norestart REINSTALLMODE=amus INSTALLFOLDER=\"{1}\" ADDLOCAL={2} /L*V \"{3}\"",
                 msiPath, targetDir, features, logPath);
 
             var timer = new Timer { Interval = 350 };

@@ -1,4 +1,23 @@
-# KRbrowser 4.3.2 · Startup Crash Fix, KR Dock Native Vector Icons & Working Zoom · Актуальный релиз на `main` (29 декабря 2026)
+# KRbrowser 4.3.3 · Notebook IndexedDB & Data Safety, Auto EXE Versioning · Актуальный релиз на `main` (29 декабря 2026)
+
+- **Критическая доработка сохранности данных Блокнота (`native/kr_notes.js`, `native/kr_notes.css`, `native/kr_network.cc`):**
+  - Основное хранилище переведено на **IndexedDB (`kr-notebook-db`)** с rolling-резервной копией (`main` + `backup`) и автоматической безопасной миграцией существующих заметок из `localStorage['kr-notebook-v1']`.
+  - Добавлено нативное атомарное резервное сохранение на диск профиля (`notes-backup-save` / `notes-backup-load` → `<Profile>\KRNotesMedia\notebook-backup.json` + `.prev.json` через временный файл и `base::ReplaceFile`).
+  - Полностью убрано молчаливое проглатывание ошибок записи: при ошибке/переполнении IndexedDB показывается баннер предупреждения (`.np-alert`) с кнопками **«⬇ Экспорт JSON»**, **«↻ Повторить»** и **«↺ Восстановить копию»**, статусом `⚠ Не сохранено` и защитой `beforeunload`.
+  - Исключены гонки и конфликты при редактировании из разных окон: `BroadcastChannel` + `navigator.locks` + по-листовое слияние с созданием `(копия конфликта)` при одновременных расходящихся правках одного листа + счётчик `localMutationGen` (устранена гонка перезаписи при быстром наборе во время коммита IDB).
+- **Автоматическая генерация версий EXE (`native/Launcher.cs`, `installer/Setup.cs`, `native/package.ps1`, `installer/build-setup.ps1`, `native/verify-versions.ps1`):**
+  - Убрана захардкоженная `4.1.0.0`; `AssemblyVersion`, `AssemblyFileVersion` и `AssemblyInformationalVersion` генерируются автоматически из `VERSION` (`4.3.3.0`) со строгой проверкой после компиляции и единым пре-релизным скриптом `native/verify-versions.ps1`.
+- **Улучшения установщика и обновлятора (`installer/Setup.cs`, `installer/build.ps1`, `native/update-apply.ps1`):**
+  - В `Setup.cs` добавлен `REINSTALLMODE=amus` для гарантированной перезаписи `chrome.dll` при равной версии Chromium (`159.0.8154.107`).
+  - В `native/update-apply.ps1` добавлена нативная CNG ECDSA P-256 верификация на Windows PowerShell 5.1 (.NET 4.8).
+- **Опубликован GitHub Release `v4.3.3` (`Latest`):**
+  - `dist/KRbrowser-Setup-4.3.3-x64.exe` (`271.4 MiB`, `FileVersion 4.3.3.0`, `SHA-256: C47E687B05ABA365AFC4595863E3B30E5ABF344903FFD4E253B1D283F4BF53AD`)
+  - `dist/KRbrowser-Portable-4.3.3-x64.zip` (`327.6 MiB`, `KRbrowser.exe FileVersion 4.3.3.0`, `SHA-256: 54EEB8E07FBC9F5C085909DC22D56F2C69E1F9B652297D56A34CB6D80BC58724`)
+  - `dist/SHA256.txt` и `dist/update-manifest.json` (`KRUPDATE1=true`, `KRSETUP1=true`, проверен `sign-manifest.cjs`).
+
+---
+
+# KRbrowser 4.3.2 · Startup Crash Fix, KR Dock Native Vector Icons & Working Zoom · Текущий релиз на GitHub (29 декабря 2026)
 
 - **Критическое исправление запуска после обновления (`native/dock.cjs` → `chrome/browser/ui/views/frame/app_menu_button.cc`, `native/files.json` = 160 файлов):** устранён `CHECK(element)` краш в `AppMenuButton::GetAnchor()` при появлении `SessionCrashedBubble` до показа окна (после тихого обновления/аварийного выхода). Проверено на изолированной копии `Preferences` с `exit_type: "Crashed"` (`RUNNING_OK`).
 - **KR Dock (`native/kr_dock.inc`, `native/kr_network.cc`):**

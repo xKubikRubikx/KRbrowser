@@ -29,8 +29,22 @@ foreach($file in @('yt-dlp.exe','ffmpeg.exe','LICENSE-ffmpeg.txt')){
 Copy-Item -LiteralPath "$PSScriptRoot\filters\README.md","$from\licenses\KRShield\attribution.json" -Destination "$dir\licenses\KRShield"
 Copy-Item "$PSScriptRoot\src\LICENSE" "$to\LICENSE-Chromium.txt"
 Copy-Item "$PSScriptRoot\preview.txt" "$to\README.txt"
-& "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /r:System.Web.Extensions.dll "/out:$to\KRbrowser.exe" "/win32icon:$root\logo.ico" "$PSScriptRoot\Launcher.cs"
+$baseVer=($Version -replace '-dev[0-9]*$','')
+if($baseVer -notmatch '^\d+\.\d+\.\d+$'){throw "Invalid base version for assembly: $baseVer"}
+$asmVer="$baseVer.0"
+$verCsDir="$root\work"
+New-Item -ItemType Directory -Force $verCsDir|Out-Null
+$verCs="$verCsDir\LauncherVersionInfo.cs"
+Set-Content -Path $verCs -Encoding UTF8 -Value @(
+  'using System.Reflection;',
+  "[assembly: AssemblyVersion(`"$asmVer`")]",
+  "[assembly: AssemblyFileVersion(`"$asmVer`")]",
+  "[assembly: AssemblyInformationalVersion(`"$baseVer`")]"
+)
+& "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /r:System.Web.Extensions.dll "/out:$to\KRbrowser.exe" "/win32icon:$root\logo.ico" "$PSScriptRoot\Launcher.cs" "$verCs"
 if($LASTEXITCODE){throw 'Launcher compile failed'}
+$actualVer=(Get-Item -LiteralPath "$to\KRbrowser.exe").VersionInfo.FileVersion
+if($actualVer -ne $asmVer){throw "KRbrowser.exe FileVersion mismatch: expected $asmVer, got $actualVer"}
 $manifest=foreach($item in Get-ChildItem $to -Recurse -File){
  $hash=(Get-FileHash -LiteralPath $item.FullName).Hash
  "$hash  "+$item.FullName.Substring($to.Length+1)

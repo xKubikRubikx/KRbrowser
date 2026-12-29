@@ -13,8 +13,7 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyTitle("KRbrowser")]
 [assembly: AssemblyProduct("KRbrowser")]
 [assembly: AssemblyCompany("Kubik Rubik")]
-[assembly: AssemblyVersion("4.1.0.0")]
-[assembly: AssemblyFileVersion("4.1.0.0")]
+// AssemblyVersion and AssemblyFileVersion are auto-generated from VERSION by native/package.ps1
 
 internal static class Launcher {
     static bool IsRussianWindows() {

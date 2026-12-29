@@ -496,7 +496,8 @@ class KrNetworkHandler final : public content::WebUIMessageHandler {
     const auto& cmd = args[1].GetDict();
     const auto* op = cmd.FindString("op");
     if (!op || ((*op != "status" && *op != "list" && *op != "dock-read" &&
-                 *op != "notes-media-save" && *op != "notes-media-delete") &&
+                 *op != "notes-media-save" && *op != "notes-media-delete" &&
+                 *op != "notes-backup-save" && *op != "notes-backup-load") &&
                 !contents->GetPrimaryMainFrame()->HasTransientUserActivation())) {
       Reply(token, Error("gesture-required"));
       return;
@@ -775,6 +776,79 @@ class KrNetworkHandler final : public content::WebUIMessageHandler {
                 return res;
               },
               media_dir, std::move(targets)),
+          base::BindOnce(&KrNetworkHandler::Reply, weak_.GetWeakPtr(), token));
+      return;
+    }
+    if (*op == "notes-backup-save") {
+      const std::string* payload = cmd.FindString("payload");
+      if (!payload || payload->empty() || payload->size() > 16 * 1024 * 1024) {
+        Reply(token, Error("invalid-backup"));
+        return;
+      }
+      const base::FilePath media_dir =
+          profile->GetPath().AppendASCII("KRNotesMedia");
+      SetNotesMediaDir(profile->GetPath());
+      base::ThreadPool::PostTaskAndReplyWithResult(
+          FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+          base::BindOnce(
+              [](base::FilePath dir, std::string data) -> base::DictValue {
+                base::DictValue res;
+                res.Set("ok", false);
+                base::CreateDirectory(dir);
+                base::FilePath main_path = dir.AppendASCII("notebook-backup.json");
+                base::FilePath prev_path = dir.AppendASCII("notebook-backup.prev.json");
+                base::FilePath tmp_path = dir.AppendASCII("notebook-backup.tmp");
+                if (!base::WriteFile(tmp_path, data)) {
+                  res.Set("error", "write-failed");
+                  return res;
+                }
+                if (base::PathExists(main_path)) {
+                  base::CopyFile(main_path, prev_path);
+                }
+                base::File::Error rep_err = base::File::FILE_OK;
+                if (!base::ReplaceFile(tmp_path, main_path, &rep_err)) {
+                  base::DeleteFile(tmp_path);
+                  res.Set("error", "replace-failed");
+                  return res;
+                }
+                res.Set("ok", true);
+                res.Set("bytes", static_cast<double>(data.size()));
+                return res;
+              },
+              media_dir, *payload),
+          base::BindOnce(&KrNetworkHandler::Reply, weak_.GetWeakPtr(), token));
+      return;
+    }
+    if (*op == "notes-backup-load") {
+      const base::FilePath media_dir =
+          profile->GetPath().AppendASCII("KRNotesMedia");
+      SetNotesMediaDir(profile->GetPath());
+      base::ThreadPool::PostTaskAndReplyWithResult(
+          FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+          base::BindOnce(
+              [](base::FilePath dir) -> base::DictValue {
+                base::DictValue res;
+                res.Set("ok", true);
+                base::FilePath main_path = dir.AppendASCII("notebook-backup.json");
+                base::FilePath prev_path = dir.AppendASCII("notebook-backup.prev.json");
+                std::string data;
+                if (base::ReadFileToStringWithMaxSize(main_path, &data, 16 * 1024 * 1024) &&
+                    !data.empty()) {
+                  res.Set("payload", std::move(data));
+                  res.Set("fromPrev", false);
+                  return res;
+                }
+                data.clear();
+                if (base::ReadFileToStringWithMaxSize(prev_path, &data, 16 * 1024 * 1024) &&
+                    !data.empty()) {
+                  res.Set("payload", std::move(data));
+                  res.Set("fromPrev", true);
+                  return res;
+                }
+                res.Set("payload", "");
+                return res;
+              },
+              media_dir),
           base::BindOnce(&KrNetworkHandler::Reply, weak_.GetWeakPtr(), token));
       return;
     }

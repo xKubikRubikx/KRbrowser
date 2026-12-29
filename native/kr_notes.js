@@ -1,4 +1,6 @@
-// KRbrowser 4.2 · Tactile Paper Notebook (Persistent Window Side Panel · #kr-notes)
+// KRbrowser 4.3 · Tactile Paper Notebook (Persistent Window Side Panel · #kr-notes)
+// Storage: IndexedDB primary + rolling backup + native atomic disk backup + safe localStorage migration.
+// Multi-window sync: BroadcastChannel + Web Locks + per-note conflict-safe merge.
 // 100% Trusted Types CSP compliant (zero innerHTML).
 ;(()=>{
  if(location.hash!=='#kr-notes')return
@@ -7,6 +9,12 @@
  const t=(ru,en)=>isEn?en:ru
 
  const STORE_KEY='kr-notebook-v1'
+ const IDB_NAME='kr-notebook-db'
+ const IDB_STORE='records'
+ const IDB_VER=1
+ const BC_NAME='kr-notebook-sync-v1'
+ const LOCK_NAME='kr-notebook-write-v1'
+ const WIN_ID='w_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7)
  const MAX_FILE_BYTES=64*1024*1024
  const COLORS=['#D8A95A','#5BB6F5','#4EC4A8','#D97A54','#9B8DF2']
  const RULINGS=['lines','dots','grid','blank']
@@ -80,9 +88,11 @@
  function defaultState(){
   const now=Date.now()
   return {
+   rev:0,
    paper:'dark',
    ruling:'lines',
    activeId:'welcome',
+   deletedIds:{},
    notes:[{
     id:'welcome',
     title:t('Быстрые заметки','Quick notes'),
@@ -96,50 +106,242 @@
    }]
   }
  }
- function loadState(){
+ function normalizeState(d){
+  if(!d||!Array.isArray(d.notes)||!d.notes.length)return null
+  const delMap={}
+  if(d.deletedIds&&typeof d.deletedIds==='object'){
+   const entries=Object.entries(d.deletedIds)
+    .filter(([k,v])=>typeof k==='string'&&Number(v)>0)
+    .sort((a,b)=>Number(b[1])-Number(a[1]))
+    .slice(0,100)
+   for(const [k,v] of entries)delMap[k]=Number(v)
+  }
+  const notes=d.notes.map(n=>({
+   id:String(n.id||makeId()),
+   title:String(n.title||''),
+   body:String(n.body||''),
+   color:COLORS.includes(n.color)?n.color:COLORS[0],
+   createdAt:Number(n.createdAt)||Date.now(),
+   updatedAt:Number(n.updatedAt)||Date.now(),
+   todos:Array.isArray(n.todos)?n.todos.map(x=>({text:String(x.text||''),done:!!x.done})):[],
+   clips:Array.isArray(n.clips)?n.clips.filter(x=>x&&x.url).map(x=>({title:String(x.title||x.url),url:String(x.url)})):[],
+   attachments:Array.isArray(n.attachments)?n.attachments.filter(x=>x&&x.id&&x.kind&&x.fileName).map(x=>({id:String(x.id),fileName:String(x.fileName),kind:String(x.kind),name:String(x.name||'media'),mime:String(x.mime||''),size:Number(x.size)||0,addedAt:Number(x.addedAt)||Date.now()})):[]
+  }))
+  return {
+   rev:Number(d.rev)||0,
+   paper:d.paper==='cream'?'cream':'dark',
+   ruling:RULINGS.includes(d.ruling)?d.ruling:'lines',
+   activeId:notes.some(n=>n.id===d.activeId)?d.activeId:notes[0].id,
+   deletedIds:delMap,
+   notes
+  }
+ }
+ function cloneState(s){
+  try{return structuredClone(s)}catch{return JSON.parse(JSON.stringify(s))}
+ }
+ function stateHasUserData(s){
+  if(!s||!Array.isArray(s.notes)||!s.notes.length)return false
+  if(s.notes.length>1)return true
+  const n=s.notes[0]
+  return !!(
+   (n.body||'').trim()||
+   (n.todos&&n.todos.length)||
+   (n.clips&&n.clips.length)||
+   (n.attachments&&n.attachments.length)||
+   (n.id!=='welcome')||
+   ((n.title||'').trim()&&n.title!==t('Быстрые заметки','Quick notes'))
+  )
+ }
+ function maxUpdatedAt(s){
+  if(!s||!Array.isArray(s.notes))return 0
+  let m=0
+  for(const n of s.notes)if((Number(n.updatedAt)||0)>m)m=Number(n.updatedAt)||0
+  return m
+ }
+ function loadLegacyLocalStorage(){
   try{
    const raw=localStorage.getItem(STORE_KEY)
-   if(raw){
-    const d=JSON.parse(raw)
-    if(d&&Array.isArray(d.notes)&&d.notes.length){
-     return {
-      paper:d.paper==='cream'?'cream':'dark',
-      ruling:RULINGS.includes(d.ruling)?d.ruling:'lines',
-      activeId:d.notes.some(n=>n.id===d.activeId)?d.activeId:d.notes[0].id,
-      notes:d.notes.map(n=>({
-       id:String(n.id||makeId()),
-       title:String(n.title||''),
-       body:String(n.body||''),
-       color:COLORS.includes(n.color)?n.color:COLORS[0],
-       createdAt:Number(n.createdAt)||Date.now(),
-       updatedAt:Number(n.updatedAt)||Date.now(),
-       todos:Array.isArray(n.todos)?n.todos.map(x=>({text:String(x.text||''),done:!!x.done})):[],
-       clips:Array.isArray(n.clips)?n.clips.filter(x=>x&&x.url).map(x=>({title:String(x.title||x.url),url:String(x.url)})):[],
-       attachments:Array.isArray(n.attachments)?n.attachments.filter(x=>x&&x.id&&x.kind&&x.fileName).map(x=>({id:String(x.id),fileName:String(x.fileName),kind:String(x.kind),name:String(x.name||'media'),mime:String(x.mime||''),size:Number(x.size)||0,addedAt:Number(x.addedAt)||Date.now()})):[]
-      }))
-     }
-    }
-   }
-  }catch{}
-  return defaultState()
+   if(!raw)return null
+   return normalizeState(JSON.parse(raw))
+  }catch{return null}
  }
 
- let state=loadState()
- let saveTimer=0,toastTimer=0,searchQ='',armDel=false,armTabId=''
+ // ==========================================================================
+ // IndexedDB durable persistence + rolling backup + Web Locks + conflict merge
+ // ==========================================================================
+ let dbConn=null
+ let dbOpenPromise=null
+ function openDb(){
+  if(dbConn)return Promise.resolve(dbConn)
+  if(dbOpenPromise)return dbOpenPromise
+  if(typeof indexedDB==='undefined'){
+   return Promise.reject(new Error('IndexedDB unavailable'))
+  }
+  dbOpenPromise=new Promise((resolve,reject)=>{
+   try{
+    const req=indexedDB.open(IDB_NAME,IDB_VER)
+    req.onupgradeneeded=()=>{
+     const db=req.result
+     if(!db.objectStoreNames.contains(IDB_STORE)){
+      db.createObjectStore(IDB_STORE)
+     }
+    }
+    req.onsuccess=()=>{
+     dbConn=req.result
+     dbConn.onclose=()=>{dbConn=null;dbOpenPromise=null}
+     dbConn.onversionchange=()=>{try{dbConn.close()}catch{};dbConn=null;dbOpenPromise=null}
+     resolve(dbConn)
+    }
+    req.onerror=()=>{dbOpenPromise=null;reject(req.error||new Error('IndexedDB open failed'))}
+    req.onblocked=()=>{dbOpenPromise=null;reject(new Error('IndexedDB blocked'))}
+   }catch(e){dbOpenPromise=null;reject(e)}
+  })
+  return dbOpenPromise
+ }
+ async function idbGet(key){
+  const db=await openDb()
+  return new Promise((resolve,reject)=>{
+   try{
+    const tx=db.transaction(IDB_STORE,'readonly')
+    const req=tx.objectStore(IDB_STORE).get(key)
+    req.onsuccess=()=>resolve(req.result||null)
+    req.onerror=()=>reject(req.error||new Error('IndexedDB read failed'))
+   }catch(e){reject(e)}
+  })
+ }
+ async function idbCommitMainAndBackup(nextMain,prevMain){
+  const db=await openDb()
+  return new Promise((resolve,reject)=>{
+   try{
+    const tx=db.transaction(IDB_STORE,'readwrite')
+    const st=tx.objectStore(IDB_STORE)
+    if(prevMain)st.put(prevMain,'backup')
+    st.put(nextMain,'main')
+    tx.oncomplete=()=>resolve(true)
+    tx.onerror=()=>reject(tx.error||new Error('IndexedDB write failed'))
+    tx.onabort=()=>reject(tx.error||new Error('IndexedDB transaction aborted'))
+   }catch(e){reject(e)}
+  })
+ }
+ async function withWriteLock(fn){
+  if(navigator.locks&&typeof navigator.locks.request==='function'){
+   return navigator.locks.request(LOCK_NAME,fn)
+  }
+  return fn()
+ }
+
+ function mergeNoteList(aList,bList,keyFn){
+  const map=new Map()
+  for(const item of aList||[])map.set(keyFn(item),item)
+  for(const item of bList||[]){
+   const k=keyFn(item)
+   if(!map.has(k))map.set(k,item)
+  }
+  return [...map.values()]
+ }
+
+ // Conflict-safe per-note merge between remote committed state and local uncommitted edits.
+ function mergeStates(remote,local,dirtyIds,localDeletes){
+  const mergedDel={...(remote.deletedIds||{}),...(local.deletedIds||{})}
+  for(const [id,ts] of Object.entries(localDeletes||{})){
+   mergedDel[id]=Math.max(Number(mergedDel[id]||0),Number(ts||0))
+  }
+  const remMap=new Map((remote.notes||[]).map(n=>[n.id,n]))
+  const locMap=new Map((local.notes||[]).map(n=>[n.id,n]))
+  const order=[]
+  const seen=new Set()
+  for(const n of remote.notes||[]){if(!seen.has(n.id)){seen.add(n.id);order.push(n.id)}}
+  for(const n of local.notes||[]){if(!seen.has(n.id)){seen.add(n.id);order.push(n.id)}}
+
+  const outNotes=[]
+  let conflictsCreated=0
+  for(const id of order){
+   const r=remMap.get(id)
+   const l=locMap.get(id)
+   const delTs=Number(mergedDel[id]||0)
+   if(r&&!l){
+    if(delTs>=Number(r.updatedAt||0))continue
+    outNotes.push(cloneState(r))
+    continue
+   }
+   if(l&&!r){
+    if(delTs>=Number(l.updatedAt||0)&&!dirtyIds.has(id))continue
+    outNotes.push(cloneState(l))
+    continue
+   }
+   // Present in both remote and local
+   if(!dirtyIds.has(id)){
+    outNotes.push(cloneState(r))
+    continue
+   }
+   const rTs=Number(r.updatedAt||0)
+   const lTs=Number(l.updatedAt||0)
+   const sameText=(r.title===l.title&&r.body===l.body)
+   if(sameText||rTs<=loadedMaxNoteTs.get(id)||!(r.body||'').trim()){
+    // Local cleanly supersedes remote
+    const merged=cloneState(l)
+    merged.clips=mergeNoteList(l.clips,r.clips,x=>x.url)
+    merged.attachments=mergeNoteList(l.attachments,r.attachments,x=>x.id)
+    outNotes.push(merged)
+   }else{
+    // Both windows edited the SAME note concurrently with diverging content -> keep BOTH!
+    const primary=lTs>=rTs?cloneState(l):cloneState(r)
+    const secondary=lTs>=rTs?cloneState(r):cloneState(l)
+    primary.clips=mergeNoteList(primary.clips,secondary.clips,x=>x.url)
+    primary.attachments=mergeNoteList(primary.attachments,secondary.attachments,x=>x.id)
+    outNotes.push(primary)
+    if(primary.body!==secondary.body||primary.title!==secondary.title){
+     const copy=cloneState(secondary)
+     copy.id=makeId()
+     const baseTitle=(secondary.title||t('Заметка','Note')).replace(/\s*\((?:копия конфликта|conflict copy)\)$/i,'')
+     copy.title=baseTitle+t(' (копия конфликта)',' (conflict copy)')
+     copy.updatedAt=Date.now()
+     // Keep secondary attachments non-duplicating physical files on delete? Copy keeps refs safe
+     copy.attachments=[]
+     outNotes.push(copy)
+     conflictsCreated++
+    }
+   }
+  }
+  if(!outNotes.length)return {state:defaultState(),conflictsCreated}
+  const merged={
+   rev:Math.max(Number(remote.rev||0),Number(local.rev||0)),
+   paper:local.paper||remote.paper||'dark',
+   ruling:local.ruling||remote.ruling||'lines',
+   activeId:outNotes.some(n=>n.id===local.activeId)?local.activeId:outNotes[0].id,
+   deletedIds:mergedDel,
+   notes:outNotes
+  }
+  return {state:merged,conflictsCreated}
+ }
+
+ let state=loadLegacyLocalStorage()||defaultState()
+ let loadedRev=Number(state.rev||0)
+ const loadedMaxNoteTs=new Map(state.notes.map(n=>[n.id,Number(n.updatedAt||0)]))
+ const dirtyNoteIds=new Set()
+ const pendingDeletes={}
+ let saveTimer=0,backupTimer=0,toastTimer=0,searchQ='',armDel=false,armTabId=''
+ let saveInFlight=false,saveQueued=false,unsavedInMemory=false,lastSaveErr='',lastDiskBackupOk=false
+ let isHydrating=true,isClosing=false,localMutationGen=0
+
+ // Cross-window sync channel
+ let bc=null
+ try{
+  if(typeof BroadcastChannel==='function'){
+   bc=new BroadcastChannel(BC_NAME)
+  }
+ }catch{bc=null}
 
  function activeNote(){
   return state.notes.find(n=>n.id===state.activeId)||state.notes[0]
  }
- function saveLocal(){
-  try{localStorage.setItem(STORE_KEY,JSON.stringify(state))}catch{}
+ function markNoteDirty(id){
+  localMutationGen++
+  if(id)dirtyNoteIds.add(id)
  }
- function scheduleSave(msg){
-  saveLocal()
-  clearTimeout(saveTimer)
-  saveTimer=setTimeout(()=>{
-   saveLocal()
-   if(msg)showToast(msg)
-  },250)
+ function syncLoadedTimestamps(){
+  loadedMaxNoteTs.clear()
+  for(const n of state.notes)loadedMaxNoteTs.set(n.id,Number(n.updatedAt||0))
  }
 
  // Trusted-Types-safe DOM & SVG builders (zero innerHTML)
@@ -200,6 +402,21 @@
  const npPaperBtn=icoBtn(null,t('Сменить бумагу: Ночная / Пергамент','Switch paper: Dark / Cream'),actions)
  const npFlipBtn=icoBtn('flip',t('Перенести блокнот влево / вправо','Move notebook left / right'),actions)
  const npCloseBtn=icoBtn('close',t('Закрыть блокнот','Close notebook'),actions)
+
+ // Storage error / recovery banner (hidden unless a real storage failure happens)
+ const npAlert=mk('div','np-alert',app);npAlert.hidden=true
+ npAlert.setAttribute('role','alert')
+ const npAlertMsg=mk('div','np-alert-msg',npAlert)
+ const npAlertActions=mk('div','np-alert-actions',npAlert)
+ const npAlertExport=mk('button','np-alert-btn primary',npAlertActions)
+ npAlertExport.type='button'
+ npAlertExport.textContent=t('⬇ Экспорт JSON','⬇ Export JSON')
+ const npAlertRetry=mk('button','np-alert-btn',npAlertActions)
+ npAlertRetry.type='button'
+ npAlertRetry.textContent=t('↻ Повторить','↻ Retry')
+ const npAlertRestore=mk('button','np-alert-btn',npAlertActions)
+ npAlertRestore.type='button'
+ npAlertRestore.textContent=t('↺ Восстановить копию','↺ Restore backup')
 
  const npSearchWrap=mk('div','np-search-wrap',app);npSearchWrap.hidden=true
  const npSearchInput=mk('input','',npSearchWrap)
@@ -276,10 +493,321 @@
  const npStats=mk('span','',statusRow)
  const npToast=mk('span','np-toast',statusRow)
 
- function showToast(msg){
+ function showToast(msg,isErr){
+  npToast.classList.toggle('error',!!isErr)
   npToast.textContent=msg
   clearTimeout(toastTimer)
-  toastTimer=setTimeout(()=>{npToast.textContent=''},2200)
+  toastTimer=setTimeout(()=>{
+   if(unsavedInMemory){
+    npToast.classList.add('error')
+    npToast.textContent=t('⚠ Не сохранено','⚠ Unsaved')
+   }else{
+    npToast.classList.remove('error')
+    npToast.textContent=''
+   }
+  },2600)
+ }
+
+ function showStorageAlert(errText,diskOk){
+  const isQuota=/quota|full|space/i.test(String(errText||''))
+  const base=isQuota
+   ? t('Хранилище браузера заполнено — заметки не удалось записать в IndexedDB.','Browser storage is full — could not save notes to IndexedDB.')
+   : t('Ошибка сохранения заметок: ','Failed to save notes: ')+String(errText||'unknown error')
+  const tail=diskOk
+   ? t(' Резервная копия сохранена на диск профиля. Можно экспортировать JSON или повторить.',' A disk backup was saved in your profile. You can export JSON or retry.')
+   : t(' Изменения сейчас только в памяти — экспортируй JSON, чтобы не потерять данные!',' Changes exist only in memory — export JSON so nothing is lost!')
+  npAlertMsg.textContent='⚠ '+base+tail
+  npAlert.hidden=false
+  showToast(t('⚠ Ошибка сохранения','⚠ Save failed'),true)
+ }
+ function hideStorageAlert(){
+  npAlert.hidden=true
+  npAlertMsg.textContent=''
+  lastSaveErr=''
+  unsavedInMemory=false
+ }
+
+ function exportAllJson(){
+  const payload=JSON.stringify({
+   format:'kr-notebook-backup-v1',
+   exportedAt:new Date().toISOString(),
+   state
+  },null,2)
+  const d=new Date()
+  const stamp=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0')
+  const url=URL.createObjectURL(new Blob([payload],{type:'application/json;charset=utf-8'}))
+  const a=document.createElement('a')
+  a.href=url
+  a.download='kr-notebook-backup-'+stamp+'.json'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(()=>URL.revokeObjectURL(url),2000)
+  showToast(t('Резервная копия JSON скачана','JSON backup exported'))
+ }
+
+ async function saveDiskBackupNow(snapshot){
+  try{
+   const payload=JSON.stringify(snapshot)
+   const r=await send({op:'notes-backup-save',payload},10000)
+   lastDiskBackupOk=!!(r&&r.ok)
+   return lastDiskBackupOk
+  }catch{
+   lastDiskBackupOk=false
+   return false
+  }
+ }
+ function scheduleDiskBackup(){
+  clearTimeout(backupTimer)
+  backupTimer=setTimeout(()=>{saveDiskBackupNow(cloneState(state))},900)
+ }
+
+ // Mirror compact copy to localStorage strictly best-effort (never throws/blocks IndexedDB)
+ function tryMirrorLocalStorage(snapshot){
+  try{
+   localStorage.setItem(STORE_KEY,JSON.stringify(snapshot))
+   return {ok:true}
+  }catch(e){
+   return {ok:false,error:e}
+  }
+ }
+
+ async function persistNow(opts){
+  const immediateDisk=!!(opts&&opts.immediateDisk)
+  if(saveInFlight){saveQueued=true;return false}
+  saveInFlight=true
+  try{
+   const startGen=localMutationGen
+   let mergedConflicts=0
+   let hadRemoteMerge=false
+   let committedState=null
+   let idbError=null
+
+   try{
+    await withWriteLock(async()=>{
+     let remote=null
+     try{remote=normalizeState(await idbGet('main'))}catch{}
+     let working=cloneState(state)
+     if(remote&&Number(remote.rev||0)>loadedRev){
+      const res=mergeStates(remote,working,dirtyNoteIds,pendingDeletes)
+      working=res.state
+      mergedConflicts=res.conflictsCreated
+      hadRemoteMerge=true
+     }
+     working.rev=Math.max(Number(remote?.rev||0),loadedRev)+1
+     await idbCommitMainAndBackup(working,remote||null)
+     committedState=working
+    })
+   }catch(e){
+    idbError=e
+   }
+
+   if(!idbError&&committedState){
+    loadedRev=Number(committedState.rev||0)
+    if(localMutationGen===startGen){
+     if(hadRemoteMerge){
+      const prevActive=state.activeId
+      const wasBodyFocused=(document.activeElement===npBody||npBody.contains(document.activeElement))
+      const caret=wasBodyFocused?getCaretCharOffset():-1
+      state=committedState
+      if(state.notes.some(n=>n.id===prevActive))state.activeId=prevActive
+      if(mergedConflicts>0){
+       renderTabs()
+       renderSheet(false)
+       if(wasBodyFocused&&caret>=0)setCaretCharOffset(caret)
+      }
+     }else{
+      state.rev=loadedRev
+     }
+     syncLoadedTimestamps()
+     dirtyNoteIds.clear()
+     for(const k of Object.keys(pendingDeletes))delete pendingDeletes[k]
+    }else{
+     state.rev=loadedRev
+     saveQueued=true
+    }
+    hideStorageAlert()
+
+    // Best-effort mirror to localStorage (does NOT fail save if localStorage is full!)
+    tryMirrorLocalStorage(committedState)
+
+    if(immediateDisk)await saveDiskBackupNow(committedState)
+    else scheduleDiskBackup()
+
+    if(bc&&!isClosing){
+     try{bc.postMessage({type:'saved',rev:loadedRev,from:WIN_ID})}catch{}
+    }
+    if(mergedConflicts>0){
+     showToast(t('Сохранено (создана копия конфликта из другого окна)','Saved (conflict copy created from another window)'))
+    }
+    return true
+   }
+
+   // IndexedDB failed! Never lose data silently:
+   // 1) Try emergency disk backup + localStorage fallback
+   const errMsg=idbError?(idbError.name||idbError.message||String(idbError)):'Write failed'
+   lastSaveErr=errMsg
+   const diskOk=await saveDiskBackupNow(cloneState(state))
+   const lsRes=tryMirrorLocalStorage(state)
+   unsavedInMemory=!diskOk&&!lsRes.ok
+   showStorageAlert(errMsg,diskOk)
+   return false
+  }finally{
+   saveInFlight=false
+   if(saveQueued&&!isClosing){
+    saveQueued=false
+    persistNow()
+   }
+  }
+ }
+
+ function saveLocal(opts){
+  const n=activeNote()
+  if(n)markNoteDirty(n.id)
+  return persistNow(opts)
+ }
+ function scheduleSave(msg){
+  const n=activeNote()
+  if(n)markNoteDirty(n.id)
+  clearTimeout(saveTimer)
+  saveTimer=setTimeout(async()=>{
+   const ok=await persistNow()
+   if(ok&&msg)showToast(msg)
+  },180)
+ }
+
+ async function restoreFromBackup(){
+  const candidates=[]
+  try{
+   const idbBak=normalizeState(await idbGet('backup'))
+   if(idbBak)candidates.push({src:'idb-backup',data:idbBak})
+  }catch{}
+  try{
+   const disk=await send({op:'notes-backup-load'},10000)
+   if(disk&&disk.ok&&disk.payload){
+    const parsed=normalizeState(JSON.parse(disk.payload))
+    if(parsed)candidates.push({src:'disk-backup',data:parsed})
+   }
+  }catch{}
+  const ls=loadLegacyLocalStorage()
+  if(ls)candidates.push({src:'localStorage',data:ls})
+  if(!candidates.length){
+   showToast(t('Резервная копия не найдена','No backup found'),true)
+   return false
+  }
+  candidates.sort((a,b)=>(Number(b.data.rev||0)-Number(a.data.rev||0))||(maxUpdatedAt(b.data)-maxUpdatedAt(a.data)))
+  state=cloneState(candidates[0].data)
+  loadedRev=Number(state.rev||0)
+  syncLoadedTimestamps()
+  dirtyNoteIds.clear()
+  for(const n of state.notes)dirtyNoteIds.add(n.id)
+  syncPaperUi();renderTabs();renderSheet(false)
+  const ok=await persistNow({immediateDisk:true})
+  if(ok)showToast(t('Заметки восстановлены из резервной копии','Notes restored from backup'))
+  return ok
+ }
+
+ npAlertExport.onclick=()=>exportAllJson()
+ npAlertRetry.onclick=async()=>{
+  const ok=await persistNow({immediateDisk:true})
+  if(ok)showToast(t('Сохранено!','Saved!'))
+ }
+ npAlertRestore.onclick=()=>restoreFromBackup()
+
+ // Hydrate asynchronously from IndexedDB + native disk backup + migrate legacy localStorage
+ async function hydrateFromDurableStorage(){
+  try{
+   const lsCandidate=loadLegacyLocalStorage()
+   let idbMain=null,idbBackup=null,diskBackup=null
+   try{idbMain=normalizeState(await idbGet('main'))}catch{}
+   try{idbBackup=normalizeState(await idbGet('backup'))}catch{}
+   try{
+    const dr=await send({op:'notes-backup-load'},8000)
+    if(dr&&dr.ok&&dr.payload){
+     diskBackup=normalizeState(JSON.parse(dr.payload))
+    }
+   }catch{}
+
+   const pool=[]
+   if(idbMain)pool.push({src:'idb',data:idbMain})
+   if(diskBackup)pool.push({src:'disk',data:diskBackup})
+   if(lsCandidate)pool.push({src:'ls',data:lsCandidate})
+   if(idbBackup)pool.push({src:'idb-bak',data:idbBackup})
+
+   // Choose best candidate: prefer non-empty user data, then highest rev, then latest updatedAt
+   pool.sort((a,b)=>{
+    const aHas=stateHasUserData(a.data)?1:0
+    const bHas=stateHasUserData(b.data)?1:0
+    if(bHas!==aHas)return bHas-aHas
+    const rDiff=Number(b.data.rev||0)-Number(a.data.rev||0)
+    if(rDiff!==0)return rDiff
+    return maxUpdatedAt(b.data)-maxUpdatedAt(a.data)
+   })
+
+   const best=pool[0]
+   if(best){
+    // Preserve any user edits typed while hydration was running
+    if(dirtyNoteIds.size>0){
+     const res=mergeStates(best.data,state,dirtyNoteIds,pendingDeletes)
+     state=res.state
+    }else{
+     state=cloneState(best.data)
+    }
+    loadedRev=Number(state.rev||0)
+    syncLoadedTimestamps()
+    syncPaperUi();renderTabs();renderSheet(false)
+
+    // Migrate legacy localStorage or recovered backup into IndexedDB + disk backup automatically
+    if(!idbMain||best.src!=='idb'){
+     for(const n of state.notes)dirtyNoteIds.add(n.id)
+     await persistNow({immediateDisk:true})
+     if(best.src==='disk'||best.src==='idb-bak'){
+      showToast(t('Заметки восстановлены из резервной копии','Notes recovered from backup'))
+     }
+    }
+   }else{
+    // First-ever launch: initialize IndexedDB cleanly
+    await persistNow({immediateDisk:false})
+   }
+  }finally{
+   isHydrating=false
+  }
+ }
+
+ // Handle sync notifications from other windows cleanly without clobbering active typing
+ async function pullRemoteUpdate(remoteRev){
+  if(isClosing||remoteRev<=loadedRev)return
+  let remote=null
+  try{remote=normalizeState(await idbGet('main'))}catch{return}
+  if(!remote||Number(remote.rev||0)<=loadedRev)return
+  const wasBodyFocused=(document.activeElement===npBody||npBody.contains(document.activeElement))
+  const wasTitleFocused=(document.activeElement===npTitle)
+  const caret=wasBodyFocused?getCaretCharOffset():-1
+  const activeBefore=state.activeId
+
+  if(dirtyNoteIds.size>0){
+   const res=mergeStates(remote,state,dirtyNoteIds,pendingDeletes)
+   state=res.state
+  }else{
+   state=cloneState(remote)
+   if(state.notes.some(n=>n.id===activeBefore))state.activeId=activeBefore
+  }
+  loadedRev=Number(remote.rev||0)
+  syncLoadedTimestamps()
+  syncPaperUi();renderTabs()
+  if(!wasTitleFocused){
+   renderSheet(false)
+   if(wasBodyFocused&&caret>=0)setCaretCharOffset(caret)
+  }
+ }
+ if(bc){
+  bc.onmessage=ev=>{
+   const d=ev&&ev.data
+   if(!d||d.from===WIN_ID)return
+   if(d.type==='saved'&&Number(d.rev||0)>loadedRev){
+    pullRemoteUpdate(Number(d.rev))
+   }
+  }
  }
 
  function updateStats(){
@@ -313,7 +841,8 @@
    armTabId='';armDel=false
    deleteStoredMedia(victim.attachments||[])
    victim.title='';victim.body='';victim.todos=[];victim.clips=[];victim.attachments=[];victim.updatedAt=Date.now()
-   saveLocal();renderTabs();renderSheet(false)
+   markNoteDirty(victim.id)
+   saveLocal({immediateDisk:true});renderTabs();renderSheet(false)
    showToast(t('Лист очищен','Sheet cleared'))
    return
   }
@@ -325,11 +854,16 @@
   }
   armTabId='';armDel=false
   if(Array.isArray(victim.attachments))deleteStoredMedia(victim.attachments)
+  const delTs=Date.now()
+  state.deletedIds=state.deletedIds||{}
+  state.deletedIds[targetId]=delTs
+  pendingDeletes[targetId]=delTs
+  dirtyNoteIds.delete(targetId)
   state.notes.splice(idx,1)
   if(state.activeId===targetId){
    state.activeId=state.notes[Math.max(0,idx-1)].id
   }
-  saveLocal();renderTabs();renderSheet(true)
+  persistNow({immediateDisk:true});renderTabs();renderSheet(true)
   showToast(t('Лист удалён','Sheet deleted'))
  }
 
@@ -361,7 +895,7 @@
     if(state.activeId===n.id)return
     state.activeId=n.id
     armDel=false;armTabId=''
-    saveLocal()
+    persistNow()
     renderSheet(true)
     renderTabs()
    }
@@ -379,8 +913,9 @@
    const fresh={id:makeId(),title:'',body:'',color:col,createdAt:now,updatedAt:now,todos:[],clips:[],attachments:[]}
    state.notes.push(fresh)
    state.activeId=fresh.id
+   markNoteDirty(fresh.id)
    armDel=false;armTabId=''
-   saveLocal()
+   persistNow({immediateDisk:true})
    renderTabs()
    renderSheet(true)
    npTitle.focus()
@@ -458,12 +993,14 @@
     if(e.key==='Enter'){
      e.preventDefault()
      note.todos.splice(idx+1,0,{text:'',done:false})
+     note.updatedAt=Date.now()
      scheduleSave()
      renderTodos(note,idx+1)
      updateStats()
     }else if(e.key==='Backspace'&&!inp.value){
      e.preventDefault()
      note.todos.splice(idx,1)
+     note.updatedAt=Date.now()
      scheduleSave()
      renderTodos(note,Math.max(0,idx-1))
      updateStats()
@@ -473,6 +1010,7 @@
    del.type='button';del.textContent='×'
    del.onclick=()=>{
     note.todos.splice(idx,1)
+    note.updatedAt=Date.now()
     scheduleSave()
     renderTodos(note)
     updateStats()
@@ -486,8 +1024,37 @@
    try{el.pause();el.removeAttribute('src');el.load()}catch{}
   }
  }
- document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseActiveMedia()})
- window.addEventListener('pagehide',releaseActiveMedia)
+ const onVisChange=()=>{
+  if(document.hidden){
+   releaseActiveMedia()
+   if(dirtyNoteIds.size>0)persistNow({immediateDisk:true})
+  }
+ }
+ const onBeforeUnload=e=>{
+  if(unsavedInMemory){
+   e.preventDefault()
+   e.returnValue=''
+  }
+ }
+ const onPageHide=()=>{
+  isClosing=true
+  clearTimeout(saveTimer)
+  clearTimeout(backupTimer)
+  clearTimeout(toastTimer)
+  releaseActiveMedia()
+  if(dirtyNoteIds.size>0){
+   tryMirrorLocalStorage(state)
+   saveDiskBackupNow(cloneState(state))
+  }
+  if(bc){try{bc.close()}catch{};bc=null}
+  if(dbConn){try{dbConn.close()}catch{};dbConn=null}
+  if(typeof prevReply==='function')window.krNetworkReply=prevReply
+  document.removeEventListener('visibilitychange',onVisChange)
+  window.removeEventListener('beforeunload',onBeforeUnload)
+ }
+ document.addEventListener('visibilitychange',onVisChange)
+ window.addEventListener('beforeunload',onBeforeUnload)
+ window.addEventListener('pagehide',onPageHide)
 
  function getBodyText(){
   // Extract plain text preserving newlines cleanly across contenteditable nodes
@@ -607,7 +1174,8 @@
     e.stopPropagation()
     note.attachments=note.attachments.filter(x=>x.id!==att.id)
     note.updatedAt=Date.now()
-    scheduleSave()
+    markNoteDirty(note.id)
+    await persistNow({immediateDisk:true})
     await deleteStoredMedia(att)
     renderAttachments(note)
     updateStats()
@@ -678,15 +1246,16 @@
      n.attachments.push({id:r.id,fileName:r.fileName,kind:r.kind||kind,name:r.name||name,mime:r.mime||mime,size:Number(r.size)||f.size,addedAt:Date.now()})
      added++
     }else{
-     showToast(t('Не удалось сохранить вложение','Could not save attachment'))
+     showToast(t('Не удалось сохранить вложение','Could not save attachment'),true)
     }
    }catch{
-    showToast(t('Не удалось сохранить вложение','Could not save attachment'))
+    showToast(t('Не удалось сохранить вложение','Could not save attachment'),true)
    }
   }
   if(added>0){
    n.updatedAt=Date.now()
-   scheduleSave()
+   markNoteDirty(n.id)
+   await persistNow({immediateDisk:true})
    renderAttachments(n)
    updateStats()
    showToast(added===1?t('Вложение сохранено локально','Attachment saved locally'):t('Прикреплено файлов: '+added,'Attached files: '+added))
@@ -741,6 +1310,7 @@
    n.body=txt.replace(/(?:^|\n)-\s*\[\s*\]\s$/,'')
    renderBodyWithLinks(n.body,n.body.length)
    n.todos.push({text:'',done:false})
+   n.updatedAt=Date.now()
    scheduleSave()
    renderTodos(n,n.todos.length-1)
    updateStats()
@@ -762,6 +1332,7 @@
   const txt=getBodyText()
   n.body=txt
   renderBodyWithLinks(txt)
+  if(dirtyNoteIds.size>0)persistNow()
  })
  // Clicking directly on any inline link opens it in a browser tab! (Alt+Click edits link text)
  npBody.addEventListener('click',e=>{
@@ -814,7 +1385,8 @@
     n.attachments.push({id:it.id,fileName:it.fileName,kind:it.kind,name:it.name,mime:it.mime,size:Number(it.size)||0,addedAt:Date.now()})
    }
    n.updatedAt=Date.now()
-   scheduleSave()
+   markNoteDirty(n.id)
+   await persistNow({immediateDisk:true})
    renderAttachments(n)
    updateStats()
    showToast(r.items.length===1?t('Вложение сохранено локально','Attachment saved locally'):t('Прикреплено файлов: '+r.items.length,'Attached files: '+r.items.length))
@@ -831,13 +1403,13 @@
 
  npPaperBtn.onclick=()=>{
   state.paper=state.paper==='dark'?'cream':'dark'
-  syncPaperUi();saveLocal()
+  syncPaperUi();persistNow()
   showToast(state.paper==='dark'?t('Ночная бумага','Dark paper'):t('Тёплый пергамент','Warm cream paper'))
  }
  npRulingBtn.onclick=()=>{
   const i=(RULINGS.indexOf(state.ruling)+1)%RULINGS.length
   state.ruling=RULINGS[i]
-  syncPaperUi();saveLocal()
+  syncPaperUi();persistNow()
  }
  npFlipBtn.onclick=async()=>{
   const r=await send({op:'notes-flip'})
@@ -901,18 +1473,25 @@
    armDel=false
    deleteStoredMedia(n.attachments||[])
    n.title='';n.body='';n.todos=[];n.clips=[];n.attachments=[];n.updatedAt=Date.now()
-   saveLocal();renderTabs();renderSheet(false)
+   markNoteDirty(n.id)
+   persistNow({immediateDisk:true});renderTabs();renderSheet(false)
    showToast(t('Лист очищен','Sheet cleared'))
    return
   }
   if(!armDel){armDel=true;npDelBtn.style.color='#E26B6B';showToast(t('Нажми ещё раз для удаления','Click again to delete'));return}
   armDel=false
-  const idx=state.notes.findIndex(x=>x.id===state.activeId)
+  const victimId=state.activeId
+  const idx=state.notes.findIndex(x=>x.id===victimId)
   const victim=state.notes[idx]
   if(victim&&Array.isArray(victim.attachments)){deleteStoredMedia(victim.attachments)}
+  const delTs=Date.now()
+  state.deletedIds=state.deletedIds||{}
+  state.deletedIds[victimId]=delTs
+  pendingDeletes[victimId]=delTs
+  dirtyNoteIds.delete(victimId)
   state.notes.splice(idx,1)
   state.activeId=state.notes[Math.max(0,idx-1)].id
-  saveLocal();renderTabs();renderSheet(true)
+  persistNow({immediateDisk:true});renderTabs();renderSheet(true)
   showToast(t('Лист удалён','Sheet deleted'))
  }
 
@@ -934,18 +1513,21 @@
  npCopyBtn.onclick=async()=>{
   const text=formatMarkdown(activeNote())
   try{await navigator.clipboard.writeText(text);showToast(t('Скопировано','Copied'))}
-  catch{showToast(t('Не удалось скопировать','Copy failed'))}
+  catch{showToast(t('Не удалось скопировать','Copy failed'),true)}
  }
 
  npExportBtn.onclick=()=>{
   const n=activeNote()
   const md=formatMarkdown(n)
   const slug=((n.title||'note').replace(/[^\p{L}\p{N}_-]+/gu,'_').slice(0,40))||'note'
+  const url=URL.createObjectURL(new Blob([md],{type:'text/markdown;charset=utf-8'}))
   const a=document.createElement('a')
-  a.href=URL.createObjectURL(new Blob([md],{type:'text/markdown;charset=utf-8'}))
+  a.href=url
   a.download=slug+'.md'
+  document.body.appendChild(a)
   a.click()
-  setTimeout(()=>URL.revokeObjectURL(a.href),1500)
+  a.remove()
+  setTimeout(()=>URL.revokeObjectURL(url),1500)
   showToast(t('Сохранено в Загрузки','Exported .md'))
  }
 
@@ -971,6 +1553,7 @@
    const u=uri.trim()
    if(!n.clips.some(c=>c.url===u)){
     n.clips.unshift({title:u.replace(/^https?:\/\//,'').slice(0,60),url:u})
+    n.updatedAt=Date.now()
     scheduleSave();renderClips(n)
     showToast(t('Ссылка прикреплена','Link clipped'))
    }
@@ -983,13 +1566,21 @@
   }
  })
 
+ // Legacy storage-event fallback when another window updates localStorage
  window.addEventListener('storage',e=>{
-  if(e.key!==STORE_KEY)return
-  state=loadState()
-  syncPaperUi();renderTabs();renderSheet(false)
+  if(e.key!==STORE_KEY||isHydrating)return
+  pullRemoteUpdate(loadedRev+1)
  })
+
+ // Expose minimal safe diagnostics hook for automated verification (read-only + flush)
+ window.__krNotesDebug={
+  flush:()=>persistNow({immediateDisk:true}),
+  restore:()=>restoreFromBackup(),
+  getState:()=>({rev:loadedRev,unsavedInMemory,lastSaveErr,lastDiskBackupOk,notesCount:state.notes.length,alertVisible:!npAlert.hidden})
+ }
 
  syncPaperUi()
  renderTabs()
  renderSheet(false)
+ hydrateFromDurableStorage()
 })()

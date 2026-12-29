@@ -31,6 +31,7 @@ if($LASTEXITCODE){throw 'Installer inputs failed verification'}
 Set-Location $local
 & .\bin\wix.exe build kr.wxs -arch x64 -ext WixToolset.UI.wixext -culture ru-RU -out "KRbrowser-$Version-x64.msi" >build.log 2>&1
 if($LASTEXITCODE){throw "WiX failed. Review $local\build.log"}
-& "$PSHOME\pwsh.exe" -NoProfile -File "$PSScriptRoot\audit.ps1" -Version $Version
+$shellExe = if (Test-Path "$PSHOME\pwsh.exe") { "$PSHOME\pwsh.exe" } else { "$PSHOME\powershell.exe" }
+& $shellExe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\audit.ps1" -Version $Version
 if($LASTEXITCODE){throw 'MSI audit failed'}
 Get-FileHash "KRbrowser-$Version-x64.msi"

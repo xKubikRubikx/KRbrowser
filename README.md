@@ -6,7 +6,7 @@
 
 **Your Internet. Your Rules.** · **Твой интернет. Твои правила.**
 
-[![Version](https://img.shields.io/badge/Version-4.3.2-D8A95A?style=for-the-badge)](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
+[![Version](https://img.shields.io/badge/Version-4.3.3-D8A95A?style=for-the-badge)](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
 [![Edition](https://img.shields.io/badge/KR%20Dock-Sidebar%20Apps-3AAFA1?style=for-the-badge)](#-english)
 [![Design](https://img.shields.io/badge/Design-Dark%20Liquid%20Matte-1A1D24?style=for-the-badge)](#-english)
 [![Chromium](https://img.shields.io/badge/Chromium-159.0.8154.107-232730?style=for-the-badge)](https://www.chromium.org/)
@@ -14,7 +14,7 @@
 [![Languages](https://img.shields.io/badge/Languages-EN%20%7C%20RU%20%2B%2050%2B-6E7AF2?style=for-the-badge)](#-english)
 [![License](https://img.shields.io/badge/License-MIT-3AAFA1?style=for-the-badge)](LICENSE)
 
-[**🇬🇧 English**](#-english) · [**🇷🇺 Русский**](#-русский) · [**⚡ Benchmarks**](#-performance-400--410) · [**⬇ Download / Скачать v4.3.2**](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
+[**🇬🇧 English**](#-english) · [**🇷🇺 Русский**](#-русский) · [**⚡ Benchmarks**](#-performance-400--410) · [**⬇ Download / Скачать v4.3.3**](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
 
 <br />
 
@@ -32,14 +32,14 @@ Zero Google telemetry, no forced browser accounts, no ads, and no AI clutter in 
 
 ### ⬇ Quick Download
 
-Head to [**Releases → v4.3.2**](https://github.com/xKubikRubikx/KRbrowser/releases/latest) and choose your package:
-- **`KRbrowser-Setup-4.3.2-x64.exe`** *(recommended)* — single-file Windows x64 installer in Dark Liquid Matte style:
+Head to [**Releases → v4.3.3**](https://github.com/xKubikRubikx/KRbrowser/releases/latest) and choose your package:
+- **`KRbrowser-Setup-4.3.3-x64.exe`** *(recommended)* — single-file Windows x64 installer in Dark Liquid Matte style:
   - automatically adapts to your Windows language (Russian on Russian Windows, English on English and all other Windows locales);
   - requires no administrator rights;
   - seamlessly upgrades from `4.3.x` / `4.2.0` / `4.1.x` / `4.0.0` / `3.2.x` while preserving your `Data` profile, passwords, history, bookmarks, speed dial, extensions, and VPN;
   - never hijacks your default browser without permission;
   - supports custom install paths and clean Windows uninstall.
-- **`KRbrowser-Portable-4.3.2-x64.zip`** — portable build with a self-contained `Data` folder next to `KRbrowser.exe`.
+- **`KRbrowser-Portable-4.3.3-x64.zip`** — portable build with a self-contained `Data` folder next to `KRbrowser.exe`.
 
 > [!NOTE]
 > Binaries are not signed with a commercial Authenticode EV certificate (self-signed certificates are intentionally never installed into Windows), so Windows SmartScreen may show an "Unknown publisher" prompt on first launch. Click **More info → Run anyway**. Always verify downloads against [SHA256.txt](https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/SHA256.txt).
@@ -173,7 +173,7 @@ Real-world benchmarks measured on Windows x64 (Xeon E5-2667 v4, 32 GB RAM, RTX 5
 - **Media Hunter (Video & Audio):** Unobtrusive floating **`↓`** / **`♪`** Glass pill on videos and audio players in feeds (auto-fades after 1.6 s of mouse inactivity, expandable on hover, hideable per site) + toolbar `↓ HD`. Supports direct MP4/WebM/MP3/M4A/FLAC/WAV/OGG, full unencrypted DASH/HLS audio assembly (including initialization segment & automatic fragment recovery for VK/`okcdn.ru`), and `yt-dlp` + `FFmpeg` up to 4K/8K MP4 or pure MP3 while strictly honoring VPN & Kill Switch.
 - **Suno Integration:** Hover a song or the bottom player and choose **Audio → Download MP3 · yadown.ru** (sends only the canonical public song URL without query parameters or cookies; use for tracks you have permission to download).
 - **KR Dock — Native Sidebar Web Apps (New in 4.3):** Keep Telegram Web, WhatsApp Web, VK, Discord, ChatGPT, Google Gemini, Gmail, Yandex Mail, or **any custom website** in a dedicated Dark Liquid Matte sidebar powered by real Chromium `content::WebContents` (never `iframe`). Independent from regular tabs and Split View, with crisp native vector header controls, 1-click toolbar toggle, per-app **Mobile / Desktop** view switching, per-app **Zoom (`50%–150%` via `Ctrl +` / `Ctrl −` / `Ctrl 0` & `Ctrl + Mouse Wheel`)**, full Cookies/OAuth/Web Notifications/file upload support, left/right placement, Push/Overlay modes, drag-reorder, per-app saved width, strict lazy init (`0` apps loaded at startup), and Active/Eco/Unload lifecycle modes. Technical report: [KR_DOCK_REPORT.md](KR_DOCK_REPORT.md).
-- **Tactile Paper Notebook (Side Panel):** Click the notepad+pencil icon next to `← → ↻` to slide out a live paper notepad that follows you across all tabs (`0 MB` RAM when closed). Features **Dark Moleskine** (default) & **Warm Cream** paper themes, 4 rulings (`Lined / Dots / Grid / Blank`), multi-sheet colored tabs with instant `×` close buttons, interactive checklists, inline clickable links directly inside note text, 1-click `📎 Tab link`, Drag & Drop, **local media attachments** (images, `Ctrl+V` screenshots, on-demand video & audio stored on disk in `<Profile>\KRNotesMedia\` — zero Base64 in JSON, survives deleting originals, and physically deleted from disk when removed in Notebook), left/right side flip (`⇄`), `Ctrl+F` search, and `.md` export.
+- **Tactile Paper Notebook (Side Panel):** Click the notepad+pencil icon next to `← → ↻` to slide out a live paper notepad that follows you across all tabs (`0 MB` RAM when closed). Powered by **IndexedDB + atomic disk backup** (`<Profile>\KRNotesMedia\notebook-backup.json`) with conflict-safe multi-window sync and explicit storage-error protection (warning banner + 1-click JSON export & backup restore). Features **Dark Moleskine** (default) & **Warm Cream** paper themes, 4 rulings (`Lined / Dots / Grid / Blank`), multi-sheet colored tabs with instant `×` close buttons, interactive checklists, inline clickable links directly inside note text, 1-click `📎 Tab link`, Drag & Drop, **local media attachments** (images, `Ctrl+V` screenshots, on-demand video & audio stored on disk in `<Profile>\KRNotesMedia\` — zero Base64 in JSON, survives deleting originals, and physically deleted from disk when removed in Notebook), left/right side flip (`⇄`), `Ctrl+F` search, and `.md` export.
 - **Built-in KR Media Studio (100% Offline Audio & Video Trimmer / Converter):** Open via the **`✂ Media`** button on the Start Page or **`⋮ KR → ✂ Media Studio`**. Powered by the bundled `FFmpeg` (zero uploads, zero watermarks, zero open local ports via native Chromium WebUI streaming): 200-bar interactive waveform with drag handles, `15s / 30s / 60s / Full` presets, loop preview, lossless instant MP4 copy (`-c copy`) & frame-accurate MP4, 320 kbps MP3 / 256 kbps M4A / WAV audio extraction, GIF maker, Fade In/Out, Mute, Telegram compression, and direct save to Downloads.
 - **Quick Extensions Toggle:** Click the puzzle-piece icon in the top toolbar to enable or disable any installed extension in 1 click inside a Dark Liquid Matte popover without opening `chrome://extensions`.
 - **Instant 1-Click Selected-Text Translator:** Select up to 2,000 chars → click **Translate** → inline result with provider badge (`Google Translate` / `MyMemory`), UTF-8-safe chunking without truncation, copy button, and editable replacement with `Ctrl+Z` undo.
@@ -191,7 +191,7 @@ KRbrowser checks the signed GitHub Releases manifest quietly on startup and ever
    ```powershell
    pwsh -NoProfile -ExecutionPolicy Bypass -File native\update-apply.ps1 `
      -InstallDir "C:\Path\To\KRbrowser" `
-     -ZipPath "KRbrowser-Portable-4.3.2-x64.zip" `
+     -ZipPath "KRbrowser-Portable-4.3.3-x64.zip" `
      -ManifestPath "update-manifest.json"
    ```
 
@@ -205,14 +205,14 @@ KRbrowser checks the signed GitHub Releases manifest quietly on startup and ever
 
 ### ⬇ Быстрая установка
 
-Перейди в [**Releases → v4.3.2**](https://github.com/xKubikRubikx/KRbrowser/releases/latest) и выбери нужный вариант:
-- **`KRbrowser-Setup-4.3.2-x64.exe`** *(рекомендуется)* — однофайловый установщик Windows x64 в стиле Dark Liquid Matte:
+Перейди в [**Releases → v4.3.3**](https://github.com/xKubikRubikx/KRbrowser/releases/latest) и выбери нужный вариант:
+- **`KRbrowser-Setup-4.3.3-x64.exe`** *(рекомендуется)* — однофайловый установщик Windows x64 в стиле Dark Liquid Matte:
   - автоматически подстраивается под язык Windows (русский для русскоязычной Windows, английский для английской и остальных языков);
   - не требует прав администратора;
   - обновляет версию `4.3.x` / `4.2.0` / `4.1.x` / `4.0.0` / `3.2.x` поверх с полным сохранением профиля `Data`, паролей, истории, закладок, табло, расширений и VPN;
   - не меняет браузер по умолчанию без твоего согласия;
   - поддерживает выбор папки и чистое удаление через Windows.
-- **`KRbrowser-Portable-4.3.2-x64.zip`** — портативная версия (профиль хранится рядом в папке `Data`).
+- **`KRbrowser-Portable-4.3.3-x64.zip`** — портативная версия (профиль хранится рядом в папке `Data`).
 
 > [!NOTE]
 > При первом запуске Windows SmartScreen может показать «Неизвестный издатель», так как сборка не подписана платным коммерческим EV-сертификатом Windows (самоподписанные сертификаты в систему намеренно не ставятся). Нажми **«Подробнее» → «Выполнить в любом случае»**. Проверить подлинность файлов всегда можно по [SHA256.txt](https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/SHA256.txt).
@@ -267,7 +267,7 @@ KRbrowser checks the signed GitHub Releases manifest quietly on startup and ever
 - **Media Hunter (Видео и Аудио):** ненавязчивая плавающая кнопка **`↓`** / **`♪`** у видео и аудиоплееров в лентах + кнопка `↓ HD` в тулбаре. Поддержка прямых MP4/WebM/MP3/M4A/FLAC/WAV/OGG, нативной сборки незашифрованных DASH/HLS-аудиопотоков (с автовосстановлением из фрагментов для VK/`okcdn.ru`) и `yt-dlp` + `FFmpeg` до 4K/8K MP4 или чистого MP3 с соблюдением VPN и Kill Switch.
 - **Suno:** наведи курсор на песню или нижний плеер и выбери **♪ Аудио → Скачать MP3 · yadown.ru** (отправляется только каноническая публичная ссылка без cookies; используй для своих треков и разрешённой музыки).
 - **KR Dock — универсальная боковая панель веб-приложений (Новое в 4.3):** Telegram Web, WhatsApp Web, ВКонтакте, Discord, ChatGPT, Google Gemini, Gmail, Яндекс Почта и **любые сайты** в компактной нативной панели Dark Liquid Matte на базе полноценных `content::WebContents` (не `iframe`). Работает независимо от обычных вкладок и Split View, оснащена чистыми векторными иконками, кнопкой скрытия/показа на тулбаре, переключателем **Моб / ПК** для каждого приложения, независимым масштабом **`50%–150%`** (`Ctrl +` / `Ctrl −` / `Ctrl 0` и `Ctrl + колесо мыши`), поддержкой Cookies, OAuth-окон, веб-уведомлений и отправки файлов, размещением слева/справа, режимами Сдвиг/Поверх, перетаскиванием порядка, запоминанием ширины, строгой ленивой загрузкой (`0` приложений на старте) и 3 режимами фона (Активный / Экономичный / Выгрузка). Подробнее: [KR_DOCK_REPORT.md](KR_DOCK_REPORT.md).
-- **Тактильный бумажный Блокнот (боковая панель):** иконка блокнота с карандашом рядом с `← → ↻` открывает живой блокнот с текстурой бумаги, который ходит с тобой по всем вкладкам (в закрытом виде `0 МБ` ОЗУ). Тёмная бумага Moleskine (по умолчанию) и тёплая кремовая бумага в 1 клик, 4 разлиновки (`Линейка / Точки / Клетка / Чистый`), цветные закладки-листы с крестиком `×` на каждой вкладке, чеклисты (`☑`), кликабельные ссылки прямо в тексте, `📎 Ссылка вкладки`, **локальные медиа-вложения** (фото, скриншоты `Ctrl+V`, видео и аудио по клику — хранятся отдельными файлами в `<Profile>\KRNotesMedia\` без Base64 в JSON, сохраняются после удаления оригинала из Загрузок и физически удаляются с диска при удалении из блокнота), перекидывание влево/вправо (`⇄`), поиск (`Ctrl+F`) и экспорт в `.md`.
+- **Тактильный бумажный Блокнот (боковая панель):** иконка блокнота с карандашом рядом с `← → ↻` открывает живой блокнот с текстурой бумаги, который ходит с тобой по всем вкладкам (в закрытом виде `0 МБ` ОЗУ). Хранит заметки в **IndexedDB + атомарный дисковый бэкап** (`<Profile>\KRNotesMedia\notebook-backup.json`) с бесконфликтной синхронизацией между окнами и явной защитой от ошибок записи (баннер предупреждения + экспорт JSON и восстановление копии). Тёмная бумага Moleskine (по умолчанию) и тёплая кремовая бумага в 1 клик, 4 разлиновки (`Линейка / Точки / Клетка / Чистый`), цветные закладки-листы с крестиком `×` на каждой вкладке, чеклисты (`☑`), кликабельные ссылки прямо в тексте, `📎 Ссылка вкладки`, **локальные медиа-вложения** (фото, скриншоты `Ctrl+V`, видео и аудио по клику — хранятся отдельными файлами в `<Profile>\KRNotesMedia\` без Base64 в JSON, сохраняются после удаления оригинала из Загрузок и физически удаляются с диска при удалении из блокнота), перекидывание влево/вправо (`⇄`), поиск (`Ctrl+F`) и экспорт в `.md`.
 - **Встроенная KR Медиа-студия (100% локальная обрезка и конвертация видео/аудио):** кнопка **`✂ Медиа`** справа от шестерёнки на главной и пункт **`✂ Медиа-студия`** в меню `⋮ KR`. Работает локально через встроенный `FFmpeg` (без загрузки в интернет, без водяных знаков и без открытых локальных портов): 200-полосная звуковая волна с перетаскиваемыми бегунками, пресеты `15 / 30 / 60 сек / Весь файл`, зацикленное прослушивание, мгновенная обрезка MP4 без потери качества (`-c copy`) и точная до кадра, извлечение/обрезка MP3 320k / M4A / WAV, создание GIF, Fade In/Out, вырезка звука, сжатие для Telegram и сохранение в Загрузки с кнопкой «Показать в папке».
 - **Быстрые тумблеры расширений:** иконка пазла в тулбаре позволяет включать и отключать любые расширения в 1 клик без перехода в `chrome://extensions`.
 - **Мгновенный перевод выделения в 1 клик, закадровый перевод видео (`文A`), умная раскладка (`EN ↔ RU`), Split Screen, громкость вкладок 0–200%, скриншоты, боковая панель, лимит загрузок, автоимпорт (Яндекс, Chrome, Edge, Brave, Opera) и шифрованный бэкап `KRBOARD2` (AES-256-GCM).**
