@@ -429,7 +429,9 @@ void ToolbarView::RefreshKrMedia() {`],
                             kr_weak_.GetWeakPtr()), u"○ VPN"));
     kr_vpn_button_->SetMinSize(gfx::Size(58, 30));
     kr_vpn_button_->SetHorizontalAlignment(gfx::ALIGN_CENTER);
-    kr_vpn_prefs_.Init(browser_->GetProfile()->GetPrefs());
+    if (!kr_vpn_prefs_.prefs()) {
+      kr_vpn_prefs_.Init(browser_->GetProfile()->GetPrefs());
+    }
     kr_vpn_prefs_.Add("proxy", base::BindRepeating(&ToolbarView::RefreshKrVpnButton,
                                                    kr_weak_.GetWeakPtr()));
     if (browser_->GetProfile()->GetPrefs()->FindPreference("kr.update_available_version")) {

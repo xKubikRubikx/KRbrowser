@@ -121,12 +121,60 @@ edit('chrome/browser/ui/views/tabs/tab.cc', [
   ]
 ]);
 
-// 6. Toolbar KR menu: add "KR Dock" toggle button + "Home" button inside Split View controls
+// 6. Toolbar: add 1-click KR Dock toggle icon next to Notebook + KR menu toggle + Split View Home button
 edit('chrome/browser/ui/views/toolbar/toolbar_view.cc', [
   [
     '#include "chrome/browser/ui/side_panel/side_panel_registry.h"',
     `#include "chrome/browser/ui/side_panel/side_panel_registry.h"
+#include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/ui/views/frame/kr_dock_layout.h"`
+  ],
+  [
+    `    kr_notes_button_->SetTooltipText(
+        notes_ru ? u"Блокнот · заметки сбоку" : u"Notebook · side notes");
+  }`,
+    `    kr_notes_button_->SetTooltipText(
+        notes_ru ? u"Блокнот · заметки сбоку" : u"Notebook · side notes");
+
+    auto* kr_dock_btn = AddChildView(std::make_unique<views::LabelButton>(
+        base::BindRepeating(
+            [](base::WeakPtr<ToolbarView> tb) {
+              if (tb && tb->browser_) {
+                kr_dock::ToggleDockEnabled(tb->browser_->GetProfile());
+              }
+            },
+            kr_weak_.GetWeakPtr()),
+        u""));
+    kr_dock_btn->SetMinSize(gfx::Size(32, 30));
+    kr_dock_btn->SetHorizontalAlignment(gfx::ALIGN_CENTER);
+    kr_dock_btn->SetBackground(
+        views::CreateRoundedRectBackground(SK_ColorTRANSPARENT, 14));
+    auto sync_dock_icon = base::BindRepeating(
+        [](base::WeakPtr<ToolbarView> tb, views::LabelButton* btn, bool ru) {
+          if (!tb || !tb->browser_ || !btn) return;
+          const bool on = kr_dock::IsDockEnabled(tb->browser_->GetProfile());
+          btn->SetImageModel(
+              views::Button::STATE_NORMAL,
+              ui::ImageModel::FromVectorIcon(
+                  kDockToLeftIcon,
+                  on ? SkColorSetRGB(130, 212, 255)
+                     : SkColorSetRGB(154, 174, 194),
+                  16));
+          btn->SetTooltipText(
+              on ? (ru ? u"KR Dock · скрыть боковую панель"
+                       : u"KR Dock · hide sidebar")
+                 : (ru ? u"KR Dock · показать боковую панель"
+                       : u"KR Dock · show sidebar"));
+        },
+        kr_weak_.GetWeakPtr(), base::Unretained(kr_dock_btn), notes_ru);
+    sync_dock_icon.Run();
+    if (browser_->GetProfile()->GetPrefs()->FindPreference("kr.dock.enabled")) {
+      if (!kr_vpn_prefs_.prefs()) {
+        kr_vpn_prefs_.Init(browser_->GetProfile()->GetPrefs());
+      }
+      kr_vpn_prefs_.Add("kr.dock.enabled", sync_dock_icon);
+    }
+  }`
   ],
   [
     `      action(edit, ru ? u"Поменять местами" : u"Swap sides", Command::kSwap, 0, nullptr);

@@ -361,3 +361,10 @@ KR4. Изолированные прогоны work/kr4-final.cjs и work/kr4qa.
 - Чистый замер RAM/CPU (3 SPA-приложения по 24 МБ): Disabled `9 проц / 635.8 МБ WS` → Idle `9 проц / 625.2 МБ WS / 0% CPU` → 1 App `10 проц / 729.0 МБ` → 3 Apps `12 проц / 910.9 МБ / 0% CPU` → Unloaded **`9 проц / 642.8 МБ WS` (−268.1 МБ)** — PASS.
 - Регрессии: `node native/smoke.cjs` — PASS; `node native/liquid-test.cjs` (RU + EN, 15 разделов, 1280 & 425 px, 0 ошибок) — PASS.
 - Релизная упаковка `4.3.0`: `KRbrowser-Portable-4.3.0-x64.zip` (`ECB74F68A3F3497F591E7ED41CFD51C624CFCBC01D921FCE0DEC4EA1F81DBBCD`, 327.6 MiB), MSI audit (280 файлов, user-scope, 2 ярлыка — PASS), `KRbrowser-Setup-4.3.0-x64.exe` (`021F6FA3E2E3F924902667DF2628E1A51DAE47B67FBA9152B720FE1B30F7BA01`, 271.4 MiB) + визуальный снимок установщика, `dist/update-manifest.json` (`KRUPDATE1=true`, `KRSETUP1=true`) — PASS. Подробности в `KR_DOCK_REPORT.md`.
+
+## 4.3.1 · KR Dock Mobile View, Zoom, Toolbar Toggle & Notebook Inline Links (29.12.2026)
+
+- `node native/assemble.cjs --test` (159 файлов, 0 расхождений) — PASS.
+- Живой прогон 4.3.1: UIA клик по новой кнопке `kDockToLeftIcon` на тулбаре (`enabled: true → false → true`), мобильный UA (`Android 14; Pixel 8` + `Sec-CH-UA-Mobile: ?1`), переключение обратно в Desktop UA (`Windows NT 10.0` + `Sec-CH-UA-Mobile: ?0`), per-app Zoom `80%` (`innerWidth: 440 → 550 px`), Блокнот inline clickable links (`dupChips=0`, `inlineLinks=2`, `https://chat.qwen.ai/`), крестик `×` на вкладках Блокнота (пустой лист закрывается в 1 клик `2 → 1`, заполненный просит подтверждение `.armed` и удаляется на 2-й клик `2 → 1`) — PASS.
+- Регрессии: `node native/smoke.cjs` — PASS; `node native/liquid-test.cjs` (RU + EN, 15 разделов, 1280 & 425 px) — PASS.
+- Упаковка `4.3.1`: `KRbrowser-Portable-4.3.1-x64.zip` (`F7469348D69A0069F519BC6DFA0ADC2FD112F3C1374D14349032AAE90A6E7A4E`, 327.6 MiB), MSI audit (280 файлов, user-scope, 2 ярлыка — PASS), `KRbrowser-Setup-4.3.1-x64.exe` (`CC66F7A26CBE6C9728AFD4514535D118AA15156FBB8E0689F132E2066D9924EF`, 271.4 MiB), `dist/update-manifest.json` (`KRUPDATE1=true`, `KRSETUP1=true`) — PASS.

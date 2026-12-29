@@ -59,25 +59,16 @@
    r.readAsDataURL(file)
   })
  }
- function extractUrlsFromText(text){
-  if(!text)return []
-  const re=/(?:https?:\/\/[^\s<>"'`)\]]+|(?:www\.|(?:vk\.com|youtube\.com|youtu\.be|t\.me|github\.com|chatgpt\.com|gemini\.google\.com|yandex\.ru|google\.com|mail\.ru|rutube\.ru|discord\.com)\/)[^\s<>"'`)\]]+)/gi
-  const seen=new Set(),out=[]
-  let m
-  while((m=re.exec(text))!==null){
-   let raw=m[0].replace(/[.,;:!?]+$/,'')
-   if(!raw)continue
-   const href=/^https?:\/\//i.test(raw)?raw:('https://'+raw)
-   try{
-    const u=new URL(href)
-    if((u.protocol==='http:'||u.protocol==='https:')&&!seen.has(u.href)){
-     seen.add(u.href)
-     out.push({href:u.href,label:raw.replace(/^https?:\/\//i,'').slice(0,48)})
-    }
-   }catch{}
-   if(out.length>=12)break
-  }
-  return out
+ const URL_RE=/(?:https?:\/\/[^\s<>"'`)\]]+|(?:www\.|(?:vk\.com|vk\.ru|youtube\.com|youtu\.be|t\.me|github\.com|chatgpt\.com|gemini\.google\.com|yandex\.ru|google\.com|mail\.ru|rutube\.ru|discord\.com)\/)[^\s<>"'`)\]]+)/gi
+ function normalizeInlineHref(raw){
+  const clean=String(raw||'').replace(/[.,;:!?]+$/,'')
+  if(!clean)return null
+  const href=/^https?:\/\//i.test(clean)?clean:('https://'+clean)
+  try{
+   const u=new URL(href)
+   if(u.protocol==='http:'||u.protocol==='https:')return {raw:clean,href:u.href,trail:raw.slice(clean.length)}
+  }catch{}
+  return null
  }
  function fmtDate(ts){
   try{
@@ -134,7 +125,7 @@
  }
 
  let state=loadState()
- let saveTimer=0,toastTimer=0,searchQ='',armDel=false
+ let saveTimer=0,toastTimer=0,searchQ='',armDel=false,armTabId=''
 
  function activeNote(){
   return state.notes.find(n=>n.id===state.activeId)||state.notes[0]
@@ -232,10 +223,12 @@
  const npScroll=mk('div','np-scroll',npSheet)
  const npClips=mk('div','np-clips',npScroll)
  const npTodos=mk('div','np-todos',npScroll)
- const npBody=mk('textarea','np-paper-area',npScroll)
+ const npBody=mk('div','np-paper-area',npScroll)
+ npBody.contentEditable='true'
  npBody.spellcheck=true
- npBody.placeholder=t('Пиши здесь… Вставь скрин (Ctrl+V), перетащи картинку/видео/аудио или впиши ссылку.','Write here… Paste screenshot (Ctrl+V), drop image/video/audio, or type any link.')
- const npInlineLinks=mk('div','np-inline-links',npScroll)
+ npBody.setAttribute('role','textbox')
+ npBody.setAttribute('aria-multiline','true')
+ npBody.dataset.placeholder=t('Пиши здесь… Вставь скрин (Ctrl+V), перетащи картинку/видео/аудио или впиши ссылку.','Write here… Paste screenshot (Ctrl+V), drop image/video/audio, or type any link.')
  const npMediaGrid=mk('div','np-media-grid',npScroll)
  const npFileInput=mk('input','',app)
  npFileInput.type='file'
@@ -301,15 +294,65 @@
    : `${words} сл. · ${chars} симв.${todoPart}`
  }
 
+ function isNoteEmpty(n){
+  if(!n)return true
+  return !(n.title||'').trim()&&!(n.body||'').trim()&&(!n.todos||!n.todos.length)&&(!n.clips||!n.clips.length)&&(!n.attachments||!n.attachments.length)
+ }
+
+ function deleteOrClearSheet(targetId){
+  const idx=state.notes.findIndex(x=>x.id===targetId)
+  if(idx<0)return
+  const victim=state.notes[idx]
+  if(state.notes.length<=1){
+   if(!isNoteEmpty(victim)&&armTabId!==targetId){
+    armTabId=targetId
+    renderTabs()
+    showToast(t('Нажми × ещё раз, чтобы очистить лист','Click × again to clear sheet'))
+    return
+   }
+   armTabId='';armDel=false
+   deleteStoredMedia(victim.attachments||[])
+   victim.title='';victim.body='';victim.todos=[];victim.clips=[];victim.attachments=[];victim.updatedAt=Date.now()
+   saveLocal();renderTabs();renderSheet(false)
+   showToast(t('Лист очищен','Sheet cleared'))
+   return
+  }
+  if(!isNoteEmpty(victim)&&armTabId!==targetId){
+   armTabId=targetId
+   renderTabs()
+   showToast(t('Нажми × ещё раз, чтобы удалить лист','Click × again to delete sheet'))
+   return
+  }
+  armTabId='';armDel=false
+  if(Array.isArray(victim.attachments))deleteStoredMedia(victim.attachments)
+  state.notes.splice(idx,1)
+  if(state.activeId===targetId){
+   state.activeId=state.notes[Math.max(0,idx-1)].id
+  }
+  saveLocal();renderTabs();renderSheet(true)
+  showToast(t('Лист удалён','Sheet deleted'))
+ }
+
  function renderTabs(){
   npTabsBar.replaceChildren()
   const q=searchQ.trim().toLowerCase()
   for(const n of state.notes){
-   const b=mk('button','np-tab'+(n.id===state.activeId?' active':''),npTabsBar)
-   b.type='button'
+   const b=mk('div','np-tab'+(n.id===state.activeId?' active':''),npTabsBar)
+   b.setAttribute('role','tab')
+   b.tabIndex=0
    b.style.setProperty('--tab-col',n.color||COLORS[0])
-   b.textContent=(n.title||'').trim()||t('Без названия','Untitled')
-   b.title=b.textContent
+   const labelTxt=(n.title||'').trim()||t('Без названия','Untitled')
+   b.title=labelTxt
+   const lbl=mk('span','np-tab-lbl',b)
+   lbl.textContent=labelTxt
+   const xBtn=mk('button','np-tab-x'+(armTabId===n.id?' armed':''),b)
+   xBtn.type='button'
+   xBtn.textContent='×'
+   xBtn.title=state.notes.length<=1?t('Очистить лист','Clear sheet'):t('Закрыть лист','Close sheet')
+   xBtn.onclick=e=>{
+    e.stopPropagation()
+    deleteOrClearSheet(n.id)
+   }
    if(q){
     const hay=(n.title+'\n'+n.body+'\n'+n.todos.map(x=>x.text).join('\n')+'\n'+n.clips.map(x=>x.title+' '+x.url).join('\n')).toLowerCase()
     if(hay.includes(q))b.classList.add('match')
@@ -317,10 +360,13 @@
    b.onclick=()=>{
     if(state.activeId===n.id)return
     state.activeId=n.id
-    armDel=false
+    armDel=false;armTabId=''
     saveLocal()
     renderSheet(true)
     renderTabs()
+   }
+   b.onauxclick=e=>{
+    if(e.button===1){e.preventDefault();deleteOrClearSheet(n.id)}
    }
   }
   const add=mk('button','np-tab-add',npTabsBar)
@@ -333,7 +379,7 @@
    const fresh={id:makeId(),title:'',body:'',color:col,createdAt:now,updatedAt:now,todos:[],clips:[],attachments:[]}
    state.notes.push(fresh)
    state.activeId=fresh.id
-   armDel=false
+   armDel=false;armTabId=''
    saveLocal()
    renderTabs()
    renderSheet(true)
@@ -443,16 +489,100 @@
  document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseActiveMedia()})
  window.addEventListener('pagehide',releaseActiveMedia)
 
- function renderInlineLinks(note){
-  npInlineLinks.replaceChildren()
-  const urls=extractUrlsFromText(note.body||'')
-  if(!urls.length)return
-  for(const item of urls){
-   const b=mk('button','np-link-chip',npInlineLinks)
-   b.type='button'
-   b.title=item.href
-   b.textContent='🔗 '+item.label
-   b.onclick=()=>send({op:'notes-open',url:item.href})
+ function getBodyText(){
+  // Extract plain text preserving newlines cleanly across contenteditable nodes
+  let out=''
+  const walk=(node,isRoot)=>{
+   if(node.nodeType===3){out+=node.nodeValue;return}
+   if(node.nodeType!==1)return
+   const tag=node.tagName
+   if(tag==='BR'){out+='\n';return}
+   const isBlock=!isRoot&&(tag==='DIV'||tag==='P')
+   if(isBlock&&out.length&&!out.endsWith('\n'))out+='\n'
+   for(const ch of node.childNodes)walk(ch,false)
+  }
+  walk(npBody,true)
+  return out.replace(/\r\n/g,'\n').replace(/\u00a0/g,' ')
+ }
+
+ function getCaretCharOffset(){
+  const sel=window.getSelection()
+  if(!sel||!sel.rangeCount||!npBody.contains(sel.anchorNode))return -1
+  const r=sel.getRangeAt(0).cloneRange()
+  r.selectNodeContents(npBody)
+  r.setEnd(sel.anchorNode,sel.anchorOffset)
+  const frag=r.cloneContents()
+  const tmp=document.createElement('div')
+  tmp.appendChild(frag)
+  let s=''
+  const w=(n,root)=>{
+   if(n.nodeType===3){s+=n.nodeValue;return}
+   if(n.nodeType!==1)return
+   if(n.tagName==='BR'){s+='\n';return}
+   if(!root&&(n.tagName==='DIV'||n.tagName==='P')&&s.length&&!s.endsWith('\n'))s+='\n'
+   for(const c of n.childNodes)w(c,false)
+  }
+  w(tmp,true)
+  return s.length
+ }
+
+ function setCaretCharOffset(target){
+  if(target<0)return
+  let left=target
+  const sel=window.getSelection()
+  if(!sel)return
+  const range=document.createRange()
+  let placed=false
+  const walk=node=>{
+   if(placed)return
+   if(node.nodeType===3){
+    const len=node.nodeValue.length
+    if(left<=len){range.setStart(node,left);range.collapse(true);placed=true}
+    else left-=len
+    return
+   }
+   if(node.nodeType===1&&node.tagName==='BR'){
+    if(left<=1){range.setStartAfter(node);range.collapse(true);placed=true}
+    else left-=1
+    return
+   }
+   for(const c of node.childNodes){walk(c);if(placed)return}
+  }
+  walk(npBody)
+  if(!placed){range.selectNodeContents(npBody);range.collapse(false)}
+  sel.removeAllRanges()
+  sel.addRange(range)
+ }
+
+ // Render note body with real clickable links directly inline (zero innerHTML, 100% CSP safe)
+ function renderBodyWithLinks(text,restoreCaret){
+  const str=String(text||'')
+  const frag=document.createDocumentFragment()
+  if(str){
+   URL_RE.lastIndex=0
+   let last=0,m
+   while((m=URL_RE.exec(str))!==null){
+    if(m.index>last)frag.appendChild(document.createTextNode(str.slice(last,m.index)))
+    const parsed=normalizeInlineHref(m[0])
+    if(parsed){
+     const a=document.createElement('a')
+     a.className='np-inline-a'
+     a.href=parsed.href
+     a.dataset.href=parsed.href
+     a.title=t('Открыть: ','Open: ')+parsed.href
+     a.textContent=parsed.raw
+     frag.appendChild(a)
+     if(parsed.trail)frag.appendChild(document.createTextNode(parsed.trail))
+    }else{
+     frag.appendChild(document.createTextNode(m[0]))
+    }
+    last=m.index+m[0].length
+   }
+   if(last<str.length)frag.appendChild(document.createTextNode(str.slice(last)))
+  }
+  npBody.replaceChildren(frag)
+  if(typeof restoreCaret==='number'&&restoreCaret>=0){
+   setCaretCharOffset(restoreCaret)
   }
  }
 
@@ -563,11 +693,6 @@
   }
  }
 
- function autoGrowBody(){
-  npBody.style.height='auto'
-  npBody.style.height=Math.max(220,npBody.scrollHeight)+'px'
- }
-
  function renderSheet(animate){
   const n=activeNote()
   if(animate){
@@ -579,15 +704,13 @@
   npDot.style.boxShadow='0 0 8px '+(n.color||COLORS[0])
   npDate.textContent=fmtDate(n.createdAt)
   npTitle.value=n.title||''
-  npBody.value=n.body||''
+  renderBodyWithLinks(n.body||'')
   npDelBtn.title=t('Удалить лист','Delete sheet')
   npDelBtn.style.color=''
   renderSwatches(n)
   renderClips(n)
   renderTodos(n)
-  renderInlineLinks(n)
   renderAttachments(n)
-  autoGrowBody()
   updateStats()
  }
 
@@ -611,50 +734,75 @@
   scheduleSave()
   renderTabs()
  }
- npBody.oninput=()=>{
+ npBody.oninput=e=>{
   const n=activeNote()
-  if(/(?:^|\n)-\s*\[\s*\]\s$/.test(npBody.value)){
-   npBody.value=npBody.value.replace(/(?:^|\n)-\s*\[\s*\]\s$/,'')
-   n.body=npBody.value
+  const txt=getBodyText()
+  if(/(?:^|\n)-\s*\[\s*\]\s$/.test(txt)){
+   n.body=txt.replace(/(?:^|\n)-\s*\[\s*\]\s$/,'')
+   renderBodyWithLinks(n.body,n.body.length)
    n.todos.push({text:'',done:false})
    scheduleSave()
    renderTodos(n,n.todos.length-1)
-   autoGrowBody();updateStats()
+   updateStats()
    return
   }
-  n.body=npBody.value
+  n.body=txt
   n.updatedAt=Date.now()
   scheduleSave()
-  autoGrowBody()
-  renderInlineLinks(n)
   updateStats()
+  // Live-linkify inline as soon as user finishes a word/line (space or Enter)
+  const ch=e&&e.data
+  if(ch===' '||e?.inputType==='insertParagraph'||e?.inputType==='insertLineBreak'){
+   const pos=getCaretCharOffset()
+   renderBodyWithLinks(n.body,pos)
+  }
  }
- // Ctrl+Click directly on a URL inside the textarea opens it in a browser tab
- npBody.addEventListener('click',e=>{
-  if(!e.ctrlKey&&!e.metaKey)return
-  const pos=npBody.selectionStart||0
-  const val=npBody.value||''
-  let s=pos,en=pos
-  while(s>0&&!/\s/.test(val[s-1]))s--
-  while(en<val.length&&!/\s/.test(val[en]))en++
-  const token=val.slice(s,en).replace(/[.,;:!?)'"]+$/,'')
-  const found=extractUrlsFromText(token)
-  if(found.length){e.preventDefault();send({op:'notes-open',url:found[0].href})}
+ npBody.addEventListener('blur',()=>{
+  const n=activeNote()
+  const txt=getBodyText()
+  n.body=txt
+  renderBodyWithLinks(txt)
  })
- // Paste screenshots/images directly from clipboard (Ctrl+V) anywhere in Notebook!
+ // Clicking directly on any inline link opens it in a browser tab! (Alt+Click edits link text)
+ npBody.addEventListener('click',e=>{
+  const a=e.target&&e.target.closest?e.target.closest('a.np-inline-a'):null
+  if(a&&!e.altKey){
+   e.preventDefault()
+   e.stopPropagation()
+   const href=a.dataset.href||a.href
+   if(href)send({op:'notes-open',url:href})
+  }
+ })
+ // Paste screenshots/media files OR plain text (zero messy HTML) directly into Notebook!
  document.addEventListener('paste',e=>{
   const items=e.clipboardData?.items
-  if(!items)return
-  const files=[]
-  for(const it of items){
-   if(it.kind==='file'){
-    const f=it.getAsFile()
-    if(f&&/^(image|video|audio)\//i.test(f.type||''))files.push(f)
+  if(items){
+   const files=[]
+   for(const it of items){
+    if(it.kind==='file'){
+     const f=it.getAsFile()
+     if(f&&/^(image|video|audio)\//i.test(f.type||''))files.push(f)
+    }
+   }
+   if(files.length){
+    e.preventDefault()
+    attachFiles(files)
+    return
    }
   }
-  if(files.length){
-   e.preventDefault()
-   attachFiles(files)
+  if(document.activeElement===npBody||npBody.contains(document.activeElement)){
+   const plain=e.clipboardData?.getData('text/plain')
+   if(typeof plain==='string'){
+    e.preventDefault()
+    const pos=getCaretCharOffset()
+    const cur=getBodyText()
+    const insAt=pos>=0?pos:cur.length
+    const next=cur.slice(0,insAt)+plain+cur.slice(insAt)
+    const n=activeNote()
+    n.body=next;n.updatedAt=Date.now()
+    renderBodyWithLinks(next,insAt+plain.length)
+    scheduleSave();updateStats()
+   }
   }
  })
  npAddMedia.onclick=async()=>{
@@ -829,8 +977,8 @@
   }else if(txt){
    n.body=(n.body?(n.body.trimEnd()+'\n\n'):'')+txt
    n.updatedAt=Date.now()
-   npBody.value=n.body
-   scheduleSave();autoGrowBody();renderInlineLinks(n);updateStats()
+   renderBodyWithLinks(n.body)
+   scheduleSave();updateStats()
    showToast(t('Текст добавлен на лист','Text added to sheet'))
   }
  })

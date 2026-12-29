@@ -450,3 +450,29 @@
   - `KRbrowser-Setup-4.3.0-x64.exe` (271.4 MiB, `FileVersion 4.3.0.0`, SHA-256 `021F6FA3E2E3F924902667DF2628E1A51DAE47B67FBA9152B720FE1B30F7BA01`)
   - `KRbrowser-Portable-4.3.0-x64.zip` (327.6 MiB, `FileVersion 4.3.0.0`, SHA-256 `ECB74F68A3F3497F591E7ED41CFD51C624CFCBC01D921FCE0DEC4EA1F81DBBCD`)
   - Подробный технический отчёт и замеры: `KR_DOCK_REPORT.md`.
+
+
+# 4.3.1 — KR Dock Mobile View, Toolbar Toggle & Notebook Inline Links / Мобильный вид KR Dock, кнопка на тулбаре и полировка Блокнота
+
+### English
+- **KR Dock — Per-App Mobile / Desktop View & Zoom (`native/kr_dock.inc`, `native/kr_network.cc`, `native/control_center.js`):**
+  - Added a **`Mob` / `PC`** toggle directly in the KR Dock pane header and right-click menu (saved per app; enabled by default for VK so narrow sidebars load `m.vk.com` cleanly without horizontal scroll). Uses native Chromium `blink::UserAgentOverride` (`Android Mobile` + `Sec-CH-UA-Mobile: ?1`) strictly scoped to the dock app without touching regular tabs.
+  - Added per-app **Zoom** (`75%–150%`, saved per app) via `Ctrl +` / `Ctrl −` / `Ctrl 0` and right-click context menu using isolated `HostZoomMap::SetTemporaryZoomLevel`.
+- **1-Click KR Dock Toolbar Button (`native/dock.cjs` → `toolbar_view.cc`):**
+  - Added a compact **`kDockToLeftIcon`** button right next to the Notebook icon on the left toolbar so a hidden KR Dock can be restored or hidden in 1 click.
+- **KR Notebook Inline Clickable Links & Sheet Close Buttons (`native/kr_notes.js`, `native/kr_notes.css`):**
+  - Removed the duplicate bottom link chip strip — URLs typed or pasted into notes are now styled and clickable **directly inline** inside the note text (`contenteditable` with zero `innerHTML`).
+  - Added a **`×`** close button directly on every sheet tab (plus middle-click): empty sheets close in 1 click; non-empty sheets require a second confirmation click and physically delete their stored media files from `<Profile>\KRNotesMedia\`.
+
+### Русский
+- **KR Dock — адаптивный мобильный вид (`Моб` / `ПК`) и масштаб (`native/kr_dock.inc`, `native/kr_network.cc`, `native/control_center.js`):**
+  - В шапке панели KR Dock и в контекстном меню ПКМ добавлен переключатель **`Моб` / `ПК`** отдельно для каждого приложения (с запоминанием; для ВКонтакте включён по умолчанию — сразу открывается компактная мобильная версия без обрезания и горизонтального скролла). Использует нативный `UserAgentOverride` + `Sec-CH-UA-Mobile: ?1` только внутри панели, не затрагивая обычные вкладки.
+  - Добавлено независимое масштабирование (`75%–150%`) через `Ctrl +` / `Ctrl −` / `Ctrl 0` и контекстное меню ПКМ (`SetTemporaryZoomLevel`).
+- **Кнопка KR Dock на панели инструментов (`native/dock.cjs` → `toolbar_view.cc`):**
+  - Рядом со значком Блокнота добавлена компактная иконка боковой панели (`kDockToLeftIcon`) — позволяет прятать и возвращать KR Dock в 1 клик.
+- **KR Блокнот — кликабельные ссылки прямо в тексте и крестик `×` на вкладках (`native/kr_notes.js`, `native/kr_notes.css`):**
+  - Убран дублирующий блок ссылок снизу — теперь ссылки кликабельны **прямо в той же строчке текста**, где написаны.
+  - На каждой вкладке-листе появился крестик **`×`** (и закрытие средней кнопкой мыши): пустой лист закрывается сразу в 1 клик, заполненный — по повторному клику с физическим удалением его файлов с диска.
+- **Релизные артефакты (`dist/`):**
+  - `KRbrowser-Setup-4.3.1-x64.exe` (271.4 MiB, `FileVersion 4.3.1.0`, SHA-256 `CC66F7A26CBE6C9728AFD4514535D118AA15156FBB8E0689F132E2066D9924EF`)
+  - `KRbrowser-Portable-4.3.1-x64.zip` (327.6 MiB, `FileVersion 4.3.1.0`, SHA-256 `F7469348D69A0069F519BC6DFA0ADC2FD112F3C1374D14349032AAE90A6E7A4E`)

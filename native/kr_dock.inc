@@ -40,14 +40,19 @@
 #include "components/permissions/permission_request_manager.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
+#include "content/public/browser/host_zoom_map.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
+#include "third_party/blink/public/common/page/page_zoom.h"
+#include "third_party/blink/public/common/user_agent/user_agent_metadata.h"
 #include "third_party/skia/include/core/SkPath.h"
 #include "ui/base/cursor/cursor.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
@@ -103,17 +108,18 @@ struct PresetApp {
   const char* accent;
   const char* glyph;
   int width;
+  bool mobile_default;
 };
 
 constexpr std::array<PresetApp, 8> kPresets = {{
-    {"tg", "Telegram Web", "Telegram Web", "https://web.telegram.org/a/", "#2AABEE", "TG", 460},
-    {"wa", "WhatsApp Web", "WhatsApp Web", "https://web.whatsapp.com/", "#25D366", "WA", 460},
-    {"vk", "ВКонтакте", "VK", "https://vk.com/", "#0077FF", "VK", 480},
-    {"dc", "Discord", "Discord", "https://discord.com/app", "#5865F2", "DC", 520},
-    {"gpt", "ChatGPT", "ChatGPT", "https://chatgpt.com/", "#10A37F", "AI", 500},
-    {"gem", "Google Gemini", "Google Gemini", "https://gemini.google.com/", "#4285F4", "G", 500},
-    {"gmail", "Gmail", "Gmail", "https://mail.google.com/", "#EA4335", "M", 540},
-    {"ymail", "Яндекс Почта", "Yandex Mail", "https://mail.yandex.ru/", "#FFCC00", "Я", 540},
+    {"tg", "Telegram Web", "Telegram Web", "https://web.telegram.org/a/", "#2AABEE", "TG", 460, false},
+    {"wa", "WhatsApp Web", "WhatsApp Web", "https://web.whatsapp.com/", "#25D366", "WA", 460, false},
+    {"vk", "ВКонтакте", "VK", "https://vk.com/", "#0077FF", "VK", 440, true},
+    {"dc", "Discord", "Discord", "https://discord.com/app", "#5865F2", "DC", 520, false},
+    {"gpt", "ChatGPT", "ChatGPT", "https://chatgpt.com/", "#10A37F", "AI", 500, false},
+    {"gem", "Google Gemini", "Google Gemini", "https://gemini.google.com/", "#4285F4", "G", 500, false},
+    {"gmail", "Gmail", "Gmail", "https://mail.google.com/", "#EA4335", "M", 500, false},
+    {"ymail", "Яндекс Почта", "Yandex Mail", "https://mail.yandex.ru/", "#FFCC00", "Я", 500, false},
 }};
 
 struct DockAppConfig {
@@ -125,7 +131,31 @@ struct DockAppConfig {
   std::string mode;           // "active" | "eco" | "unload"
   std::string notifications;  // "ask" | "allow" | "block"
   int width = kDefaultPaneWidth;
+  bool mobile = false;
+  int zoom = 100;  // 75..150 %
 };
+
+blink::UserAgentOverride MakeMobileUaOverride() {
+  blink::UserAgentOverride ua;
+  ua.ua_string_override =
+      "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36";
+  blink::UserAgentMetadata meta;
+  meta.brand_version_list = {{"Chromium", "159"}, {"Not(A:Brand", "24"}};
+  meta.brand_full_version_list = {{"Chromium", "159.0.8154.107"},
+                                  {"Not(A:Brand", "24.0.0.0"}};
+  meta.full_version = "159.0.8154.107";
+  meta.platform = "Android";
+  meta.platform_version = "14.0.0";
+  meta.architecture = "";
+  meta.model = "Pixel 8";
+  meta.mobile = true;
+  meta.bitness = "";
+  meta.wow64 = false;
+  meta.form_factors = {blink::kMobileFormFactor};
+  ua.ua_metadata_override = std::move(meta);
+  return ua;
+}
 
 bool IsRuLocale() {
   return base::i18n::GetConfiguredLocale().starts_with("ru");
@@ -217,6 +247,8 @@ std::vector<DockAppConfig> ReadAppsFromPrefs(PrefService* prefs) {
         d->FindString("notifications") ? *d->FindString("notifications") : "ask";
     cfg.width = std::clamp(d->FindInt("width").value_or(kDefaultPaneWidth),
                            kMinPaneWidth, kMaxPaneWidth);
+    cfg.mobile = d->FindBool("mobile").value_or(cfg.id == "vk");
+    cfg.zoom = std::clamp(d->FindInt("zoom").value_or(100), 75, 150);
     out.push_back(std::move(cfg));
   }
   return out;
@@ -236,6 +268,8 @@ void WriteAppsToPrefs(PrefService* prefs,
     d.Set("mode", a.mode);
     d.Set("notifications", a.notifications);
     d.Set("width", std::clamp(a.width, kMinPaneWidth, kMaxPaneWidth));
+    d.Set("mobile", a.mobile);
+    d.Set("zoom", std::clamp(a.zoom, 75, 150));
     list.Append(std::move(d));
   }
   prefs->SetList(kPrefApps, std::move(list));
@@ -288,6 +322,9 @@ class KrDockAppHost final : public content::WebContentsDelegate,
   }
 
   content::WebContents* EnsureLoaded();
+  void ApplyMobileUa(bool reload_now);
+  void ApplyZoom();
+  void SetZoomPercent(int zoom_pct);
   void OnBecameVisible();
   void OnBecameHidden();
   void Reload();
@@ -328,6 +365,7 @@ class KrDockAppHost final : public content::WebContentsDelegate,
   // content::WebContentsObserver:
   void TitleWasSet(content::NavigationEntry* entry) override;
   void OnAudioStateChanged(bool audible) override;
+  void PrimaryPageChanged(content::Page& page) override;
 
   // favicon::FaviconDriverObserver:
   void OnFaviconUpdated(favicon::FaviconDriver* favicon_driver,
@@ -368,6 +406,8 @@ void KrDockAppHost::UpdateConfig(const DockAppConfig& cfg) {
   const bool url_changed = (cfg_.url != cfg.url);
   const bool icon_changed = (cfg_.icon != cfg.icon);
   const bool notif_changed = (cfg_.notifications != cfg.notifications);
+  const bool mobile_changed = (cfg_.mobile != cfg.mobile);
+  const bool zoom_changed = (cfg_.zoom != cfg.zoom);
   cfg_ = cfg;
   if (notif_changed && browser_view_ && browser_view_->GetProfile()) {
     ApplyNotificationSetting(browser_view_->GetProfile(), cfg_.url,
@@ -376,12 +416,21 @@ void KrDockAppHost::UpdateConfig(const DockAppConfig& cfg) {
   if (icon_changed || url_changed) {
     RefreshIcon();
   }
+  if (mobile_changed && web_contents_) {
+    ApplyMobileUa(!url_changed);
+  }
+  if (zoom_changed && web_contents_) {
+    ApplyZoom();
+  }
   if (url_changed && web_contents_) {
     GURL u(cfg_.url);
     if (u.is_valid()) {
-      web_contents_->GetController().LoadURL(
-          u, content::Referrer(), ui::PAGE_TRANSITION_AUTO_BOOKMARK,
-          std::string());
+      content::NavigationController::LoadURLParams lp(u);
+      lp.transition_type = ui::PAGE_TRANSITION_AUTO_BOOKMARK;
+      lp.override_user_agent =
+          cfg_.mobile ? content::NavigationController::UA_OVERRIDE_TRUE
+                      : content::NavigationController::UA_OVERRIDE_FALSE;
+      web_contents_->GetController().LoadURLWithParams(lp);
     }
   }
 }
@@ -451,14 +500,79 @@ content::WebContents* KrDockAppHost::EnsureLoaded() {
     favicon_driver_->AddObserver(this);
   }
 
+  ApplyMobileUa(false);
+
   GURL target(cfg_.url);
   if (target.is_valid()) {
     content::NavigationController::LoadURLParams load_params(target);
     load_params.transition_type = ui::PAGE_TRANSITION_AUTO_BOOKMARK;
+    load_params.override_user_agent =
+        cfg_.mobile ? content::NavigationController::UA_OVERRIDE_TRUE
+                    : content::NavigationController::UA_OVERRIDE_FALSE;
     web_contents_->GetController().LoadURLWithParams(load_params);
   }
+  ApplyZoom();
   if (on_state_changed_) on_state_changed_.Run();
   return web_contents_.get();
+}
+
+void KrDockAppHost::ApplyMobileUa(bool reload_now) {
+  if (!web_contents_) return;
+  if (cfg_.mobile) {
+    web_contents_->SetUserAgentOverride(MakeMobileUaOverride(), false);
+  } else {
+    web_contents_->SetUserAgentOverride(blink::UserAgentOverride(), false);
+  }
+  if (auto* entry = web_contents_->GetController().GetLastCommittedEntry()) {
+    entry->SetIsOverridingUserAgent(cfg_.mobile);
+  }
+  if (reload_now) {
+    const GURL cur = web_contents_->GetLastCommittedURL();
+    // When switching from mobile back to desktop on m.* subdomains (e.g. m.vk.com),
+    // navigate cleanly to the non-mobile host so the desktop layout loads right away.
+    if (!cfg_.mobile && cur.is_valid() && cur.GetHost().starts_with("m.")) {
+      GURL::Replacements rep;
+      std::string desktop_host = cur.GetHost().substr(2);
+      rep.SetHostStr(desktop_host);
+      GURL desktop_url = cur.ReplaceComponents(rep);
+      content::NavigationController::LoadURLParams lp(desktop_url);
+      lp.override_user_agent =
+          content::NavigationController::UA_OVERRIDE_FALSE;
+      web_contents_->GetController().LoadURLWithParams(lp);
+    } else {
+      web_contents_->GetController().Reload(
+          content::ReloadType::NORMAL, /*check_for_repost=*/true);
+    }
+  }
+}
+
+void KrDockAppHost::ApplyZoom() {
+  if (!web_contents_) return;
+  auto* rfh = web_contents_->GetPrimaryMainFrame();
+  if (!rfh) return;
+  auto* zoom_map = content::HostZoomMap::GetForWebContents(web_contents_.get());
+  if (!zoom_map) return;
+  const double level =
+      blink::ZoomFactorToZoomLevel(std::clamp(cfg_.zoom, 75, 150) / 100.0);
+  zoom_map->SetTemporaryZoomLevel(rfh->GetGlobalId(), level);
+}
+
+void KrDockAppHost::SetZoomPercent(int zoom_pct) {
+  const int next = std::clamp(zoom_pct, 75, 150);
+  if (next == cfg_.zoom) return;
+  cfg_.zoom = next;
+  ApplyZoom();
+  if (browser_view_ && browser_view_->GetProfile()) {
+    auto* prefs = browser_view_->GetProfile()->GetPrefs();
+    auto list = ReadAppsFromPrefs(prefs);
+    for (auto& a : list) {
+      if (a.id == cfg_.id) {
+        a.zoom = next;
+        break;
+      }
+    }
+    WriteAppsToPrefs(prefs, list);
+  }
 }
 
 void KrDockAppHost::OnBecameVisible() {
@@ -600,7 +714,30 @@ bool KrDockAppHost::CheckMediaAccessPermission(
 bool KrDockAppHost::HandleKeyboardEvent(
     content::WebContents* source,
     const input::NativeWebKeyboardEvent& event) {
+  if (event.GetType() == blink::WebInputEvent::Type::kRawKeyDown &&
+      (event.GetModifiers() & blink::WebInputEvent::kControlKey) &&
+      !(event.GetModifiers() & blink::WebInputEvent::kAltKey)) {
+    if (event.windows_key_code == ui::VKEY_OEM_PLUS ||
+        event.windows_key_code == ui::VKEY_ADD) {
+      SetZoomPercent(cfg_.zoom + 10);
+      return true;
+    }
+    if (event.windows_key_code == ui::VKEY_OEM_MINUS ||
+        event.windows_key_code == ui::VKEY_SUBTRACT) {
+      SetZoomPercent(cfg_.zoom - 10);
+      return true;
+    }
+    if (event.windows_key_code == ui::VKEY_0 ||
+        event.windows_key_code == ui::VKEY_NUMPAD0) {
+      SetZoomPercent(100);
+      return true;
+    }
+  }
   return false;
+}
+
+void KrDockAppHost::PrimaryPageChanged(content::Page& page) {
+  ApplyZoom();
 }
 
 void KrDockAppHost::TitleWasSet(content::NavigationEntry* entry) {
@@ -907,6 +1044,10 @@ class KrDockView final : public views::View,
     kCmdToggle = 1,
     kCmdReload,
     kCmdOpenTab,
+    kCmdToggleMobile,
+    kCmdZoomIn,
+    kCmdZoomOut,
+    kCmdZoomReset,
     kCmdModeActive,
     kCmdModeEco,
     kCmdModeUnload,
@@ -920,6 +1061,8 @@ class KrDockView final : public views::View,
   void RefreshTileVisuals();
   void UpdateHeader();
   void ToggleApp(const std::string& app_id);
+  void ToggleMobileForApp(const std::string& app_id);
+  void AdjustZoomForApp(const std::string& app_id, int delta_or_reset);
   void OpenAppContextMenu(const std::string& app_id, gfx::Point screen_pt);
   void ReorderApp(const std::string& app_id, int delta);
   void ShowAddAppPopover();
@@ -956,6 +1099,7 @@ class KrDockView final : public views::View,
   raw_ptr<views::Label> pane_title_ = nullptr;
   raw_ptr<views::LabelButton> btn_back_ = nullptr;
   raw_ptr<views::LabelButton> btn_reload_ = nullptr;
+  raw_ptr<views::LabelButton> btn_mobile_ = nullptr;
   raw_ptr<views::LabelButton> btn_popout_ = nullptr;
   raw_ptr<views::LabelButton> btn_overlay_ = nullptr;
   raw_ptr<views::LabelButton> btn_side_ = nullptr;
@@ -1084,6 +1228,18 @@ KrDockView::KrDockView(BrowserView* browser_view)
   pane_title_->SetAutoColorReadabilityEnabled(false);
   pane_title_->SetProperty(views::kMarginsKey, gfx::Insets::VH(0, 6));
   hdr_layout->SetFlexForView(pane_title_, 1);
+
+  btn_mobile_ = pane_header_->AddChildView(mk_hdr_btn(
+      ru ? u"ПК" : u"PC",
+      ru ? u"Переключить мобильный / десктопный вид"
+         : u"Switch Mobile / Desktop view",
+      base::BindRepeating(
+          [](KrDockView* self) {
+            self->ToggleMobileForApp(self->active_app_id_);
+          },
+          base::Unretained(this))));
+  btn_mobile_->SetMinSize(gfx::Size(38, 26));
+  btn_mobile_->SetPreferredSize(gfx::Size(38, 26));
 
   btn_popout_ = pane_header_->AddChildView(mk_hdr_btn(
       u"↗", ru ? u"Открыть в обычной вкладке" : u"Open in regular tab",
@@ -1266,6 +1422,22 @@ void KrDockView::UpdateHeader() {
   if (auto it = hosts_.find(active_app_id_); it != hosts_.end()) {
     pane_title_->SetText(base::UTF8ToUTF16(it->second->config().name));
     if (btn_back_) btn_back_->SetEnabled(it->second->CanGoBack());
+    if (btn_mobile_) {
+      const bool mob = it->second->config().mobile;
+      btn_mobile_->SetText(mob ? (ru ? u"Моб" : u"Mob")
+                               : (ru ? u"ПК" : u"PC"));
+      btn_mobile_->SetEnabledTextColors(
+          mob ? SkColorSetRGB(130, 212, 255) : SkColorSetRGB(186, 206, 224));
+      btn_mobile_->SetBackground(views::CreateRoundedRectBackground(
+          mob ? SkColorSetARGB(46, 91, 182, 245)
+              : SkColorSetARGB(14, 255, 255, 255),
+          8));
+      btn_mobile_->SetTooltipText(
+          mob ? (ru ? u"Мобильный вид (телефон) — нажми для версии ПК"
+                    : u"Mobile view (phone) — click for Desktop")
+              : (ru ? u"Версия для ПК — нажми для мобильного вида"
+                    : u"Desktop view — click for Mobile (phone)"));
+    }
   }
   if (btn_overlay_) {
     btn_overlay_->SetEnabledTextColors(
@@ -1285,6 +1457,27 @@ void KrDockView::ToggleApp(const std::string& app_id) {
   } else {
     OpenApp(app_id);
   }
+}
+
+void KrDockView::ToggleMobileForApp(const std::string& app_id) {
+  if (app_id.empty() || !browser_view_ || !browser_view_->GetProfile()) return;
+  auto* prefs = browser_view_->GetProfile()->GetPrefs();
+  auto list = ReadAppsFromPrefs(prefs);
+  for (auto& a : list) {
+    if (a.id == app_id) {
+      a.mobile = !a.mobile;
+      break;
+    }
+  }
+  WriteAppsToPrefs(prefs, list);
+}
+
+void KrDockView::AdjustZoomForApp(const std::string& app_id, int delta_or_reset) {
+  auto it = hosts_.find(app_id);
+  if (it == hosts_.end()) return;
+  const int cur = it->second->config().zoom;
+  const int next = (delta_or_reset == 0) ? 100 : (cur + delta_or_reset);
+  it->second->SetZoomPercent(next);
 }
 
 void KrDockView::OpenApp(const std::string& app_id) {
@@ -1489,6 +1682,19 @@ void KrDockView::OpenAppContextMenu(const std::string& app_id,
   ctx_menu_model_->AddItem(
       kCmdOpenTab, ru ? u"Открыть в обычной вкладке" : u"Open in regular tab");
   ctx_menu_model_->AddSeparator(ui::NORMAL_SEPARATOR);
+  ctx_menu_model_->AddCheckItem(
+      kCmdToggleMobile,
+      ru ? u"Мобильный вид (под узкую панель)" : u"Mobile view (compact phone)");
+  const int cur_zoom = it->second->config().zoom;
+  ctx_menu_model_->AddItem(
+      kCmdZoomIn, ru ? u"Масштаб + (Ctrl +)" : u"Zoom in (Ctrl +)");
+  ctx_menu_model_->AddItem(
+      kCmdZoomOut, ru ? u"Масштаб − (Ctrl −)" : u"Zoom out (Ctrl −)");
+  ctx_menu_model_->AddItem(
+      kCmdZoomReset,
+      (ru ? u"Масштаб 100% (сейчас " : u"Reset zoom 100% (now ") +
+          base::NumberToString16(cur_zoom) + u"%)");
+  ctx_menu_model_->AddSeparator(ui::NORMAL_SEPARATOR);
   ctx_menu_model_->AddRadioItem(
       kCmdModeActive, ru ? u"Фон: Активный" : u"Background: Active", 1);
   ctx_menu_model_->AddRadioItem(
@@ -1515,6 +1721,7 @@ bool KrDockView::IsCommandIdChecked(int command_id) const {
   auto it = hosts_.find(menu_app_id_);
   if (it == hosts_.end()) return false;
   const std::string& m = it->second->config().mode;
+  if (command_id == kCmdToggleMobile) return it->second->config().mobile;
   if (command_id == kCmdModeActive) return m == "active";
   if (command_id == kCmdModeEco) return m == "eco";
   if (command_id == kCmdModeUnload) return m == "unload";
@@ -1542,6 +1749,18 @@ void KrDockView::ExecuteCommand(int command_id, int event_flags) {
       break;
     case kCmdOpenTab:
       OpenAppInTab(menu_app_id_);
+      break;
+    case kCmdToggleMobile:
+      ToggleMobileForApp(menu_app_id_);
+      break;
+    case kCmdZoomIn:
+      AdjustZoomForApp(menu_app_id_, 10);
+      break;
+    case kCmdZoomOut:
+      AdjustZoomForApp(menu_app_id_, -10);
+      break;
+    case kCmdZoomReset:
+      AdjustZoomForApp(menu_app_id_, 0);
       break;
     case kCmdModeActive:
     case kCmdModeEco:
@@ -1649,6 +1868,8 @@ void KrDockView::ShowAddAppPopover() {
                 cfg.mode = "eco";
                 cfg.notifications = "ask";
                 cfg.width = pr.width;
+                cfg.mobile = pr.mobile_default;
+                cfg.zoom = 100;
                 self->AddPresetOrCustomApp(cfg, true);
               },
               weak_.GetWeakPtr(), j),
@@ -1707,6 +1928,8 @@ void KrDockView::ShowAddAppPopover() {
             cfg.mode = "eco";
             cfg.notifications = "ask";
             cfg.width = kDefaultPaneWidth;
+            cfg.mobile = true;
+            cfg.zoom = 100;
             if (auto* v = self->add_popover_tracker_.view();
                 v && v->GetWidget()) {
               v->GetWidget()->Close();

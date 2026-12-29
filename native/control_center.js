@@ -1090,7 +1090,7 @@
    const DOCK_PRESETS=[
     {id:'tg',ru:'Telegram Web',en:'Telegram Web',url:'https://web.telegram.org/a/',accent:'#2AABEE',width:460},
     {id:'wa',ru:'WhatsApp Web',en:'WhatsApp Web',url:'https://web.whatsapp.com/',accent:'#25D366',width:460},
-    {id:'vk',ru:'ВКонтакте',en:'VK',url:'https://vk.com/',accent:'#0077FF',width:480},
+    {id:'vk',ru:'ВКонтакте',en:'VK',url:'https://vk.com/',accent:'#0077FF',width:440,mobile:true},
     {id:'dc',ru:'Discord',en:'Discord',url:'https://discord.com/app',accent:'#5865F2',width:520},
     {id:'gpt',ru:'ChatGPT',en:'ChatGPT',url:'https://chatgpt.com/',accent:'#10A37F',width:500},
     {id:'gem',ru:'Google Gemini',en:'Google Gemini',url:'https://gemini.google.com/',accent:'#4285F4',width:500},
@@ -1152,7 +1152,7 @@
       await netCall({op:'dock-action',action:'open',id:p.id})
       return
      }
-     const next=[...apps,{id:p.id,name:L(p.ru,p.en),url:p.url,icon:'',accent:p.accent,width:p.width,mode:'eco',notifications:'ask'}]
+     const next=[...apps,{id:p.id,name:L(p.ru,p.en),url:p.url,icon:'',accent:p.accent,width:p.width,mode:'eco',notifications:'ask',mobile:!!p.mobile,zoom:100}]
      await saveDock({enabled:true,apps:next})
     }
    }
@@ -1213,6 +1213,17 @@
      b.type='button';b.onclick=()=>{dockEditApp.mode=mv;render()}
     }
 
+    // Mobile / Desktop view mode selector
+    const rMob=makeEl('div',cEd,'kr-cc-row')
+    const rMobL=makeEl('div',rMob)
+    makeEl('div',rMobL,'kr-cc-row-title',L('Адаптация под ширину панели','Compact view mode'))
+    makeEl('div',rMobL,'kr-cc-row-desc',L('Мобильный вид открывает удобную телефонную версию сайта (идеально для ВК, почты, новостей)','Mobile view loads the phone layout (ideal for VK, email, news)'))
+    const mobBtns=makeEl('div',rMob,'kr-cc-actions')
+    for(const [mv,ml] of [[true,L('Мобильный (телефон)','Mobile (phone)')],[false,L('Обычный (ПК)','Desktop (PC)')]]){
+     const b=makeEl('button',mobBtns,'kr-cc-btn'+(!!dockEditApp.mobile===mv?' primary':''),ml)
+     b.type='button';b.onclick=()=>{dockEditApp.mobile=mv;render()}
+    }
+
     // Notifications permission selector
     const rN=makeEl('div',cEd,'kr-cc-row')
     const rNL=makeEl('div',rN)
@@ -1240,7 +1251,9 @@
       accent:dockEditApp.accent||'#5BB6F5',
       width:Math.max(320,Math.min(900,Number(dockEditApp.width)||440)),
       mode:dockEditApp.mode||'eco',
-      notifications:dockEditApp.notifications||'ask'
+      notifications:dockEditApp.notifications||'ask',
+      mobile:!!dockEditApp.mobile,
+      zoom:Math.max(75,Math.min(150,Number(dockEditApp.zoom)||100))
      }
      const idx=apps.findIndex(a=>a.id===entry.id)
      const next=idx>=0?apps.map((a,i)=>i===idx?entry:a):[...apps,entry]
@@ -1258,7 +1271,7 @@
    const bAddNew=makeEl('button',topActs,'kr-cc-btn primary',L('+ Добавить свой сайт','+ Add custom site'))
    bAddNew.type='button'
    bAddNew.onclick=()=>{
-    dockEditApp={id:'app_'+Date.now(),name:'',url:'',icon:'',accent:'#5BB6F5',width:440,mode:'eco',notifications:'ask'}
+    dockEditApp={id:'app_'+Date.now(),name:'',url:'',icon:'',accent:'#5BB6F5',width:440,mode:'eco',notifications:'ask',mobile:true,zoom:100}
     render()
    }
    if(!apps.length){
@@ -1272,7 +1285,8 @@
      const extra=(rt.audible?L(' · ♪ Звук',' · ♪ Audio'):'')+(rt.unread>0?(' · ('+rt.unread+')'):'')
      makeEl('div',info,'kr-cc-row-title',a.name+badgeTxt+extra)
      const modeLbl=a.mode==='active'?L('Активный','Active'):(a.mode==='unload'?L('Выгрузка','Unload'):L('Экономичный','Eco'))
-     makeEl('div',info,'kr-cc-row-desc',a.url+' · '+a.width+'px · '+modeLbl)
+     const viewLbl=a.mobile?L(' · Моб',' · Mobile'):L(' · ПК',' · PC')
+     makeEl('div',info,'kr-cc-row-desc',a.url+' · '+a.width+'px · '+modeLbl+viewLbl)
      const btns=makeEl('div',row,'kr-cc-actions')
      const bOpen=makeEl('button',btns,'kr-cc-btn',L('Открыть','Open'))
      bOpen.type='button'

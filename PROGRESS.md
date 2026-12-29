@@ -168,3 +168,9 @@ KR4, полировка стартовой страницы по утвержд�
 3. Исправлено **вертикальное выравнивание фавиконок** в капсульных вкладках (`tab.cc`), проверено на 100%, 125% и 150% DPI.
 4. Обновлён **KR Блокнот** (`cryo.cjs`, `kr_network.cc`, `kr_notes.js`, `kr_notes.css`): иконка `kEditSquareIcon`, авто-кликабельные ссылки, локальные вложения (фото, скриншоты `Ctrl+V`, видео/аудио по клику) в `<Profile>\KRNotesMedia\` с физическим `base::DeleteFile` при удалении из блокнота.
 5. Ветка `feature/kr-dock` объединена в `main`, собраны и проверены релизные артефакты `KRbrowser-Setup-4.3.0-x64.exe` (271.4 MiB, MSI audit 280 файлов PASS), `KRbrowser-Portable-4.3.0-x64.zip` (327.6 MiB), `SHA256.txt` и подписанный `update-manifest.json` (`KRUPDATE1` + `KRSETUP1`), составлен `KR_DOCK_REPORT.md`, обновлён двуязычный `README.md` и опубликован GitHub Release `v4.3.0` (`Latest`).
+
+## 4.3.1 · Мобильный вид и масштаб KR Dock, кнопка тулбара и полировка Блокнота (29 декабря 2026)
+
+1. В KR Dock добавлены per-app переключатель **`Моб` / `ПК`** в шапке панели и ПКМ (`blink::UserAgentOverride` + `Sec-CH-UA-Mobile: ?1`, по умолчанию для ВК), per-app масштаб `75–150%` (`Ctrl +`/`−`/`0` через `SetTemporaryZoomLevel`) и компактная кнопка `kDockToLeftIcon` на тулбаре рядом с Блокнотом.
+2. В KR Блокноте убран нижний дубль ссылок (ссылки стали кликабельными прямо в тексте) и добавлен крестик `×` (и средняя кнопка мыши) прямо на вкладках листов.
+3. Инкрементально пересобраны `browser_view.obj`, `toolbar_view.obj`, `kr_network.obj`, `resources.pak` и `chrome.dll`, пройдены живые тесты `test-431.cjs`, `smoke.cjs`, `liquid-test.cjs` и аудит MSI (280 файлов), опубликованы `v4.3.1` и подписанный `update-manifest.json`.

@@ -1,3 +1,14 @@
+# KRbrowser 4.3.1 · KR Dock Mobile View, Toolbar Toggle & Notebook Inline Links · Актуальный релиз на `main` (29 декабря 2026)
+
+- **KR Dock (`native/kr_dock.inc`, `native/dock.cjs`, `native/kr_network.cc`, `native/control_center.js`):** добавлен переключатель **`Моб` / `ПК`** в шапке панели и ПКМ-меню (нативный `UserAgentOverride` + `Sec-CH-UA-Mobile: ?1`, для ВК включён по умолчанию), независимое масштабирование `75–150%` (`Ctrl +`/`−`/`0` + `HostZoomMap::SetTemporaryZoomLevel`) и кнопка `kDockToLeftIcon` на тулбаре рядом с Блокнотом.
+- **KR Блокнот (`native/kr_notes.js`, `native/kr_notes.css`):** убран нижний дубль ссылок — ссылки кликабельны прямо внутри строки текста (`contenteditable` без `innerHTML`), добавлен крестик `×` (и средняя кнопка) на вкладках-листах (пустой лист закрывается в 1 клик, заполненный — по подтверждению с физическим удалением файлов из `KRNotesMedia\`).
+- **Опубликован GitHub Release `v4.3.1` (`Latest`):**
+  - `dist/KRbrowser-Setup-4.3.1-x64.exe` (271.4 MiB, `SHA-256: CC66F7A26CBE6C9728AFD4514535D118AA15156FBB8E0689F132E2066D9924EF`)
+  - `dist/KRbrowser-Portable-4.3.1-x64.zip` (327.6 MiB, `SHA-256: F7469348D69A0069F519BC6DFA0ADC2FD112F3C1374D14349032AAE90A6E7A4E`)
+  - `dist/SHA256.txt` и `dist/update-manifest.json` (`KRUPDATE1=true`, `KRSETUP1=true`).
+
+---
+
 # KRbrowser 4.3.0 · KR Dock · Актуальный релиз на `main` (29 декабря 2026)
 
 - **Ветка `feature/kr-dock` объединена в `main`, опубликован GitHub Release `v4.3.0` (`Latest`) в `xKubikRubikx/KRbrowser` с 4 файлами:**
