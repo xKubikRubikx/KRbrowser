@@ -404,3 +404,16 @@ KR4. Изолированные прогоны work/kr4-final.cjs и work/kr4qa.
   - Полноэкранный режим видео из 420 px боковой панели KR Dock → `{ fs: true, w: 1920, h: 1080 }`, выход из полного экрана → `{ fs: false, w: 420, h: 637 }` — PASS.
   - Подключение `KrTranslate`, `KrMedia` и `KrDlp` в KR Dock — PASS.
 - `node native/smoke.cjs` — PASS; MSI audit (`280` файлов, user-scope, 2 ярлыка без временного `Icon="KR.ico"`) — PASS; `native/verify-versions.ps1` (`VERSION=4.3.4`, `Launcher=4.3.4.0`, `Setup=4.3.4.0`, `Manifest=4.3.4`, `ECDSA=PASS`) — PASS.
+
+## 4.3.5 · Split View In-Pane Video Fullscreen & Unified 8-Step Release Check (29.12.2026)
+
+- Полный предрелизный прогон `powershell.exe -NoProfile -ExecutionPolicy Bypass -File native/release-check.ps1` — **`ALL_RELEASE_CHECKS_PASS` (8/8)**:
+  - `[1/8]` `node native/assemble.cjs --test`: 161 файл, воспроизводимая реконструкция и 0 расхождений — PASS.
+  - `[2/8]` `native/verify-versions.ps1`: `VERSION=4.3.5`, `Launcher=4.3.5.0`, `Setup=4.3.5.0`, `Manifest=4.3.5`, `ECDSA=PASS` (`KRUPDATE1=true`, `KRSETUP1=true`) — PASS.
+  - `[3/8]` `node native/smoke.cjs`: запуск и сохранение табло — PASS.
+  - `[4/8]` `node native/liquid-test.cjs`: RU + EN, 15 разделов, 1280 & 425 px, миры и акценты — PASS.
+  - `[5/8]` `node native/notes-storage-test.cjs`: 4/4 (миграция IDB + дисковый бэкап, заполненный `localStorage`, `QuotaExceededError` в IDB + баннер + экспорт + повтор, многооконный merge с копией конфликта) — PASS.
+  - `[6/8]` `node native/dock-integration-test.cjs`: 5/5 (XFO:DENY + счётчик непрочитанных `17`, Умная раскладка `"ghbdtn " → "привет "`, полномониторный фулскрин видео `420px → 1920×1080 → 420px`, 5× цикл памяти `-74 МБ`, Media Studio + Crash Recovery) — PASS.
+  - `[7/8]` `node native/split-fullscreen-test.cjs`: правая половина `585×657` в FS при видимой левой `585`, выход по реальному `Esc` → `boxW=300`, левая половина в 1 клик `585×592` при видимой правой, выход по `Esc` → `boxW=300`, `hits={left:1, right:1}` (0 перезагрузок) — PASS.
+  - `[8/8]` `node native/upgrade-test.cjs`: изолированное подписанное обновление `4.3.4 → 4.3.5` (ECDSA P-256 + SHA-256, `Data` сохранён, `KRbrowser.exe=4.3.5.0`, `Setup.exe=4.3.5.0`) — PASS.
+- MSI audit (`280` файлов, user-scope, 2 ярлыка) — PASS.

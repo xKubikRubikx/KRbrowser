@@ -62,6 +62,40 @@ edit('chrome/browser/ui/views/frame/browser_view.cc', [
       !GetProfile()->IsChild()) {
     AddChildView(kr_dock::CreateDockView(this));
   }`
+  ],
+  [
+    `  if ((event.GetType() != blink::WebInputEvent::Type::kRawKeyDown) &&
+      (event.GetType() != blink::WebInputEvent::Type::kKeyUp)) {
+    return content::KeyboardEventProcessingResult::NOT_HANDLED;
+  }`,
+    `  constexpr int kKrEscModMask = blink::WebInputEvent::kShiftKey |
+                                blink::WebInputEvent::kControlKey |
+                                blink::WebInputEvent::kAltKey |
+                                blink::WebInputEvent::kMetaKey;
+  if ((event.GetType() == blink::WebInputEvent::Type::kRawKeyDown ||
+       event.GetType() == blink::WebInputEvent::Type::kKeyDown) &&
+      event.windows_key_code == ui::VKEY_ESCAPE &&
+      (event.GetModifiers() & kKrEscModMask) == 0) {
+    if (auto* eam = ExclusiveAccessManager::From(browser_);
+        eam && eam->fullscreen_controller()) {
+      auto* fc = eam->fullscreen_controller();
+      bool exited_any = false;
+      for (auto* wv : GetAllVisibleContentsWebViews()) {
+        if (auto* wc = wv ? wv->web_contents() : nullptr;
+            wc && fc->IsFullscreenWithinTab(wc)) {
+          wc->ExitFullscreen(/*will_cause_resize=*/false);
+          exited_any = true;
+        }
+      }
+      if (exited_any) {
+        return content::KeyboardEventProcessingResult::HANDLED;
+      }
+    }
+  }
+  if ((event.GetType() != blink::WebInputEvent::Type::kRawKeyDown) &&
+      (event.GetType() != blink::WebInputEvent::Type::kKeyUp)) {
+    return content::KeyboardEventProcessingResult::NOT_HANDLED;
+  }`
   ]
 ]);
 
@@ -78,7 +112,9 @@ edit('chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc', 
     const auto m = kr_dock::GetDockLayoutMetrics(views().browser_view);
     if (m.fullscreen) {
       layout.AddChild(kr_dock, gfx::Rect(views().browser_view->size()), true);
-    } else if (m.visible && m.rail_width > 0) {
+    } else if (m.visible && m.rail_width > 0 &&
+               !(views().browser_view->GetWidget() &&
+                 views().browser_view->GetWidget()->IsFullscreen())) {
       const int avail_w = params.visual_client_area.width();
       const int clamped_total =
           std::min(m.total_width, std::max(m.rail_width, avail_w - 280));
@@ -140,6 +176,65 @@ edit('chrome/browser/ui/views/frame/app_menu_button.cc', [
     }
   }
   return views::BubbleAnchor(parent() ? parent() : this);`
+  ]
+]);
+
+// 5d. Split View video fullscreen stays cleanly inside its own split pane
+// (FullscreenWithinTab / kPseudoContent): never collapses Split View, never
+// detaches/swaps WebContents or triggers page reload, works on both split
+// halves in 1 click, and exits cleanly on Esc.
+edit('chrome/browser/ui/exclusive_access/fullscreen_controller.cc', [
+  [
+    '#include "chrome/browser/ui/browser_command_controller.h"',
+    `#include "chrome/browser/ui/browser_command_controller.h"
+#include "components/tabs/public/tab_interface.h"`
+  ],
+  [
+    `  if (web_contents != exclusive_access_manager()
+                          ->context()
+                          ->GetWebContentsForExclusiveAccess()) {
+    return false;
+  }`,
+    `  WebContents* const active_wc = exclusive_access_manager()
+                                     ->context()
+                                     ->GetWebContentsForExclusiveAccess();
+  if (web_contents != active_wc) {
+#if !BUILDFLAG(IS_ANDROID)
+    auto* req_tab = tabs::TabInterface::MaybeGetFromContents(web_contents);
+    auto* act_tab =
+        active_wc ? tabs::TabInterface::MaybeGetFromContents(active_wc)
+                  : nullptr;
+    if (!req_tab || !act_tab || !req_tab->IsSplit() ||
+        req_tab->GetSplit() != act_tab->GetSplit()) {
+      return false;
+    }
+#else
+    return false;
+#endif
+  }`
+  ],
+  [
+    `  if (enter_fullscreen) {
+    if (web_contents->IsBeingVisiblyCaptured()) {`,
+    `  if (enter_fullscreen) {
+    bool in_split = false;
+#if !BUILDFLAG(IS_ANDROID)
+    if (auto* tab = tabs::TabInterface::MaybeGetFromContents(web_contents)) {
+      in_split = tab->IsSplit();
+    }
+#endif
+    if (web_contents->IsBeingVisiblyCaptured() || in_split) {`
+  ],
+  [
+    `  if (IsFullscreenWithinTab(active_web_contents)) {
+    active_web_contents->ExitFullscreen(
+        /* will_cause_resize */ IsFullscreenCausedByTab());
+    return true;
+  }`,
+    `  if (IsFullscreenWithinTab(active_web_contents)) {
+    active_web_contents->ExitFullscreen(/* will_cause_resize */ false);
+    return true;
+  }`
   ]
 ]);
 

@@ -562,3 +562,29 @@
 - **Релизные артефакты (`dist/`):**
   - `KRbrowser-Setup-4.3.4-x64.exe` (271.4 MiB, `FileVersion 4.3.4.0`, SHA-256 `EEE55487B5B8FFBC5928F96A5605A36CB83B5B0A0D8A744542D6EC0D0BE930A1`)
   - `KRbrowser-Portable-4.3.4-x64.zip` (327.6 MiB, `FileVersion 4.3.4.0`, SHA-256 `957AB3E12035BFF350D4E7F1EB247ED5169462F0E0D47312F963E317CFEFE10B`)
+
+
+# 4.3.5 — Split View In-Pane Video Fullscreen & Pre-Release Test Suite / Полноэкранное видео внутри половины Split View
+
+### English
+- **Split View In-Pane Video Fullscreen (`native/dock.cjs` → `fullscreen_controller.cc`, `browser_view.cc`; `native/files.json` = 161 files):**
+  - Entering fullscreen on a video inside either half of Split View now expands cleanly **within its own split pane** (`FullscreenWithinTab` / `kPseudoContent`) instead of collapsing Split View, swapping `WebContents`, or triggering a page reload.
+  - Both left and right split halves enter in-pane fullscreen directly in 1 click while keeping the neighboring half visible and untouched.
+  - Pressing **`Esc`** exits Split View fullscreen cleanly on either pane (including inactive panes and with NumLock/CapsLock enabled) without reloading.
+- **KR Dock Rail Auto-Hide in Regular OS Fullscreen (`native/dock.cjs` → `browser_view_tabbed_layout_impl.cc`):**
+  - Automatically hides the 48 px KR Dock rail when a normal non-split tab enters full-monitor OS video fullscreen.
+- **Tracked Pre-Release Verification Suite (`native/release-check.ps1`, `native/split-fullscreen-test.cjs`, `native/dock-integration-test.cjs`, `native/notes-storage-test.cjs`, `native/upgrade-test.cjs`):**
+  - Consolidated all pre-release verification scripts into tracked `native/` with an 8-step automated runner (`release-check.ps1`).
+
+### Русский
+- **Полноэкранное видео внутри своей половины Split View (`native/dock.cjs` → `fullscreen_controller.cc`, `browser_view.cc`; `native/files.json` = 161 файл):**
+  - Нажатие полного экрана на видео в Split View теперь аккуратно разворачивает плеер **строго внутри своей половины экрана** (`FullscreenWithinTab` / `kPseudoContent`) — без закрытия Split View, без скрытия соседней половины и без перезагрузки страницы.
+  - Работает с первого клика и в левой, и в правой половине сплита; соседний сайт остаётся видимым и не трогается.
+  - Клавиша **`Esc`** мгновенно выходит из полного экрана в любой половине (включая неактивную половину и включённый NumLock/CapsLock) без перезагрузки.
+- **Скрытие рельсы KR Dock в обычном полном экране (`native/dock.cjs` → `browser_view_tabbed_layout_impl.cc`):**
+  - При разворачивании видео на весь монитор из обычной (не-сплит) вкладки 48-пиксельная рельса KR Dock автоматически скрывается.
+- **Постоянный набор предрелизных автотестов в Git (`native/release-check.ps1` + `split-fullscreen-test.cjs`, `dock-integration-test.cjs`, `notes-storage-test.cjs`, `upgrade-test.cjs`):**
+  - Все ключевые проверки перенесены из временной `work/` в репозиторий и запускаются одной командой `native/release-check.ps1` (8/8 PASS).
+- **Релизные артефакты (`dist/`):**
+  - `KRbrowser-Setup-4.3.5-x64.exe` (271.4 MiB, `FileVersion 4.3.5.0`, SHA-256 `A9CC1FC48E234042C090B5D482D52BEF47730B40BE8A4E8BFC5D49D990722741`)
+  - `KRbrowser-Portable-4.3.5-x64.zip` (327.6 MiB, `FileVersion 4.3.5.0`, SHA-256 `8AEE4A2DBB446991031DB8B35B58AA1A878ED90A32348AD41E975607DD93262B`)

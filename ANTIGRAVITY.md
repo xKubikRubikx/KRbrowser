@@ -1,4 +1,18 @@
-# KRbrowser 4.3.4 · KR Dock Helpers, True Video Fullscreen & Taskbar Shortcut Fix · Актуальный релиз на `main` (29 декабря 2026)
+# KRbrowser 4.3.5 · Split View In-Pane Video Fullscreen & Tracked Pre-Release Suite · Актуальный релиз на `main` (29 декабря 2026)
+
+- **Split View Fullscreen (`native/dock.cjs` → `fullscreen_controller.cc`, `browser_view.cc`; `native/files.json` = 161 файл):**
+  - Видео в любой половине Split View разворачивается строго **внутри своей половины** (`FullscreenWithinTab` / `kPseudoContent`) без закрытия Split View, без скрытия второй половины и без перезагрузки страницы.
+  - Разрешён прямой 1-клик fullscreen на обеих половинах сплита (`CanEnterFullscreenModeForTab`), выход по **`Esc`** перехватывается в `BrowserView::PreHandleKeyboardEvent` (с маской модификаторов, устойчивой к `NumLock`/`CapsLock`, и для активной, и для неактивной половины) + `HandleUserPressedEscape` с `will_cause_resize = false`.
+- **KR Dock Rail Auto-Hide (`native/dock.cjs` → `browser_view_tabbed_layout_impl.cc`):** 48-пиксельная рельса автоматически скрывается при обычном полноэкранном режиме окна (`IsFullscreen()`).
+- **Предрелизный набор автотестов в Git (`native/release-check.ps1`):** 8/8 проверок PASS (`assemble --test`, `verify-versions.ps1`, `smoke.cjs`, `liquid-test.cjs`, `notes-storage-test.cjs`, `dock-integration-test.cjs`, `split-fullscreen-test.cjs`, `upgrade-test.cjs`).
+- **Опубликован GitHub Release `v4.3.5` (`Latest`):**
+  - `dist/KRbrowser-Setup-4.3.5-x64.exe` (`271.4 MiB`, `FileVersion 4.3.5.0`, `SHA-256: A9CC1FC48E234042C090B5D482D52BEF47730B40BE8A4E8BFC5D49D990722741`)
+  - `dist/KRbrowser-Portable-4.3.5-x64.zip` (`327.6 MiB`, `KRbrowser.exe 4.3.5.0`, `SHA-256: 8AEE4A2DBB446991031DB8B35B58AA1A878ED90A32348AD41E975607DD93262B`)
+  - `dist/SHA256.txt` и `dist/update-manifest.json` (`KRUPDATE1=true`, `KRSETUP1=true`, `VERSION_PARITY_OK`).
+
+---
+
+# KRbrowser 4.3.4 · KR Dock Helpers, True Video Fullscreen & Taskbar Shortcut Fix · Предыдущий релиз на `main` (29 декабря 2026)
 
 - **KR Dock (`native/kr_dock.inc`, `native/kr_dock_layout.h`, `native/dock.cjs`):**
   - Подключены **Умная раскладка**, **перевод выделения** и **Media Hunter** (`KrTranslate`, `KrMedia`, `KrDlp`) через `kr_dock::AttachKrTabHelpers()` при загрузке любого приложения в KR Dock.

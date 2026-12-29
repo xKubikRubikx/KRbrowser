@@ -194,3 +194,10 @@ KR4, полировка стартовой страницы по утвержд�
 1. В KR Dock подключены **Умная раскладка**, **перевод выделения** и **Media Hunter** (`kr_dock::AttachKrTabHelpers`), реализован **настоящий полноэкранный режим на весь монитор** для видео из KR Dock (`EnterFullscreenModeForTab` / `ExitFullscreenModeForTab` + `Esc`) и расширен парсер счётчиков непрочитанных (`Входящие (17) — Gmail`).
 2. В `installer/generate.cjs` убран `Icon="KR.ico"` (кэш MSI больше не ломает закреплённую иконку на панели задач), в `installer/Setup.cs` тихое обновление уважает отсутствие ярлыка на Рабочем столе (`ADDLOCAL=Core`) и обновляет кэш иконок через `SHChangeNotify`.
 3. Инкрементально собрана `4.3.4` (`4 .obj` + `resources.pak` + `chrome.dll`), пройдены живые тесты `test-434-dock.cjs`, `smoke.cjs`, MSI audit (`280` файлов), `verify-versions.ps1` и опубликован GitHub Release `v4.3.4`.
+
+## 4.3.5 · Полноэкранное видео внутри половины Split View и постоянный набор автотестов (29 декабря 2026)
+
+1. В `native/dock.cjs` (`fullscreen_controller.cc`, `browser_view.cc`, `browser_view_tabbed_layout_impl.cc`; `native/files.json` = 161 файл) видео в Split View переведено в `FullscreenWithinTab` (`kPseudoContent`): видео разворачивается строго в пределах своей половины сплита на обеих половинах в 1 клик, соседняя половина остаётся видимой, `0` перезагрузок, `Esc` выходит чисто (устойчиво к NumLock/CapsLock и неактивной половине).
+2. Добавлено скрытие 48 px рельсы KR Dock во время обычного полноэкранного режима окна.
+3. Все предрелизные автотесты перенесены в трекаемую папку `native/` (`notes-storage-test.cjs`, `dock-integration-test.cjs`, `split-fullscreen-test.cjs`, `upgrade-test.cjs`, единый раннер `native/release-check.ps1`).
+4. Инкрементально собрана `4.3.5`, пройдены все 8/8 проверок `native/release-check.ps1` (`ALL_RELEASE_CHECKS_PASS`), MSI audit (`280` файлов), подписан `update-manifest.json` (`KRUPDATE1=true`, `KRSETUP1=true`) и опубликован GitHub Release `v4.3.5`.
