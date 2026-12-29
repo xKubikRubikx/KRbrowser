@@ -1,5 +1,6 @@
 // KRbrowser Control Center (kr://settings) — 14 categories, Singularity Design
 ;(()=>{
+ if(location.hash==='#kr-notes'||location.hash==='#kr-studio'||location.hash==='#kr-vpn-popup')return
  if(location.protocol!=='chrome:'||location.hostname!=='new-tab-page-third-party')return
  const isEn=()=>document.documentElement.lang!=='ru'
  const L=(ru,en)=>isEn()?en:ru

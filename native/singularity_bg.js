@@ -93,6 +93,14 @@
   document.documentElement.classList.add('kr-vpn-popup')
   return
  }
+ if(location.hash==='#kr-notes'){
+  document.documentElement.classList.add('kr-notes-mode')
+  return
+ }
+ if(location.hash==='#kr-studio'){
+  document.documentElement.classList.add('kr-studio-mode')
+  return
+ }
 
  let canvas=null
  function mountCanvas(hidden){

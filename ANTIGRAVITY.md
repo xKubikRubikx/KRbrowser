@@ -1,4 +1,16 @@
-# KRbrowser 4.1.2 · VPN Stability (SOCKS5) & Quick Extensions Toggle · Актуальный релиз на `main` (29 декабря 2026)
+# KRbrowser 4.2.0 · Tactile Paper Notebook & Built-in KR Media Studio · Актуальный релиз на `main` (29 декабря 2026)
+
+- **Тактильный бумажный Блокнот (`native/kr_notes.js`, `native/kr_notes.css`, `native/cryo.cjs`, `native/kr_network.cc`):** кнопка `kNotesIcon` слева на тулбаре после `← → ↻` открывает нативный `SidePanel` (`SidePanelEntryId::kFeed`, без заголовка, слева по умолчанию через `kSidePanelAlignmentOverrides["kFeed"] = false`, ходит по всем вкладкам, `0 МБ` ОЗУ когда закрыт). Тёмная бумага Moleskine + тёплая кремовая бумага, 4 разлиновки, цветные листы-закладки, чеклисты, `📎 Ссылка вкладки` (`notes-tab` / `notes-open`), Drag & Drop, перекидывание влево/вправо (`notes-flip`), поиск (`Ctrl+F`), экспорт `.md`.
+- **Встроенная локальная KR Медиа-студия (`native/kr_studio.h`, `native/kr_studio.js`, `native/kr_studio.css`, `native/cryo_board.js`, `native/independence.cjs`, `native/network.cjs`, `native/webui.cjs`):** кнопка `✂ Медиа` справа от шестерёнки на главной (`🪐 Миры | ⚙ | ✂ Медиа`) и пункт `✂ Медиа-студия` в меню `⋮ KR`. 100% локальная обрезка и конвертация видео/аудио на базе встроенного `Media\ffmpeg.exe` (`+0 МБ` к установщику) с нативным потоковым `WebUIDataSource::SetRequestFilter` (`/kr-studio-media/<token>.<ext>`, `0` открытых локальных TCP-портов, нативный HTTP Range), COM STA `IFileOpenDialog` (`CreateCOMSTATaskRunner`), 200-полосной волной, пресетами `15/30/60s/Full`, быстрым MP4 (`-c copy`), точным MP4, MP3 320k / M4A / WAV, GIF, Fade In/Out, Mute, сжатием для Telegram и `Показать в папке`.
+- **Иконка расширений (`native/cryo.cjs`):** заменена с `kTuneIcon` на классический пазл `vector_icons::kExtensionFilledIcon`.
+- Опубликован GitHub Release `v4.2.0` (`Latest`) в `xKubikRubikx/KRbrowser` с 4 файлами:
+  - `dist/KRbrowser-Setup-4.2.0-x64.exe` (271.4 MiB, `SHA-256: D9E8D778F2D93398348F7E789A004F70AFB5EC40FEF7B51908341752A499C7A4`)
+  - `dist/KRbrowser-Portable-4.2.0-x64.zip` (327.5 MiB, `SHA-256: DC6BBA6DD240A934615A104120B8A6802A20F778587376E9B24910FCAD07DB13`)
+  - `dist/SHA256.txt` и `dist/update-manifest.json` (`KRUPDATE1=true`, `KRSETUP1=true`).
+
+---
+
+# KRbrowser 4.1.2 · VPN Stability (SOCKS5) & Quick Extensions Toggle · Предыдущий релиз (29 декабря 2026)
 
 - **Стабильность встроенного VPN (`native/kr_network.cc`, `vpn/Core.cs`, `vpn/Links.cs`):** переход с `http://127.0.0.1:<port>` на `socks5://127.0.0.1:<port>` (нативный Chromium silent-retry + 0 утечек DNS), локальный `bootstrap_dns` (`type: "local"`) для резолва адреса VPN-сервера (без сбросов ТСПУ на прямом `1.1.1.1:443`), `tcp_keep_alive: "30s"`, `tcp_keep_alive_interval: "10s"`, `connect_timeout: "10s"`, `packet_encoding: "xudp"` для VLESS, `interrupt_exist_connections: false` в `urltest`.
 - **Кнопка быстрого переключения расширений на панели (`native/cryo.cjs` → `toolbar_view.h/cc`):** иконка тумблеров (`vector_icons::kTuneIcon`) перед `VPN` открывает Dark Liquid Matte поповер со всеми включёнными и выключенными расширениями, мгновенными `views::ToggleButton` (без закрытия поповера) и кнопкой `Все расширения…` (`IDC_MANAGE_EXTENSIONS`).

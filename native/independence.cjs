@@ -413,6 +413,28 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
           views::CreateRoundedRectBackground(SkColorSetRGB(24, 38, 54), 16));
     }
 
+    auto* tools_row = list->AddChildView(std::make_unique<views::View>());
+    auto* tlayout = tools_row->SetLayoutManager(std::make_unique<views::BoxLayout>(
+        views::BoxLayout::Orientation::kHorizontal, gfx::Insets(), 6));
+    tlayout->SetDefaultFlex(1);
+    auto* studio_btn = tools_row->AddChildView(std::make_unique<views::LabelButton>(
+        base::BindRepeating(
+            [](base::WeakPtr<ToolbarView> owner) {
+              if (!owner || !owner->kr_widget_) return;
+              auto window = owner->browser_->GetWeakPtr();
+              owner->kr_widget_->Close();
+              if (!window) return;
+              chrome::AddAndReturnTabAt(
+                  window.get(), GURL("chrome://new-tab-page-third-party/#kr-studio"), -1, true);
+            },
+            kr_weak_.GetWeakPtr()),
+        ru ? u"✂ Медиа-студия" : u"✂ Media Studio"));
+    studio_btn->SetMinSize(gfx::Size(120, 34));
+    studio_btn->SetHorizontalAlignment(gfx::ALIGN_CENTER);
+    studio_btn->SetEnabledTextColors(SkColorSetRGB(199, 228, 242));
+    studio_btn->SetBackground(
+        views::CreateRoundedRectBackground(SkColorSetRGB(24, 38, 54), 16));
+
     auto* row = list->AddChildView(std::make_unique<views::View>());`],
  ['      {IDC_OPTIONS, u"Настройки", u"Settings"},',
   `      {IDC_MANAGE_EXTENSIONS, u"Расширения", u"Extensions"},

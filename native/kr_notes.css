@@ -1,0 +1,617 @@
+/* ============================================================================
+   KRbrowser · Tactile Paper Notebook (Side Panel · #kr-notes)
+   Default: Dark Moleskine Paper | Switchable: Warm Cream Paper
+   Rulings: Lined · Dot Grid · Graph Grid · Blank
+   ============================================================================ */
+html.kr-notes-mode,
+html.kr-notes-mode body {
+  margin: 0 !important;
+  padding: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  overflow: hidden !important;
+  background: #141519 !important;
+  color: #EAE5DC !important;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif !important;
+}
+html.kr-notes-mode body > *:not(#krNotesApp) {
+  display: none !important;
+}
+
+#krNotesApp {
+  --np-bg: #16171C;
+  --np-bg-cover: #101115;
+  --np-bg-tab: #1D1F26;
+  --np-bg-tab-act: #16171C;
+  --np-ink: #ECE7DE;
+  --np-ink-soft: #9B978E;
+  --np-ink-faint: rgba(236, 231, 222, 0.34);
+  --np-line: rgba(235, 226, 206, 0.068);
+  --np-dot: rgba(235, 226, 206, 0.17);
+  --np-margin: rgba(216, 169, 90, 0.22);
+  --np-border: rgba(255, 248, 234, 0.085);
+  --np-chip: rgba(255, 248, 234, 0.055);
+  --np-chip-hover: rgba(255, 248, 234, 0.11);
+  --np-spine: linear-gradient(90deg, rgba(0, 0, 0, 0.52) 0%, rgba(0, 0, 0, 0.20) 9px, rgba(255, 248, 230, 0.03) 13px, transparent 26px);
+  --np-accent: #D8A95A;
+  --np-grain-op: 0.042;
+
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--np-bg-cover);
+  color: var(--np-ink);
+  color-scheme: dark;
+  user-select: none;
+  overflow: hidden;
+}
+
+#krNotesApp[data-paper="cream"] {
+  color-scheme: light;
+  --np-bg: #F4EFE4;
+  --np-bg-cover: #E6DEC9;
+  --np-bg-tab: #DDD4BE;
+  --np-bg-tab-act: #F4EFE4;
+  --np-ink: #241F1A;
+  --np-ink-soft: #756B5E;
+  --np-ink-faint: rgba(36, 31, 26, 0.36);
+  --np-line: rgba(96, 82, 62, 0.13);
+  --np-dot: rgba(96, 82, 62, 0.26);
+  --np-margin: rgba(196, 88, 66, 0.30);
+  --np-border: rgba(74, 60, 42, 0.14);
+  --np-chip: rgba(74, 60, 42, 0.065);
+  --np-chip-hover: rgba(74, 60, 42, 0.13);
+  --np-spine: linear-gradient(90deg, rgba(78, 58, 32, 0.22) 0%, rgba(78, 58, 32, 0.08) 10px, rgba(255, 255, 255, 0.35) 14px, transparent 28px);
+  --np-accent: #B8762E;
+  --np-grain-op: 0.055;
+}
+
+/* Top cover bar */
+.np-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 9px 10px 6px 12px;
+  background: var(--np-bg-cover);
+  border-bottom: 1px solid var(--np-border);
+  flex-shrink: 0;
+}
+.np-brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--np-ink);
+  min-width: 0;
+}
+.np-brand-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--np-accent);
+  box-shadow: 0 0 8px var(--np-accent);
+  flex-shrink: 0;
+}
+.np-actions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.np-ico {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--np-ink-soft);
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  font-size: 13px;
+  transition: background .14s ease, color .14s ease, border-color .14s ease;
+}
+.np-ico:hover {
+  background: var(--np-chip-hover);
+  color: var(--np-ink);
+}
+.np-ico.active {
+  background: var(--np-chip-hover);
+  border-color: var(--np-border);
+  color: var(--np-accent);
+}
+.np-ico svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Search drawer */
+.np-search-wrap {
+  padding: 6px 10px;
+  background: var(--np-bg-cover);
+  border-bottom: 1px solid var(--np-border);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.np-search-wrap[hidden] {
+  display: none !important;
+}
+.np-search-wrap input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--np-border);
+  background: var(--np-bg);
+  color: var(--np-ink);
+  padding: 0 10px;
+  font-size: 12.5px;
+  outline: none;
+}
+.np-search-wrap input:focus {
+  border-color: var(--np-accent);
+}
+
+/* Paper bookmark tabs strip (sticky-note tabs sticking out of notebook top) */
+.np-tabs-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 6px 8px 0 10px;
+  background: var(--np-bg-cover);
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-shrink: 0;
+}
+.np-tabs-bar::-webkit-scrollbar { display: none; }
+
+.np-tab {
+  position: relative;
+  appearance: none;
+  border: 1px solid var(--np-border);
+  border-bottom: 0;
+  background: var(--np-bg-tab);
+  color: var(--np-ink-soft);
+  border-radius: 9px 9px 0 0;
+  padding: 6px 11px 6px 13px;
+  font-size: 12px;
+  font-weight: 500;
+  max-width: 132px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background .16s ease, color .16s ease, transform .16s ease;
+}
+.np-tab::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3.5px;
+  background: var(--tab-col, #D8A95A);
+  opacity: 0.72;
+}
+.np-tab:hover {
+  color: var(--np-ink);
+}
+.np-tab.active {
+  background: var(--np-bg-tab-act);
+  color: var(--np-ink);
+  font-weight: 600;
+  padding-top: 7px;
+  z-index: 2;
+  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.16);
+}
+.np-tab.active::before {
+  opacity: 1;
+}
+.np-tab.match {
+  outline: 1.5px solid var(--np-accent);
+  outline-offset: -1px;
+}
+.np-tab-add {
+  appearance: none;
+  border: 1px dashed var(--np-border);
+  border-bottom: 0;
+  background: transparent;
+  color: var(--np-ink-soft);
+  border-radius: 8px 8px 0 0;
+  width: 28px;
+  height: 27px;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.np-tab-add:hover {
+  background: var(--np-chip-hover);
+  color: var(--np-ink);
+}
+
+/* Main Tactile Paper Sheet */
+.np-sheet {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--np-bg);
+  overflow: hidden;
+}
+
+/* Realistic tactile paper fiber grain overlay (pure SVG noise, zero network) */
+.np-sheet::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  opacity: var(--np-grain-op);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
+}
+
+/* Realistic book spine shadow along left edge */
+.np-sheet::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  background: var(--np-spine);
+}
+
+/* Soft page turn animation when switching sheets */
+@keyframes krPageTurn {
+  from { opacity: 0.35; transform: translateX(10px) scale(0.992); }
+  to   { opacity: 1; transform: translateX(0) scale(1); }
+}
+.np-sheet.turning .np-scroll {
+  animation: krPageTurn .20s cubic-bezier(.22, 1, .36, 1);
+}
+
+/* Drag-and-drop highlight when user drags text/link from a website */
+.np-sheet.drop-hot {
+  box-shadow: inset 0 0 0 2px var(--np-accent);
+}
+
+/* Sheet header: notebook date, editable title, tag color dots, delete */
+.np-sheet-head {
+  position: relative;
+  z-index: 2;
+  padding: 12px 14px 8px 34px;
+  border-bottom: 1px solid var(--np-line);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.np-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.np-date {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--np-ink-soft);
+}
+.np-swatches {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.np-dot-btn {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid transparent;
+  padding: 0;
+  cursor: pointer;
+  opacity: 0.55;
+  transition: transform .12s ease, opacity .12s ease;
+}
+.np-dot-btn:hover { opacity: 0.95; transform: scale(1.15); }
+.np-dot-btn.active { opacity: 1; border-color: var(--np-ink); transform: scale(1.15); }
+
+.np-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.np-title {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--np-ink);
+  font-family: "Georgia", "Cambria", "Segoe UI Variable Display", serif;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  padding: 2px 0;
+  user-select: text;
+}
+.np-title::placeholder {
+  color: var(--np-ink-faint);
+}
+
+/* Paper vertical margin line */
+.np-margin-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 26px;
+  width: 1px;
+  background: var(--np-margin);
+  pointer-events: none;
+  z-index: 1;
+}
+#krNotesApp[data-ruling="blank"] .np-margin-line {
+  opacity: 0.35;
+}
+
+/* Scrollable paper body */
+.np-scroll {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  scrollbar-width: thin;
+  scrollbar-color: var(--np-chip-hover) transparent;
+}
+
+/* Attached page clips (links grabbed from active browser tab) */
+.np-clips {
+  padding: 8px 14px 2px 34px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.np-clips:empty {
+  display: none;
+}
+.np-clip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: var(--np-chip);
+  border: 1px solid var(--np-border);
+  font-size: 12px;
+}
+.np-clip-link {
+  flex: 1;
+  min-width: 0;
+  color: var(--np-ink);
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.np-clip-link:hover {
+  color: var(--np-accent);
+  text-decoration: underline;
+}
+.np-clip-host {
+  font-size: 10.5px;
+  color: var(--np-ink-soft);
+  flex-shrink: 0;
+}
+.np-clip-del {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--np-ink-soft);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 3px;
+}
+.np-clip-del:hover { color: #E26B6B; }
+
+/* Interactive paper checklists */
+.np-todos {
+  padding: 6px 14px 2px 34px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.np-todos:empty {
+  display: none;
+}
+.np-todo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+}
+.np-todo input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--np-accent);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.np-todo input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  outline: none;
+  color: var(--np-ink);
+  font-size: 13.5px;
+  line-height: 24px;
+  padding: 0;
+  user-select: text;
+}
+.np-todo input[type="text"]:focus {
+  border-bottom-color: var(--np-margin);
+}
+.np-todo.done input[type="text"] {
+  text-decoration: line-through;
+  color: var(--np-ink-soft);
+  opacity: 0.72;
+}
+.np-todo-del {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--np-ink-soft);
+  opacity: 0;
+  cursor: pointer;
+  font-size: 14px;
+  padding: 0 4px;
+}
+.np-todo:hover .np-todo-del,
+.np-todo:focus-within .np-todo-del { opacity: 0.85; }
+.np-todo-del:hover { color: #E26B6B; opacity: 1; }
+
+/* Ruled Paper Textarea — exact 28px baseline lock with ruling lines! */
+.np-paper-area {
+  flex: 1;
+  min-height: 280px;
+  width: 100%;
+  box-sizing: border-box;
+  border: 0;
+  outline: none;
+  resize: none;
+  background-color: transparent;
+  color: var(--np-ink);
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 14.5px;
+  line-height: 28px;
+  padding: 6px 16px 28px 34px;
+  user-select: text;
+  background-attachment: local;
+}
+.np-paper-area::placeholder {
+  color: var(--np-ink-faint);
+  font-style: italic;
+}
+
+/* Ruling patterns locked to textarea scroll */
+#krNotesApp[data-ruling="lines"] .np-paper-area {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 27px,
+    var(--np-line) 27px,
+    var(--np-line) 28px
+  );
+  background-position: 0 6px;
+}
+#krNotesApp[data-ruling="dots"] .np-paper-area {
+  background-image: radial-gradient(circle, var(--np-dot) 1.05px, transparent 1.1px);
+  background-size: 20px 20px;
+  background-position: 14px 12px;
+}
+#krNotesApp[data-ruling="grid"] .np-paper-area {
+  background-image:
+    linear-gradient(to right, var(--np-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--np-line) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-position: 10px 6px;
+}
+#krNotesApp[data-ruling="blank"] .np-paper-area {
+  background-image: none;
+}
+
+/* Bottom tactile paper toolbar */
+.np-foot {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 10px 9px 12px;
+  background: var(--np-bg-cover);
+  border-top: 1px solid var(--np-border);
+  flex-shrink: 0;
+}
+.np-tools-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.np-pill-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.np-pill {
+  appearance: none;
+  border: 1px solid var(--np-border);
+  background: var(--np-chip);
+  color: var(--np-ink);
+  border-radius: 8px;
+  height: 27px;
+  padding: 0 9px;
+  font-size: 11.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: background .14s ease, border-color .14s ease, color .14s ease;
+}
+.np-pill:hover {
+  background: var(--np-chip-hover);
+  border-color: var(--np-accent);
+}
+.np-pill.accent {
+  border-color: rgba(216, 169, 90, 0.35);
+}
+.np-pill svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.np-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--np-ink-soft);
+  padding: 0 2px;
+}
+.np-toast {
+  color: var(--np-accent);
+  font-weight: 500;
+}

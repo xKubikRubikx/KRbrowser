@@ -1,6 +1,6 @@
 // chrome.send is available only on the KR WebUI controller.
 ;(()=>{
- if(location.protocol!=='chrome:'||location.hostname!=='new-tab-page-third-party'||typeof window.chrome?.send!=='function')return
+ if(location.protocol!=='chrome:'||location.hostname!=='new-tab-page-third-party'||location.hash==='#kr-notes'||location.hash==='#kr-studio'||typeof window.chrome?.send!=='function')return
  const requests=new Map()
  let ticket=0
  window.krNetworkReply=(token,reply)=>{

@@ -1,0 +1,589 @@
+// KRbrowser 4.2 · Tactile Paper Notebook (Persistent Window Side Panel · #kr-notes)
+// 100% Trusted Types CSP compliant (zero innerHTML).
+;(()=>{
+ if(location.hash!=='#kr-notes')return
+ document.documentElement.classList.add('kr-notes-mode')
+ const isEn=document.documentElement.lang==='en'
+ const t=(ru,en)=>isEn?en:ru
+
+ const STORE_KEY='kr-notebook-v1'
+ const COLORS=['#D8A95A','#5BB6F5','#4EC4A8','#D97A54','#9B8DF2']
+ const RULINGS=['lines','dots','grid','blank']
+ const RULING_NAMES={
+  lines:t('Линейка','Lined'),
+  dots:t('Точки','Dots'),
+  grid:t('Клетка','Grid'),
+  blank:t('Чистый','Blank')
+ }
+
+ // Lightweight chrome.send bridge (independent of network.js)
+ const pending=new Map()
+ let seq=700000
+ const prevReply=window.krNetworkReply
+ window.krNetworkReply=(tok,res)=>{
+  const fn=pending.get(tok)
+  if(fn){pending.delete(tok);fn(res);return}
+  if(typeof prevReply==='function')prevReply(tok,res)
+ }
+ function send(cmd){
+  return new Promise(resolve=>{
+   if(typeof window.chrome?.send!=='function')return resolve({ok:false})
+   const id=++seq
+   const timer=setTimeout(()=>{pending.delete(id);resolve({ok:false})},6000)
+   pending.set(id,r=>{clearTimeout(timer);resolve(r||{ok:false})})
+   try{window.chrome.send('krNetwork',[id,cmd])}catch{clearTimeout(timer);pending.delete(id);resolve({ok:false})}
+  })
+ }
+
+ function makeId(){return 'n_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,6)}
+ function fmtDate(ts){
+  try{
+   return new Date(ts||Date.now()).toLocaleDateString(isEn?'en-US':'ru-RU',{
+    weekday:'short',day:'numeric',month:'long'
+   })
+  }catch{return ''}
+ }
+ function defaultState(){
+  const now=Date.now()
+  return {
+   paper:'dark',
+   ruling:'lines',
+   activeId:'welcome',
+   notes:[{
+    id:'welcome',
+    title:t('Быстрые заметки','Quick notes'),
+    body:'',
+    color:COLORS[0],
+    createdAt:now,
+    updatedAt:now,
+    todos:[],
+    clips:[]
+   }]
+  }
+ }
+ function loadState(){
+  try{
+   const raw=localStorage.getItem(STORE_KEY)
+   if(raw){
+    const d=JSON.parse(raw)
+    if(d&&Array.isArray(d.notes)&&d.notes.length){
+     return {
+      paper:d.paper==='cream'?'cream':'dark',
+      ruling:RULINGS.includes(d.ruling)?d.ruling:'lines',
+      activeId:d.notes.some(n=>n.id===d.activeId)?d.activeId:d.notes[0].id,
+      notes:d.notes.map(n=>({
+       id:String(n.id||makeId()),
+       title:String(n.title||''),
+       body:String(n.body||''),
+       color:COLORS.includes(n.color)?n.color:COLORS[0],
+       createdAt:Number(n.createdAt)||Date.now(),
+       updatedAt:Number(n.updatedAt)||Date.now(),
+       todos:Array.isArray(n.todos)?n.todos.map(x=>({text:String(x.text||''),done:!!x.done})):[],
+       clips:Array.isArray(n.clips)?n.clips.filter(x=>x&&x.url).map(x=>({title:String(x.title||x.url),url:String(x.url)})):[]
+      }))
+     }
+    }
+   }
+  }catch{}
+  return defaultState()
+ }
+
+ let state=loadState()
+ let saveTimer=0,toastTimer=0,searchQ='',armDel=false
+
+ function activeNote(){
+  return state.notes.find(n=>n.id===state.activeId)||state.notes[0]
+ }
+ function saveLocal(){
+  try{localStorage.setItem(STORE_KEY,JSON.stringify(state))}catch{}
+ }
+ function scheduleSave(msg){
+  saveLocal()
+  clearTimeout(saveTimer)
+  saveTimer=setTimeout(()=>{
+   saveLocal()
+   if(msg)showToast(msg)
+  },250)
+ }
+
+ // Trusted-Types-safe DOM & SVG builders (zero innerHTML)
+ function mk(tag,cls,parent){
+  const e=document.createElement(tag)
+  if(cls)e.className=cls
+  if(parent)parent.appendChild(e)
+  return e
+ }
+ function mkSvg(shapes){
+  const ns='http://www.w3.org/2000/svg'
+  const s=document.createElementNS(ns,'svg')
+  s.setAttribute('viewBox','0 0 24 24')
+  s.setAttribute('aria-hidden','true')
+  for(const [tag,attrs] of shapes){
+   const n=document.createElementNS(ns,tag)
+   for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v))
+   s.appendChild(n)
+  }
+  return s
+ }
+ const ICON_DEFS={
+  search:[['circle',{cx:11,cy:11,r:7}],['path',{d:'M20 20l-3.5-3.5'}]],
+  moon:[['path',{d:'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z'}]],
+  sun:[['circle',{cx:12,cy:12,r:4}],['path',{d:'M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4l1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4m11.4-11.4l1.4-1.4'}]],
+  flip:[['path',{d:'M7 16l-4-4 4-4m10 8l4-4-4-4M3 12h18'}]],
+  close:[['path',{d:'M18 6L6 18M6 6l12 12'}]],
+  clip:[['path',{d:'M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5'}]],
+  check:[['rect',{x:3,y:5,width:14,height:14,rx:3}],['path',{d:'M7 12l3 3 6-7'}]],
+  copy:[['rect',{x:9,y:9,width:11,height:11,rx:2}],['path',{d:'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'}]],
+  export:[['path',{d:'M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2'}]],
+  trash:[['path',{d:'M3 6h18M8 6V4h8v2m-1 0v14a1 1 0 0 1-1 1H10a1 1 0 0 1-1-1V6'}]]
+ }
+ function icoBtn(iconKey,title,parent){
+  const b=mk('button','np-ico',parent)
+  b.type='button'
+  b.title=title
+  b.setAttribute('aria-label',title)
+  if(iconKey)b.appendChild(mkSvg(ICON_DEFS[iconKey]))
+  return b
+ }
+
+ // Build App DOM
+ const app=mk('div','',null)
+ app.id='krNotesApp'
+ app.dataset.paper=state.paper
+ app.dataset.ruling=state.ruling
+ document.body.prepend(app)
+ document.title=t('Блокнот · KRbrowser','Notebook · KRbrowser')
+
+ const topBar=mk('div','np-top',app)
+ const brand=mk('div','np-brand',topBar)
+ const npDot=mk('span','np-brand-dot',brand)
+ const brandTxt=mk('span','',brand);brandTxt.textContent=t('Блокнот','Notebook')
+ const actions=mk('div','np-actions',topBar)
+ const npSearchBtn=icoBtn('search',t('Поиск по заметкам (Ctrl+F)','Search notes (Ctrl+F)'),actions)
+ const npPaperBtn=icoBtn(null,t('Сменить бумагу: Ночная / Пергамент','Switch paper: Dark / Cream'),actions)
+ const npFlipBtn=icoBtn('flip',t('Перенести блокнот влево / вправо','Move notebook left / right'),actions)
+ const npCloseBtn=icoBtn('close',t('Закрыть блокнот','Close notebook'),actions)
+
+ const npSearchWrap=mk('div','np-search-wrap',app);npSearchWrap.hidden=true
+ const npSearchInput=mk('input','',npSearchWrap)
+ npSearchInput.type='search'
+ npSearchInput.placeholder=t('Найти по всем листам…','Search all sheets…')
+
+ const npTabsBar=mk('div','np-tabs-bar',app)
+
+ const npSheet=mk('div','np-sheet',app)
+ mk('div','np-margin-line',npSheet)
+ const sheetHead=mk('div','np-sheet-head',npSheet)
+ const metaRow=mk('div','np-meta-row',sheetHead)
+ const npDate=mk('span','np-date',metaRow)
+ const npSwatches=mk('div','np-swatches',metaRow)
+ const titleRow=mk('div','np-title-row',sheetHead)
+ const npTitle=mk('input','np-title',titleRow)
+ npTitle.type='text';npTitle.maxLength=80
+ npTitle.placeholder=t('Заголовок листа…','Sheet title…')
+ const npDelBtn=icoBtn('trash',t('Удалить лист','Delete sheet'),titleRow)
+
+ const npScroll=mk('div','np-scroll',npSheet)
+ const npClips=mk('div','np-clips',npScroll)
+ const npTodos=mk('div','np-todos',npScroll)
+ const npBody=mk('textarea','np-paper-area',npScroll)
+ npBody.spellcheck=true
+ npBody.placeholder=t('Пиши здесь… Или перетащи текст / ссылку прямо с сайта.','Write here… Or drag text / link right from any page.')
+
+ const foot=mk('div','np-foot',app)
+ const toolsRow=mk('div','np-tools-row',foot)
+ const grpLeft=mk('div','np-pill-group',toolsRow)
+ const npGrabTab=mk('button','np-pill accent',grpLeft);npGrabTab.type='button'
+ npGrabTab.title=t('Прикрепить ссылку открытой вкладки','Attach active tab link')
+ npGrabTab.appendChild(mkSvg(ICON_DEFS.clip))
+ mk('span','',npGrabTab).textContent=t('Вкладка','Tab link')
+
+ const npAddTodo=mk('button','np-pill',grpLeft);npAddTodo.type='button'
+ npAddTodo.title=t('Добавить пункт списка','Add checklist item')
+ npAddTodo.appendChild(mkSvg(ICON_DEFS.check))
+ mk('span','',npAddTodo).textContent=t('Задача','Task')
+
+ const npRulingBtn=mk('button','np-pill',grpLeft);npRulingBtn.type='button'
+ npRulingBtn.title=t('Разлиновка бумаги','Paper ruling')
+
+ const grpRight=mk('div','np-pill-group',toolsRow)
+ const npCopyBtn=icoBtn('copy',t('Копировать лист','Copy sheet'),grpRight)
+ const npExportBtn=icoBtn('export',t('Скачать .md','Export .md'),grpRight)
+
+ const statusRow=mk('div','np-status-row',foot)
+ const npStats=mk('span','',statusRow)
+ const npToast=mk('span','np-toast',statusRow)
+
+ function showToast(msg){
+  npToast.textContent=msg
+  clearTimeout(toastTimer)
+  toastTimer=setTimeout(()=>{npToast.textContent=''},2200)
+ }
+
+ function updateStats(){
+  const n=activeNote()
+  const txt=(n.body||'').trim()
+  const words=txt?txt.split(/\s+/).length:0
+  const chars=(n.body||'').length
+  const doneCount=n.todos.filter(x=>x.done).length
+  const todoPart=n.todos.length?` · ☑ ${doneCount}/${n.todos.length}`:''
+  npStats.textContent=isEn
+   ? `${words} words · ${chars} chars${todoPart}`
+   : `${words} сл. · ${chars} симв.${todoPart}`
+ }
+
+ function renderTabs(){
+  npTabsBar.replaceChildren()
+  const q=searchQ.trim().toLowerCase()
+  for(const n of state.notes){
+   const b=mk('button','np-tab'+(n.id===state.activeId?' active':''),npTabsBar)
+   b.type='button'
+   b.style.setProperty('--tab-col',n.color||COLORS[0])
+   b.textContent=(n.title||'').trim()||t('Без названия','Untitled')
+   b.title=b.textContent
+   if(q){
+    const hay=(n.title+'\n'+n.body+'\n'+n.todos.map(x=>x.text).join('\n')+'\n'+n.clips.map(x=>x.title+' '+x.url).join('\n')).toLowerCase()
+    if(hay.includes(q))b.classList.add('match')
+   }
+   b.onclick=()=>{
+    if(state.activeId===n.id)return
+    state.activeId=n.id
+    armDel=false
+    saveLocal()
+    renderSheet(true)
+    renderTabs()
+   }
+  }
+  const add=mk('button','np-tab-add',npTabsBar)
+  add.type='button'
+  add.textContent='+'
+  add.title=t('Новый лист','New sheet')
+  add.onclick=()=>{
+   const col=COLORS[state.notes.length%COLORS.length]
+   const now=Date.now()
+   const fresh={id:makeId(),title:'',body:'',color:col,createdAt:now,updatedAt:now,todos:[],clips:[]}
+   state.notes.push(fresh)
+   state.activeId=fresh.id
+   armDel=false
+   saveLocal()
+   renderTabs()
+   renderSheet(true)
+   npTitle.focus()
+   showToast(t('Новый лист','New sheet'))
+  }
+ }
+
+ function renderSwatches(note){
+  npSwatches.replaceChildren()
+  for(const col of COLORS){
+   const b=mk('button','np-dot-btn'+(note.color===col?' active':''),npSwatches)
+   b.type='button'
+   b.style.background=col
+   b.title=t('Цвет закладки','Bookmark color')
+   b.onclick=()=>{
+    note.color=col
+    note.updatedAt=Date.now()
+    scheduleSave()
+    renderSwatches(note)
+    renderTabs()
+    npDot.style.background=col
+    npDot.style.boxShadow='0 0 8px '+col
+   }
+  }
+ }
+
+ function renderClips(note){
+  npClips.replaceChildren()
+  note.clips.forEach((c,idx)=>{
+   const row=mk('div','np-clip',npClips)
+   const a=mk('a','np-clip-link',row)
+   a.textContent='📎 '+(c.title||c.url)
+   a.title=c.url
+   a.href=c.url
+   a.onclick=e=>{
+    e.preventDefault()
+    send({op:'notes-open',url:c.url})
+   }
+   const host=mk('span','np-clip-host',row)
+   try{host.textContent=new URL(c.url).hostname.replace(/^www\./,'')}catch{host.textContent=''}
+   const del=mk('button','np-clip-del',row)
+   del.type='button';del.textContent='×'
+   del.title=t('Убрать ссылку','Remove link')
+   del.onclick=()=>{
+    note.clips.splice(idx,1)
+    note.updatedAt=Date.now()
+    scheduleSave()
+    renderClips(note)
+   }
+  })
+ }
+
+ function renderTodos(note,focusIndex){
+  npTodos.replaceChildren()
+  note.todos.forEach((item,idx)=>{
+   const row=mk('div','np-todo'+(item.done?' done':''),npTodos)
+   const cb=mk('input','',row)
+   cb.type='checkbox';cb.checked=!!item.done
+   cb.onchange=()=>{
+    item.done=cb.checked
+    row.classList.toggle('done',item.done)
+    note.updatedAt=Date.now()
+    scheduleSave()
+    updateStats()
+   }
+   const inp=mk('input','',row)
+   inp.type='text';inp.value=item.text||''
+   inp.placeholder=t('Задача…','Task…')
+   inp.oninput=()=>{
+    item.text=inp.value
+    note.updatedAt=Date.now()
+    scheduleSave()
+   }
+   inp.onkeydown=e=>{
+    if(e.key==='Enter'){
+     e.preventDefault()
+     note.todos.splice(idx+1,0,{text:'',done:false})
+     scheduleSave()
+     renderTodos(note,idx+1)
+     updateStats()
+    }else if(e.key==='Backspace'&&!inp.value){
+     e.preventDefault()
+     note.todos.splice(idx,1)
+     scheduleSave()
+     renderTodos(note,Math.max(0,idx-1))
+     updateStats()
+    }
+   }
+   const del=mk('button','np-todo-del',row)
+   del.type='button';del.textContent='×'
+   del.onclick=()=>{
+    note.todos.splice(idx,1)
+    scheduleSave()
+    renderTodos(note)
+    updateStats()
+   }
+   if(focusIndex===idx)setTimeout(()=>inp.focus(),10)
+  })
+ }
+
+ function autoGrowBody(){
+  npBody.style.height='auto'
+  npBody.style.height=Math.max(280,npBody.scrollHeight)+'px'
+ }
+
+ function renderSheet(animate){
+  const n=activeNote()
+  if(animate){
+   npSheet.classList.remove('turning')
+   void npSheet.offsetWidth
+   npSheet.classList.add('turning')
+  }
+  npDot.style.background=n.color||COLORS[0]
+  npDot.style.boxShadow='0 0 8px '+(n.color||COLORS[0])
+  npDate.textContent=fmtDate(n.createdAt)
+  npTitle.value=n.title||''
+  npBody.value=n.body||''
+  npDelBtn.title=t('Удалить лист','Delete sheet')
+  npDelBtn.style.color=''
+  renderSwatches(n)
+  renderClips(n)
+  renderTodos(n)
+  autoGrowBody()
+  updateStats()
+ }
+
+ function syncPaperUi(){
+  app.dataset.paper=state.paper
+  app.dataset.ruling=state.ruling
+  npPaperBtn.replaceChildren(mkSvg(state.paper==='dark'?ICON_DEFS.sun:ICON_DEFS.moon))
+  const label=state.paper==='dark'
+   ? t('Светлая бумага (Пергамент)','Warm cream paper')
+   : t('Ночная бумага (Молескин)','Dark moleskine paper')
+  npPaperBtn.title=label
+  npPaperBtn.setAttribute('aria-label',label)
+  npRulingBtn.textContent=RULING_NAMES[state.ruling]||RULING_NAMES.lines
+ }
+
+ // Events
+ npTitle.oninput=()=>{
+  const n=activeNote()
+  n.title=npTitle.value
+  n.updatedAt=Date.now()
+  scheduleSave()
+  renderTabs()
+ }
+ npBody.oninput=()=>{
+  const n=activeNote()
+  if(/(?:^|\n)-\s*\[\s*\]\s$/.test(npBody.value)){
+   npBody.value=npBody.value.replace(/(?:^|\n)-\s*\[\s*\]\s$/,'')
+   n.body=npBody.value
+   n.todos.push({text:'',done:false})
+   scheduleSave()
+   renderTodos(n,n.todos.length-1)
+   autoGrowBody();updateStats()
+   return
+  }
+  n.body=npBody.value
+  n.updatedAt=Date.now()
+  scheduleSave()
+  autoGrowBody()
+  updateStats()
+ }
+
+ npPaperBtn.onclick=()=>{
+  state.paper=state.paper==='dark'?'cream':'dark'
+  syncPaperUi();saveLocal()
+  showToast(state.paper==='dark'?t('Ночная бумага','Dark paper'):t('Тёплый пергамент','Warm cream paper'))
+ }
+ npRulingBtn.onclick=()=>{
+  const i=(RULINGS.indexOf(state.ruling)+1)%RULINGS.length
+  state.ruling=RULINGS[i]
+  syncPaperUi();saveLocal()
+ }
+ npFlipBtn.onclick=async()=>{
+  const r=await send({op:'notes-flip'})
+  if(r&&r.ok){
+   showToast(r.right?t('Перенесено вправо','Moved right'):t('Перенесено влево','Moved left'))
+  }
+ }
+ npCloseBtn.onclick=()=>window.close()
+
+ npSearchBtn.onclick=()=>{
+  const show=npSearchWrap.hidden
+  npSearchWrap.hidden=!show
+  npSearchBtn.classList.toggle('active',show)
+  if(show){npSearchInput.focus();npSearchInput.select()}
+  else{searchQ='';npSearchInput.value='';renderTabs()}
+ }
+ npSearchInput.oninput=()=>{
+  searchQ=npSearchInput.value
+  renderTabs()
+ }
+ window.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'){
+   e.preventDefault()
+   npSearchWrap.hidden=false
+   npSearchBtn.classList.add('active')
+   npSearchInput.focus();npSearchInput.select()
+  }
+ })
+
+ npAddTodo.onclick=()=>{
+  const n=activeNote()
+  n.todos.push({text:'',done:false})
+  n.updatedAt=Date.now()
+  scheduleSave()
+  renderTodos(n,n.todos.length-1)
+  updateStats()
+ }
+
+ npGrabTab.onclick=async()=>{
+  const r=await send({op:'notes-tab'})
+  if(!r||!r.ok||!r.url){
+   showToast(t('Открой обычный сайт на вкладке','Open a webpage first'))
+   return
+  }
+  const n=activeNote()
+  if(!n.clips.some(c=>c.url===r.url)){
+   n.clips.unshift({title:r.title||r.url,url:r.url})
+   n.updatedAt=Date.now()
+   scheduleSave()
+   renderClips(n)
+   showToast(t('Ссылка прикреплена','Tab link attached'))
+  }else{
+   showToast(t('Уже прикреплено','Already attached'))
+  }
+ }
+
+ npDelBtn.onclick=()=>{
+  if(state.notes.length<=1){
+   const n=activeNote()
+   if(!armDel){armDel=true;npDelBtn.style.color='#E26B6B';showToast(t('Нажми ещё раз, чтобы очистить лист','Click again to clear sheet'));return}
+   armDel=false
+   n.title='';n.body='';n.todos=[];n.clips=[];n.updatedAt=Date.now()
+   saveLocal();renderTabs();renderSheet(false)
+   showToast(t('Лист очищен','Sheet cleared'))
+   return
+  }
+  if(!armDel){armDel=true;npDelBtn.style.color='#E26B6B';showToast(t('Нажми ещё раз для удаления','Click again to delete'));return}
+  armDel=false
+  const idx=state.notes.findIndex(x=>x.id===state.activeId)
+  state.notes.splice(idx,1)
+  state.activeId=state.notes[Math.max(0,idx-1)].id
+  saveLocal();renderTabs();renderSheet(true)
+  showToast(t('Лист удалён','Sheet deleted'))
+ }
+
+ function formatMarkdown(n){
+  const out=[]
+  if(n.title)out.push('# '+n.title)
+  if(n.clips.length){
+   out.push('')
+   for(const c of n.clips)out.push(`- [${c.title}](${c.url})`)
+  }
+  if(n.todos.length){
+   out.push('')
+   for(const td of n.todos)out.push(`- [${td.done?'x':' '}] ${td.text}`)
+  }
+  if(n.body){out.push('');out.push(n.body)}
+  return out.join('\n').trim()+'\n'
+ }
+
+ npCopyBtn.onclick=async()=>{
+  const text=formatMarkdown(activeNote())
+  try{await navigator.clipboard.writeText(text);showToast(t('Скопировано','Copied'))}
+  catch{showToast(t('Не удалось скопировать','Copy failed'))}
+ }
+
+ npExportBtn.onclick=()=>{
+  const n=activeNote()
+  const md=formatMarkdown(n)
+  const slug=((n.title||'note').replace(/[^\p{L}\p{N}_-]+/gu,'_').slice(0,40))||'note'
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([md],{type:'text/markdown;charset=utf-8'}))
+  a.download=slug+'.md'
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),1500)
+  showToast(t('Сохранено в Загрузки','Exported .md'))
+ }
+
+ // Drag & Drop text or URLs directly from any web page onto the paper!
+ npSheet.addEventListener('dragover',e=>{
+  e.preventDefault()
+  npSheet.classList.add('drop-hot')
+ })
+ npSheet.addEventListener('dragleave',()=>npSheet.classList.remove('drop-hot'))
+ npSheet.addEventListener('drop',e=>{
+  e.preventDefault()
+  npSheet.classList.remove('drop-hot')
+  const dt=e.dataTransfer
+  if(!dt)return
+  const uri=(dt.getData('text/uri-list')||'').split('\n').find(l=>/^https?:\/\//i.test(l.trim()))
+  const txt=(dt.getData('text/plain')||'').trim()
+  const n=activeNote()
+  if(uri&&(!txt||txt===uri.trim())){
+   const u=uri.trim()
+   if(!n.clips.some(c=>c.url===u)){
+    n.clips.unshift({title:u.replace(/^https?:\/\//,'').slice(0,60),url:u})
+    scheduleSave();renderClips(n)
+    showToast(t('Ссылка прикреплена','Link clipped'))
+   }
+  }else if(txt){
+   n.body=(n.body?(n.body.trimEnd()+'\n\n'):'')+txt
+   n.updatedAt=Date.now()
+   npBody.value=n.body
+   scheduleSave();autoGrowBody();updateStats()
+   showToast(t('Текст добавлен на лист','Text added to sheet'))
+  }
+ })
+
+ window.addEventListener('storage',e=>{
+  if(e.key!==STORE_KEY)return
+  state=loadState()
+  syncPaperUi();renderTabs();renderSheet(false)
+ })
+
+ syncPaperUi()
+ renderTabs()
+ renderSheet(false)
+})()

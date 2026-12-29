@@ -144,6 +144,7 @@
     "chrome/browser/ui/tabs/kr_media.h",
     "chrome/browser/ui/webui/new_tab_page_third_party/kr_network.cc",
     "chrome/browser/ui/webui/new_tab_page_third_party/kr_network.h",
+    "chrome/browser/ui/webui/new_tab_page_third_party/kr_studio.h",
     "chrome/renderer/kr_cosmetic.inc",
     "services/network/kr_domains.inc",
     "services/network/kr_matcher.cc",

@@ -22,9 +22,10 @@ function patch(f,a,b){
  if(s.split(a).length!==2)throw Error('Review Chromium changes in '+f+' at '+a)
  write(f,s.replace(a,b))
 }
-for(const name of ['kr_network.h','kr_network.cc'])write(ui+name,fs.readFileSync(path.join(__dirname,name),'utf8').replaceAll('\r\n','\n'))
+for(const name of ['kr_network.h','kr_network.cc','kr_studio.h'])write(ui+name,fs.readFileSync(path.join(__dirname,name),'utf8').replaceAll('\r\n','\n'))
 patch(ui+'BUILD.gn','    "new_tab_page_third_party_ui.cc",',`    "kr_network.cc",
     "kr_network.h",
+    "kr_studio.h",
     "new_tab_page_third_party_ui.cc",`)
 patch(ui+'BUILD.gn','    "//components/prefs",',`    "//components/prefs",
     "//components/proxy_config",
@@ -35,6 +36,10 @@ patch(controller,'web_ui, /*enable_chrome_send=*/false','web_ui, /*enable_chrome
 patch(controller,'  CreateAndAddNewTabPageThirdPartyUiHtmlSource(profile_, web_contents_);',`  CreateAndAddNewTabPageThirdPartyUiHtmlSource(profile_, web_contents_);
   if (!profile_->IsOffTheRecord() && !profile_->IsChild()) {
     RegisterKrNetwork(web_ui);
+  }`)
+patch(controller,'  source->AddResourcePath("planets.bin", IDR_KR_PLANETS_BIN);',`  source->AddResourcePath("planets.bin", IDR_KR_PLANETS_BIN);
+  if (!profile->IsOffTheRecord() && !profile->IsChild()) {
+    RegisterKrStudioSource(source);
   }`)
 patch(monitor,'#include "components/proxy_config/pref_proxy_config_tracker_impl.h"',`#include "components/proxy_config/pref_proxy_config_tracker_impl.h"
 #include "components/proxy_config/proxy_config_pref_names.h"

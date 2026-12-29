@@ -1,5 +1,6 @@
 // KRbrowser Orbital Glass — New Tab Interactions, Crisp Cube Brand, Minimal Header & Dense Board Watch
 ;(()=>{
+ if(location.hash==='#kr-notes'||location.hash==='#kr-studio'||location.hash==='#kr-vpn-popup')return
  // 1. Pointer specular light tracking on glass tiles & controls (rAF-throttled + cached rect)
  {
   let specRaf=0,specEl=null,specRect=null,specX=0,specY=0
@@ -219,7 +220,27 @@
    updPill.hidden=true
   }
  }
- nav.append(updPill,quickWorlds,sep,wrap)
+ const sep2=document.createElement('span')
+ sep2.className='kr-header-sep'
+ sep2.setAttribute('aria-hidden','true')
+
+ const quickStudio=document.createElement('button')
+ quickStudio.id='krQuickStudio';quickStudio.type='button'
+ quickStudio.className='kr-header-pill'
+ quickStudio.title=isEn?'KR Media Studio — trim video & audio locally':'KR Медиа-студия — локальная обрезка видео и аудио'
+ quickStudio.append(
+  mkSvg([
+   ['circle',{cx:'6',cy:'6',r:'3'}],
+   ['circle',{cx:'6',cy:'18',r:'3'}],
+   ['line',{x1:'20',y1:'4',x2:'8.12',y2:'15.88'}],
+   ['line',{x1:'14.47',y1:'14.48',x2:'20',y2:'20'}],
+   ['line',{x1:'8.12',y1:'8.12',x2:'12',y2:'12'}]
+  ]),
+  document.createTextNode(isEn?'Media':'Медиа')
+ )
+ quickStudio.onclick=()=>{location.hash='#kr-studio'}
+
+ nav.append(updPill,quickWorlds,sep,wrap,sep2,quickStudio)
 
  // 6. Initialize Smart Layout Fixer on NTP search box + quiet 6h update check
  if(window.chrome&&chrome.send){

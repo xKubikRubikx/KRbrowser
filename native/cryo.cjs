@@ -37,11 +37,13 @@ edit('chrome/browser/ui/color/material_tab_strip_color_mixer.cc',[
 // 2. Live VPN status indicator button on toolbar (no extra Shield clutter) + Cryo KR button
 edit('chrome/browser/ui/views/toolbar/toolbar_view.h',[
  ['  raw_ptr<views::LabelButton> kr_button_ = nullptr;',
-  `  raw_ptr<views::LabelButton> kr_ext_button_ = nullptr;
+  `  raw_ptr<views::LabelButton> kr_notes_button_ = nullptr;
+  raw_ptr<views::LabelButton> kr_ext_button_ = nullptr;
   raw_ptr<views::LabelButton> kr_vpn_button_ = nullptr;
   PrefChangeRegistrar kr_vpn_prefs_;
   void RefreshKrVpnButton();
   void RefreshKrButton();
+  void ToggleKrNotesSidePanel();
   void ToggleKrExtensionsPopup();
   void ToggleKrVpnPopup();
   void CloseKrPanel();
@@ -51,6 +53,8 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.h',[
 edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
  ['#include "ui/views/controls/scroll_view.h"',
   `#include <algorithm>
+#include "chrome/browser/ui/side_panel/side_panel_entry.h"
+#include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "components/vector_icons/vector_icons.h"
 #include "extensions/browser/disable_reason.h"
 #include "extensions/browser/extension_registrar.h"
@@ -84,6 +88,63 @@ void ToolbarView::CloseKrPanel() {
   if (kr_widget_) {
     kr_widget_->Close();
   }
+}
+
+void ToolbarView::ToggleKrNotesSidePanel() {
+  auto* profile = browser_->GetProfile();
+  if (!profile || profile->IsOffTheRecord() || profile->IsChild()) {
+    return;
+  }
+  auto* ui = SidePanelUI::From(browser_);
+  auto* registry = SidePanelRegistry::From(browser_);
+  if (!ui || !registry) {
+    return;
+  }
+  const SidePanelEntry::Key key(SidePanelEntryId::kFeed);
+  if (ui->GetCurrentEntryId() == SidePanelEntryId::kFeed) {
+    ui->Close();
+    return;
+  }
+  // Default notebook alignment: left side (directly under the toolbar icon).
+  if (auto* prefs = profile->GetPrefs()) {
+    const auto& cur = prefs->GetDict(prefs::kSidePanelAlignmentOverrides);
+    if (!cur.FindBool("kFeed").has_value()) {
+      base::DictValue next = cur.Clone();
+      next.Set("kFeed", false);
+      prefs->SetDict(prefs::kSidePanelAlignmentOverrides, std::move(next));
+    }
+  }
+  if (!registry->GetEntryForKey(key)) {
+    auto entry = std::make_unique<SidePanelEntry>(
+        key,
+        base::BindRepeating(
+            [](base::WeakPtr<ToolbarView> tb, SidePanelEntryScope&)
+                -> std::unique_ptr<views::View> {
+              if (!tb || !tb->browser_) {
+                return std::make_unique<views::View>();
+              }
+              auto web_view = std::make_unique<KrVpnWebView>(
+                  tb->browser_->GetProfile(),
+                  base::BindRepeating(
+                      [](base::WeakPtr<ToolbarView> t) {
+                        if (t && t->browser_) {
+                          if (auto* sp = SidePanelUI::From(t->browser_)) {
+                            sp->Close();
+                          }
+                        }
+                      },
+                      tb));
+              web_view->LoadInitialURL(
+                  GURL("chrome://new-tab-page-third-party/#kr-notes"));
+              return web_view;
+            },
+            kr_weak_.GetWeakPtr()),
+        base::BindRepeating([]() { return 360; }));
+    entry->set_should_show_header(false);
+    entry->set_should_show_ephemerally_in_toolbar(false);
+    registry->Register(std::move(entry));
+  }
+  ui->Show(SidePanelEntryId::kFeed);
 }
 
 void ToolbarView::ToggleKrExtensionsPopup() {
@@ -321,6 +382,30 @@ void ToolbarView::RefreshKrButton() {
 }
 
 void ToolbarView::RefreshKrMedia() {`],
+ [`  if (!features::IsWebUIHomeButtonEnabled()) {
+    home_ = AddChildView(std::make_unique<HomeButton>(
+        browser_, base::BindRepeating(callback, browser_, IDC_HOME)));
+  }`,
+  `  if (!features::IsWebUIHomeButtonEnabled()) {
+    home_ = AddChildView(std::make_unique<HomeButton>(
+        browser_, base::BindRepeating(callback, browser_, IDC_HOME)));
+  }
+  if (!browser_->GetProfile()->IsOffTheRecord() && !browser_->GetProfile()->IsChild()) {
+    const bool notes_ru = base::i18n::GetConfiguredLocale().starts_with("ru");
+    kr_notes_button_ = AddChildView(std::make_unique<views::LabelButton>(
+        base::BindRepeating(&ToolbarView::ToggleKrNotesSidePanel,
+                            kr_weak_.GetWeakPtr()), u""));
+    kr_notes_button_->SetMinSize(gfx::Size(32, 30));
+    kr_notes_button_->SetHorizontalAlignment(gfx::ALIGN_CENTER);
+    kr_notes_button_->SetImageModel(
+        views::Button::STATE_NORMAL,
+        ui::ImageModel::FromVectorIcon(kNotesIcon,
+                                       SkColorSetRGB(172, 194, 214), 16));
+    kr_notes_button_->SetBackground(
+        views::CreateRoundedRectBackground(SK_ColorTRANSPARENT, 14));
+    kr_notes_button_->SetTooltipText(
+        notes_ru ? u"Блокнот · заметки сбоку" : u"Notebook · side notes");
+  }`],
  ['  kr_button_ = AddChildView(std::make_unique<views::LabelButton>(\n      base::BindRepeating(&ToolbarView::ToggleKrControls,\n                          kr_weak_.GetWeakPtr(), false),\n      u"KR"));',
   `  if (!browser_->GetProfile()->IsOffTheRecord() && !browser_->GetProfile()->IsChild()) {
     const bool ext_ru = base::i18n::GetConfiguredLocale().starts_with("ru");
@@ -331,7 +416,7 @@ void ToolbarView::RefreshKrMedia() {`],
     kr_ext_button_->SetHorizontalAlignment(gfx::ALIGN_CENTER);
     kr_ext_button_->SetImageModel(
         views::Button::STATE_NORMAL,
-        ui::ImageModel::FromVectorIcon(vector_icons::kTuneIcon,
+        ui::ImageModel::FromVectorIcon(vector_icons::kExtensionFilledIcon,
                                        SkColorSetRGB(172, 194, 214), 16));
     kr_ext_button_->SetBackground(
         views::CreateRoundedRectBackground(SK_ColorTRANSPARENT, 14));
@@ -368,5 +453,5 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
  ['const std::string cur_ver = fs_kr_version_stub_;',
   'const std::string cur_ver = '+JSON.stringify(krVer)+';']
 ])
-fs.appendFileSync(path.join(root,'chrome/browser/resources/kr/home.js'),'\nwindow.__krSmartLayoutInit=('+fs.readFileSync(path.join(__dirname,'smart_layout.js'),'utf8')+');\n'+fs.readFileSync(path.join(__dirname,'cryo_board.js'),'utf8'))
-fs.appendFileSync(path.join(root,'chrome/browser/resources/kr/ui.css'),'\n'+fs.readFileSync(path.join(__dirname,'cryo.css'),'utf8'))
+fs.appendFileSync(path.join(root,'chrome/browser/resources/kr/home.js'),'\nwindow.__krSmartLayoutInit=('+fs.readFileSync(path.join(__dirname,'smart_layout.js'),'utf8')+');\n'+fs.readFileSync(path.join(__dirname,'cryo_board.js'),'utf8')+'\n'+fs.readFileSync(path.join(__dirname,'kr_notes.js'),'utf8')+'\n'+fs.readFileSync(path.join(__dirname,'kr_studio.js'),'utf8'))
+fs.appendFileSync(path.join(root,'chrome/browser/resources/kr/ui.css'),'\n'+fs.readFileSync(path.join(__dirname,'cryo.css'),'utf8')+'\n'+fs.readFileSync(path.join(__dirname,'kr_notes.css'),'utf8')+'\n'+fs.readFileSync(path.join(__dirname,'kr_studio.css'),'utf8'))

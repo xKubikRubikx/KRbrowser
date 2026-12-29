@@ -3,6 +3,10 @@
 
 #include <windows.h>
 
+#include "base/i18n/rtl.h"
+#include "chrome/browser/ui/webui/new_tab_page_third_party/kr_studio.h"
+#include "content/public/browser/web_ui_data_source.h"
+
 #include <array>
 #include <deque>
 #include <memory>
@@ -23,6 +27,7 @@
 #include "base/process/process.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/supports_user_data.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/threading/platform_thread.h"
 #include "base/threading/sequence_bound.h"
@@ -433,6 +438,104 @@ class KrNetworkHandler final : public content::WebUIMessageHandler {
       Reply(token, std::move(result));
       return;
     }
+    if (*op == "notes-tab") {
+      base::DictValue result;
+      result.Set("ok", false);
+      BrowserWindowInterface* target = nullptr;
+      GlobalBrowserCollection::GetInstance()->ForEach(
+          [&](BrowserWindowInterface* b) {
+            if (b && b->GetProfile() == profile && !target) target = b;
+            return !target;
+          },
+          BrowserCollection::Order::kActivation);
+      if (target && target->GetTabStripModel()) {
+        if (auto* cur = target->GetTabStripModel()->GetActiveWebContents()) {
+          const GURL& u = cur->GetLastCommittedURL();
+          if (u.SchemeIsHTTPOrHTTPS()) {
+            result.Set("ok", true);
+            result.Set("url", u.spec());
+            result.Set("title", base::UTF16ToUTF8(cur->GetTitle()));
+          }
+        }
+      }
+      Reply(token, std::move(result));
+      return;
+    }
+    if (*op == "notes-open") {
+      const auto* raw_url = cmd.FindString("url");
+      GURL u = raw_url ? GURL(*raw_url) : GURL();
+      if (!u.is_valid() || !u.SchemeIsHTTPOrHTTPS()) {
+        Reply(token, Error("invalid-url"));
+        return;
+      }
+      BrowserWindowInterface* target = nullptr;
+      GlobalBrowserCollection::GetInstance()->ForEach(
+          [&](BrowserWindowInterface* b) {
+            if (b && b->GetProfile() == profile && !target) target = b;
+            return !target;
+          },
+          BrowserCollection::Order::kActivation);
+      if (target) {
+        chrome::AddTabAt(target, u, -1, true);
+      }
+      base::DictValue result;
+      result.Set("ok", target != nullptr);
+      Reply(token, std::move(result));
+      return;
+    }
+    if (*op == "notes-flip") {
+      auto* prefs = profile->GetPrefs();
+      base::DictValue overrides =
+          prefs->GetDict(prefs::kSidePanelAlignmentOverrides).Clone();
+      const bool now_right = !overrides.FindBool("kFeed").value_or(false);
+      overrides.Set("kFeed", now_right);
+      prefs->SetDict(prefs::kSidePanelAlignmentOverrides, std::move(overrides));
+      base::DictValue result;
+      result.Set("ok", true);
+      result.Set("right", now_right);
+      Reply(token, std::move(result));
+      return;
+    }
+    if (*op == "studio-pick") {
+      const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
+      base::ThreadPool::CreateCOMSTATaskRunner(
+          {base::MayBlock(), base::TaskPriority::USER_VISIBLE})
+          ->PostTaskAndReplyWithResult(
+              FROM_HERE, base::BindOnce(&kr_studio::PickAndAnalyzeBlocking, ru),
+              base::BindOnce(&KrNetworkHandler::Reply, weak_.GetWeakPtr(),
+                             token));
+      return;
+    }
+    if (*op == "studio-export") {
+      const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
+      const std::string src_token =
+          cmd.FindString("token") ? *cmd.FindString("token") : std::string();
+      const double start_sec = cmd.FindDouble("start").value_or(0.0);
+      const double end_sec = cmd.FindDouble("end").value_or(0.0);
+      const std::string format =
+          cmd.FindString("format") ? *cmd.FindString("format") : std::string("mp4");
+      const std::string mode =
+          cmd.FindString("mode") ? *cmd.FindString("mode") : std::string("fast");
+      const double fade_in = cmd.FindDouble("fadeIn").value_or(0.0);
+      const double fade_out = cmd.FindDouble("fadeOut").value_or(0.0);
+      const bool mute = cmd.FindBool("mute").value_or(false);
+      const bool compress = cmd.FindBool("compress").value_or(false);
+      base::ThreadPool::PostTaskAndReplyWithResult(
+          FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+          base::BindOnce(&kr_studio::ExportBlocking, src_token, start_sec,
+                         end_sec, format, mode, fade_in, fade_out, mute,
+                         compress, ru),
+          base::BindOnce(&KrNetworkHandler::Reply, weak_.GetWeakPtr(), token));
+      return;
+    }
+    if (*op == "studio-reveal") {
+      const std::string export_id =
+          cmd.FindString("exportId") ? *cmd.FindString("exportId") : std::string();
+      base::DictValue result;
+      result.Set("ok", kr_studio::RevealExport(export_id));
+      Reply(token, std::move(result));
+      return;
+    }
     if (*op == "window-accent") {
       auto* service = ThemeServiceFactory::GetForProfile(profile);
       const auto rgb = cmd.FindInt("rgb");
@@ -472,4 +575,23 @@ class KrNetworkHandler final : public content::WebUIMessageHandler {
 
 void RegisterKrNetwork(content::WebUI* web_ui) {
   web_ui->AddMessageHandler(std::make_unique<KrNetworkHandler>());
+}
+
+void RegisterKrStudioSource(content::WebUIDataSource* source) {
+  source->SetRequestFilter(
+      base::BindRepeating([](const std::string& path) {
+        return path.starts_with("kr-studio-media/");
+      }),
+      base::BindRepeating([](const std::string& path,
+                             content::WebUIDataSource::GotDataCallback cb) {
+        std::string rest = path.substr(16);  // len("kr-studio-media/")
+        size_t dot = rest.find('.');
+        std::string tok = (dot == std::string::npos) ? rest : rest.substr(0, dot);
+        base::ThreadPool::PostTaskAndReplyWithResult(
+            FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+            base::BindOnce([](std::string t) {
+              return kr_studio::StudioManager::Get().LoadPreviewBytesBlocking(t);
+            }, std::move(tok)),
+            std::move(cb));
+      }));
 }

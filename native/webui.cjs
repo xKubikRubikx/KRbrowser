@@ -36,7 +36,7 @@ resources.push('planets.bin');ids.push('IDR_KR_PLANETS_BIN')
 for(const name of ['new_tab_page','new_tab_page_third_party']){
  const prefix='ui/webui/'+name+'/',file=prefix+name+'_ui.cc'
  const old='IDR_'+name.toUpperCase()+'_'+name.toUpperCase()+'_HTML);'
- inject(file,old,ids[0]+');\n'+resources.slice(1).map((f,i)=>'  source->AddResourcePath("'+f+'", '+ids[i+1]+');').join('\n')+'\n  source->OverrideContentSecurityPolicy(network::mojom::CSPDirectiveName::ConnectSrc, "connect-src \'self\';");')
+ inject(file,old,ids[0]+');\n'+resources.slice(1).map((f,i)=>'  source->AddResourcePath("'+f+'", '+ids[i+1]+');').join('\n')+'\n  source->OverrideContentSecurityPolicy(network::mojom::CSPDirectiveName::ConnectSrc, "connect-src \'self\';");\n  source->OverrideContentSecurityPolicy(network::mojom::CSPDirectiveName::MediaSrc, "media-src \'self\' blob:;");')
  const include='#include "chrome/grit/theme_resources.h"'
  inject(file,include,'#include "chrome/grit/browser_resources.h"\n#include "services/network/public/mojom/content_security_policy.mojom.h"\n'+include)
  const target='    "//chrome/browser/resources/'+name+':resources",'
