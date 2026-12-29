@@ -121,6 +121,26 @@ edit('chrome/browser/ui/views/tabs/tab.cc', [
   ]
 ]);
 
+// 5c. Prevent fatal CHECK(element) crash in AppMenuButton::GetAnchor() when
+// SessionCrashedBubble (e.g. after silent update/crash) opens before window is shown
+// while Chromium's default app_menu_button_ is hidden in favor of KR button.
+edit('chrome/browser/ui/views/frame/app_menu_button.cc', [
+  [
+    `  auto* const elements = BrowserElementsViews::From(this);
+  CHECK(elements);
+  auto* const element = elements->GetElement(kFallbackPopupAnchorElementId);
+  CHECK(element);
+  return views::BubbleAnchor(element);`,
+    `  if (auto* const elements = BrowserElementsViews::From(this)) {
+    if (auto* const element =
+            elements->GetElement(kFallbackPopupAnchorElementId)) {
+      return views::BubbleAnchor(element);
+    }
+  }
+  return views::BubbleAnchor(parent() ? parent() : this);`
+  ]
+]);
+
 // 6. Toolbar: add 1-click KR Dock toggle icon next to Notebook + KR menu toggle + Split View Home button
 edit('chrome/browser/ui/views/toolbar/toolbar_view.cc', [
   [

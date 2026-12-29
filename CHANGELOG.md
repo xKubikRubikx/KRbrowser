@@ -476,3 +476,31 @@
 - **Релизные артефакты (`dist/`):**
   - `KRbrowser-Setup-4.3.1-x64.exe` (271.4 MiB, `FileVersion 4.3.1.0`, SHA-256 `CC66F7A26CBE6C9728AFD4514535D118AA15156FBB8E0689F132E2066D9924EF`)
   - `KRbrowser-Portable-4.3.1-x64.zip` (327.6 MiB, `FileVersion 4.3.1.0`, SHA-256 `F7469348D69A0069F519BC6DFA0ADC2FD112F3C1374D14349032AAE90A6E7A4E`)
+
+
+# 4.3.2 — Post-Update Crash Fix, KR Dock Native Vector Icons & Working Zoom / Исправление запуска после обновления, векторные иконки KR Dock и масштаб
+
+### English
+- **Critical Startup Crash Fix (`native/dock.cjs` → `chrome/browser/ui/views/frame/app_menu_button.cc`):**
+  - Fixed a fatal `CHECK(element)` crash in `AppMenuButton::GetAnchor()` that could prevent KRbrowser from opening after a silent auto-update or unclean exit (`exit_type: "Crashed"`) when Chromium tried to anchor the Session Crashed bubble to the hidden default Chromium menu button before the window was shown. Added a null-safe fallback to the visible toolbar anchor.
+- **KR Dock Native Vector Icons Redesign (`native/kr_dock.inc`):**
+  - Replaced all placeholder Unicode glyphs in grey boxes with crisp native Chromium vector icons (`KrDockIconButton`: transparent idle state matching the Dark Liquid Matte toolbar, soft glass hover, subtle ice accent border when toggled: `Back`, `Reload`, `Mobile/Desktop`, `Open in Tab`, `Overlay/Push`, `Swap Side`, `Close`, `+`, `Settings`, `Hide Dock`).
+- **KR Dock Working Zoom & Mail Mobile Toggle (`native/kr_dock.inc`, `native/kr_network.cc`):**
+  - Intercepted `Ctrl +` / `Ctrl −` / `Ctrl 0` inside `WebContentsDelegate::PreHandleKeyboardEvent` (before `BrowserView` global accelerators) and added `ContentsZoomChange` for native **`Ctrl + Mouse Wheel`** zoom inside KR Dock (`50%–150%`, saved per app).
+  - Fixed Mobile / Desktop switching on Gmail & Yandex Mail by navigating to the app's canonical root URL on toggle so the mail server redirects cleanly instead of staying on a desktop path.
+- **Updated GitHub Showcase & Docs:**
+  - Added fresh `1920×1080` screenshots (`13-kr-dock.png`, `14-notebook.png`, `15-media-studio.png`, refreshed `05-tabs-frame.png` & `08-control-center.png`) and updated bilingual `README.md`.
+
+### Русский
+- **Критическое исправление запуска после обновления (`native/dock.cjs` → `chrome/browser/ui/views/frame/app_menu_button.cc`):**
+  - Устранён фатальный краш `CHECK(element)` в `AppMenuButton::GetAnchor()`, из-за которого после тихого обновления или аварийного закрытия (`exit_type: "Crashed"`) браузер мог закрываться сразу при старте, когда Chromium пытался привязать окно восстановления сессии к скрытой штатной кнопке меню. Добавлен безопасный fallback на видимый якорь тулбара.
+- **Редизайн шапки KR Dock на нативные векторные иконки (`native/kr_dock.inc`):**
+  - Все угловатые текстовые символы в серых квадратах заменены на чёткие нативные векторные иконки Chromium (`KrDockIconButton`) в стиле Dark Liquid Matte: прозрачный покой, мягкая стеклянная подсветка при наведении и аккуратный акцентный контур в активном состоянии (`Назад`, `Обновить`, `Моб/ПК`, `Открыть во вкладке`, `Поверх/Сдвиг`, `Перенести сторону`, `Закрыть`, `+`, `Настройки`, `Скрыть панель`).
+- **Рабочий масштаб `Ctrl −` / `Ctrl + колесо` и мобильный вид почты (`native/kr_dock.inc`, `native/kr_network.cc`):**
+  - Перехват `Ctrl +` / `Ctrl −` / `Ctrl 0` перенесён в `PreHandleKeyboardEvent` (до глобальных горячих клавиш окна) + добавлен `ContentsZoomChange` для **`Ctrl + Колесо мыши`** прямо внутри KR Dock; диапазон расширен до **`50%–150%`** с сохранением для каждого приложения.
+  - Исправлен переключатель `Моб / ПК` на Gmail и Яндекс Почте — при смене режима панель переходит на корневой адрес приложения, чтобы сервер корректно выдал мобильную/ПК версию.
+- **Обновлённые скриншоты и документация на GitHub:**
+  - Добавлены новые `1920×1080` скриншоты (`13-kr-dock.png`, `14-notebook.png`, `15-media-studio.png`, обновлены `05-tabs-frame.png` и `08-control-center.png`) и обновлён двуязычный `README.md`.
+- **Релизные артефакты (`dist/`):**
+  - `KRbrowser-Setup-4.3.2-x64.exe` (271.4 MiB, `FileVersion 4.3.2.0`, SHA-256 `260952AD796727FCF1C4DA31081240932EB3705675398EC77B72D2FB48D9BE23`)
+  - `KRbrowser-Portable-4.3.2-x64.zip` (327.6 MiB, `FileVersion 4.3.2.0`, SHA-256 `D6A7E7FF22FCD03808FC567473BADBD557BA5E1C4997CFDFB607796B80CC8464`)

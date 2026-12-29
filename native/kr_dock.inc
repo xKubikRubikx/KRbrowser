@@ -22,6 +22,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/cancelable_task_tracker.h"
 #include "base/values.h"
+#include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/favicon/favicon_service_factory.h"
 #include "chrome/browser/favicon/favicon_utils.h"
@@ -40,6 +41,7 @@
 #include "components/permissions/permission_request_manager.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
+#include "components/vector_icons/vector_icons.h"
 #include "content/public/browser/host_zoom_map.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
@@ -64,6 +66,8 @@
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_skia_operations.h"
+#include "ui/gfx/paint_vector_icon.h"
+#include "ui/gfx/vector_icon_types.h"
 #include "ui/menus/simple_menu_model.h"
 #include "ui/views/background.h"
 #include "ui/views/border.h"
@@ -248,7 +252,7 @@ std::vector<DockAppConfig> ReadAppsFromPrefs(PrefService* prefs) {
     cfg.width = std::clamp(d->FindInt("width").value_or(kDefaultPaneWidth),
                            kMinPaneWidth, kMaxPaneWidth);
     cfg.mobile = d->FindBool("mobile").value_or(cfg.id == "vk");
-    cfg.zoom = std::clamp(d->FindInt("zoom").value_or(100), 75, 150);
+    cfg.zoom = std::clamp(d->FindInt("zoom").value_or(100), 50, 150);
     out.push_back(std::move(cfg));
   }
   return out;
@@ -269,7 +273,7 @@ void WriteAppsToPrefs(PrefService* prefs,
     d.Set("notifications", a.notifications);
     d.Set("width", std::clamp(a.width, kMinPaneWidth, kMaxPaneWidth));
     d.Set("mobile", a.mobile);
-    d.Set("zoom", std::clamp(a.zoom, 75, 150));
+    d.Set("zoom", std::clamp(a.zoom, 50, 150));
     list.Append(std::move(d));
   }
   prefs->SetList(kPrefApps, std::move(list));
@@ -358,9 +362,13 @@ class KrDockAppHost final : public content::WebContentsDelegate,
       content::RenderFrameHost* render_frame_host,
       const url::Origin& security_origin,
       blink::mojom::MediaStreamType type) override;
+  content::KeyboardEventProcessingResult PreHandleKeyboardEvent(
+      content::WebContents* source,
+      const input::NativeWebKeyboardEvent& event) override;
   bool HandleKeyboardEvent(
       content::WebContents* source,
       const input::NativeWebKeyboardEvent& event) override;
+  void ContentsZoomChange(bool zoom_in) override;
 
   // content::WebContentsObserver:
   void TitleWasSet(content::NavigationEntry* entry) override;
@@ -528,17 +536,29 @@ void KrDockAppHost::ApplyMobileUa(bool reload_now) {
   }
   if (reload_now) {
     const GURL cur = web_contents_->GetLastCommittedURL();
-    // When switching from mobile back to desktop on m.* subdomains (e.g. m.vk.com),
-    // navigate cleanly to the non-mobile host so the desktop layout loads right away.
-    if (!cfg_.mobile && cur.is_valid() && cur.GetHost().starts_with("m.")) {
+    const std::string host = cur.is_valid() ? std::string(cur.GetHost()) : "";
+    const auto ua_mode =
+        cfg_.mobile ? content::NavigationController::UA_OVERRIDE_TRUE
+                    : content::NavigationController::UA_OVERRIDE_FALSE;
+    if (!cfg_.mobile && host.starts_with("m.")) {
       GURL::Replacements rep;
-      std::string desktop_host = cur.GetHost().substr(2);
+      std::string desktop_host = host.substr(2);
       rep.SetHostStr(desktop_host);
-      GURL desktop_url = cur.ReplaceComponents(rep);
-      content::NavigationController::LoadURLParams lp(desktop_url);
-      lp.override_user_agent =
-          content::NavigationController::UA_OVERRIDE_FALSE;
+      content::NavigationController::LoadURLParams lp(
+          cur.ReplaceComponents(rep));
+      lp.override_user_agent = ua_mode;
       web_contents_->GetController().LoadURLWithParams(lp);
+    } else if (host == "mail.google.com" || host == "mail.yandex.ru") {
+      // Gmail (/mail/u/0/) and Yandex Mail pin layout to path; re-entering
+      // root URL lets the server redirect cleanly to mobile or desktop view.
+      GURL root_u(cfg_.url);
+      if (root_u.is_valid()) {
+        content::NavigationController::LoadURLParams lp(root_u);
+        lp.override_user_agent = ua_mode;
+        web_contents_->GetController().LoadURLWithParams(lp);
+      } else {
+        web_contents_->GetController().Reload(content::ReloadType::NORMAL, true);
+      }
     } else {
       web_contents_->GetController().Reload(
           content::ReloadType::NORMAL, /*check_for_repost=*/true);
@@ -553,12 +573,12 @@ void KrDockAppHost::ApplyZoom() {
   auto* zoom_map = content::HostZoomMap::GetForWebContents(web_contents_.get());
   if (!zoom_map) return;
   const double level =
-      blink::ZoomFactorToZoomLevel(std::clamp(cfg_.zoom, 75, 150) / 100.0);
+      blink::ZoomFactorToZoomLevel(std::clamp(cfg_.zoom, 50, 150) / 100.0);
   zoom_map->SetTemporaryZoomLevel(rfh->GetGlobalId(), level);
 }
 
 void KrDockAppHost::SetZoomPercent(int zoom_pct) {
-  const int next = std::clamp(zoom_pct, 75, 150);
+  const int next = std::clamp(zoom_pct, 50, 150);
   if (next == cfg_.zoom) return;
   cfg_.zoom = next;
   ApplyZoom();
@@ -711,7 +731,7 @@ bool KrDockAppHost::CheckMediaAccessPermission(
                                    nullptr);
 }
 
-bool KrDockAppHost::HandleKeyboardEvent(
+content::KeyboardEventProcessingResult KrDockAppHost::PreHandleKeyboardEvent(
     content::WebContents* source,
     const input::NativeWebKeyboardEvent& event) {
   if (event.GetType() == blink::WebInputEvent::Type::kRawKeyDown &&
@@ -720,20 +740,30 @@ bool KrDockAppHost::HandleKeyboardEvent(
     if (event.windows_key_code == ui::VKEY_OEM_PLUS ||
         event.windows_key_code == ui::VKEY_ADD) {
       SetZoomPercent(cfg_.zoom + 10);
-      return true;
+      return content::KeyboardEventProcessingResult::HANDLED;
     }
     if (event.windows_key_code == ui::VKEY_OEM_MINUS ||
         event.windows_key_code == ui::VKEY_SUBTRACT) {
       SetZoomPercent(cfg_.zoom - 10);
-      return true;
+      return content::KeyboardEventProcessingResult::HANDLED;
     }
     if (event.windows_key_code == ui::VKEY_0 ||
         event.windows_key_code == ui::VKEY_NUMPAD0) {
       SetZoomPercent(100);
-      return true;
+      return content::KeyboardEventProcessingResult::HANDLED;
     }
   }
+  return content::KeyboardEventProcessingResult::NOT_HANDLED;
+}
+
+bool KrDockAppHost::HandleKeyboardEvent(
+    content::WebContents* source,
+    const input::NativeWebKeyboardEvent& event) {
   return false;
+}
+
+void KrDockAppHost::ContentsZoomChange(bool zoom_in) {
+  SetZoomPercent(cfg_.zoom + (zoom_in ? 10 : -10));
 }
 
 void KrDockAppHost::PrimaryPageChanged(content::Page& page) {
@@ -1003,6 +1033,103 @@ BEGIN_METADATA(KrDockTileButton)
 END_METADATA
 
 // ============================================================================
+// KrDockIconButton — clean Dark Liquid Matte vector icon button matching
+// KRbrowser's native toolbar (transparent at rest, soft glass hover/toggled).
+// ============================================================================
+class KrDockIconButton final : public views::Button {
+  METADATA_HEADER(KrDockIconButton, views::Button)
+
+ public:
+  KrDockIconButton(base::RepeatingClosure cb,
+                   const gfx::VectorIcon* icon,
+                   int icon_size,
+                   int box_size,
+                   int radius,
+                   std::u16string tooltip)
+      : views::Button(std::move(cb)),
+        icon_(icon),
+        icon_size_(icon_size),
+        radius_(radius) {
+    SetPreferredSize(gfx::Size(box_size, box_size));
+    SetTooltipText(std::move(tooltip));
+    SetFocusBehavior(FocusBehavior::ACCESSIBLE_ONLY);
+  }
+  ~KrDockIconButton() override;
+
+  void SetIcon(const gfx::VectorIcon* icon) {
+    if (icon_ != icon) {
+      icon_ = icon;
+      SchedulePaint();
+    }
+  }
+  void SetToggled(bool toggled) {
+    if (toggled_ != toggled) {
+      toggled_ = toggled;
+      SchedulePaint();
+    }
+  }
+
+  void PaintButtonContents(gfx::Canvas* canvas) override;
+
+ private:
+  raw_ptr<const gfx::VectorIcon> icon_ = nullptr;
+  int icon_size_ = 16;
+  int radius_ = 8;
+  bool toggled_ = false;
+};
+
+KrDockIconButton::~KrDockIconButton() = default;
+
+void KrDockIconButton::PaintButtonContents(gfx::Canvas* canvas) {
+  const gfx::Rect b = GetLocalBounds();
+  const bool hovered =
+      GetState() == STATE_HOVERED || GetState() == STATE_PRESSED;
+  const bool disabled = GetState() == STATE_DISABLED;
+
+  if (toggled_ || hovered) {
+    cc::PaintFlags bg;
+    bg.setAntiAlias(true);
+    if (toggled_) {
+      bg.setColor(hovered ? SkColorSetARGB(52, 91, 182, 245)
+                          : SkColorSetARGB(34, 91, 182, 245));
+    } else {
+      bg.setColor(GetState() == STATE_PRESSED
+                      ? SkColorSetARGB(34, 255, 255, 255)
+                      : SkColorSetARGB(20, 255, 255, 255));
+    }
+    canvas->DrawRoundRect(gfx::RectF(b), static_cast<float>(radius_), bg);
+
+    if (toggled_) {
+      cc::PaintFlags stroke;
+      stroke.setAntiAlias(true);
+      stroke.setStyle(cc::PaintFlags::kStroke_Style);
+      stroke.setStrokeWidth(1.0f);
+      stroke.setColor(SkColorSetARGB(90, 130, 212, 255));
+      gfx::RectF inset(b);
+      inset.Inset(0.5f);
+      canvas->DrawRoundRect(inset, static_cast<float>(radius_), stroke);
+    }
+  }
+
+  if (icon_) {
+    SkColor col = SkColorSetRGB(168, 188, 208);
+    if (disabled) {
+      col = SkColorSetARGB(72, 168, 188, 208);
+    } else if (toggled_) {
+      col = SkColorSetRGB(130, 212, 255);
+    } else if (hovered) {
+      col = SkColorSetRGB(234, 242, 250);
+    }
+    gfx::ImageSkia img = gfx::CreateVectorIcon(*icon_, icon_size_, col);
+    canvas->DrawImageInt(img, (b.width() - img.width()) / 2,
+                         (b.height() - img.height()) / 2);
+  }
+}
+
+BEGIN_METADATA(KrDockIconButton)
+END_METADATA
+
+// ============================================================================
 // KrDockView — Native Dark Liquid Matte vertical rail + sliding app pane.
 // ============================================================================
 class KrDockView final : public views::View,
@@ -1089,21 +1216,21 @@ class KrDockView final : public views::View,
 
   raw_ptr<views::View> rail_ = nullptr;
   raw_ptr<views::View> apps_col_ = nullptr;
-  raw_ptr<views::LabelButton> add_btn_ = nullptr;
-  raw_ptr<views::LabelButton> settings_btn_ = nullptr;
-  raw_ptr<views::LabelButton> hide_btn_ = nullptr;
+  raw_ptr<KrDockIconButton> add_btn_ = nullptr;
+  raw_ptr<KrDockIconButton> settings_btn_ = nullptr;
+  raw_ptr<KrDockIconButton> hide_btn_ = nullptr;
   std::vector<raw_ptr<KrDockTileButton>> tile_buttons_;
 
   raw_ptr<views::View> pane_ = nullptr;
   raw_ptr<views::View> pane_header_ = nullptr;
   raw_ptr<views::Label> pane_title_ = nullptr;
-  raw_ptr<views::LabelButton> btn_back_ = nullptr;
-  raw_ptr<views::LabelButton> btn_reload_ = nullptr;
-  raw_ptr<views::LabelButton> btn_mobile_ = nullptr;
-  raw_ptr<views::LabelButton> btn_popout_ = nullptr;
-  raw_ptr<views::LabelButton> btn_overlay_ = nullptr;
-  raw_ptr<views::LabelButton> btn_side_ = nullptr;
-  raw_ptr<views::LabelButton> btn_close_ = nullptr;
+  raw_ptr<KrDockIconButton> btn_back_ = nullptr;
+  raw_ptr<KrDockIconButton> btn_reload_ = nullptr;
+  raw_ptr<KrDockIconButton> btn_mobile_ = nullptr;
+  raw_ptr<KrDockIconButton> btn_popout_ = nullptr;
+  raw_ptr<KrDockIconButton> btn_overlay_ = nullptr;
+  raw_ptr<KrDockIconButton> btn_side_ = nullptr;
+  raw_ptr<KrDockIconButton> btn_close_ = nullptr;
   raw_ptr<views::WebView> web_view_ = nullptr;
   raw_ptr<views::ResizeArea> resize_area_ = nullptr;
 
@@ -1140,21 +1267,15 @@ KrDockView::KrDockView(BrowserView* browser_view)
       views::BoxLayout::Orientation::kVertical, gfx::Insets(), 4));
 
   const bool ru = IsRuLocale();
-  auto mk_rail_btn = [&](std::u16string label, std::u16string tip,
-                         base::RepeatingClosure cb) {
-    auto btn = std::make_unique<views::LabelButton>(std::move(cb), label);
-    btn->SetPreferredSize(gfx::Size(34, 34));
-    btn->SetMinSize(gfx::Size(34, 34));
-    btn->SetHorizontalAlignment(gfx::ALIGN_CENTER);
-    btn->SetEnabledTextColors(SkColorSetRGB(190, 212, 232));
-    btn->SetBackground(views::CreateRoundedRectBackground(
-        SkColorSetARGB(18, 255, 255, 255), 11));
-    btn->SetTooltipText(tip);
-    return btn;
+  auto mk_rail_btn = [&](const gfx::VectorIcon* icon, int icon_sz,
+                         std::u16string tip, base::RepeatingClosure cb) {
+    return std::make_unique<KrDockIconButton>(std::move(cb), icon, icon_sz, 34,
+                                              11, std::move(tip));
   };
 
   add_btn_ = rail_->AddChildView(mk_rail_btn(
-      u"+", ru ? u"Добавить приложение в KR Dock" : u"Add app to KR Dock",
+      &kAddIcon, 17,
+      ru ? u"Добавить приложение в KR Dock" : u"Add app to KR Dock",
       base::BindRepeating(&KrDockView::ShowAddAppPopover,
                           weak_.GetWeakPtr())));
   add_btn_->SetProperty(views::kMarginsKey, gfx::Insets::TLBR(6, 0, 0, 0));
@@ -1166,13 +1287,14 @@ KrDockView::KrDockView(BrowserView* browser_view)
                                views::MaximumFlexSizeRule::kUnbounded));
 
   settings_btn_ = rail_->AddChildView(mk_rail_btn(
-      u"⚙", ru ? u"Настройки KR Dock" : u"KR Dock settings",
+      &kSettingsIcon, 16, ru ? u"Настройки KR Dock" : u"KR Dock settings",
       base::BindRepeating(&KrDockView::OpenDockSettings, weak_.GetWeakPtr(),
                           std::string())));
   settings_btn_->SetProperty(views::kMarginsKey, gfx::Insets::TLBR(0, 0, 4, 0));
 
   hide_btn_ = rail_->AddChildView(mk_rail_btn(
-      u"‹", ru ? u"Скрыть KR Dock" : u"Hide KR Dock",
+      &kLeftPanelCloseFlippableIcon, 16,
+      ru ? u"Скрыть KR Dock" : u"Hide KR Dock",
       base::BindRepeating(&KrDockView::HideDock, weak_.GetWeakPtr())));
 
   // 2. Sliding App Pane (header + native WebView)
@@ -1186,25 +1308,18 @@ KrDockView::KrDockView(BrowserView* browser_view)
   auto* hdr_layout =
       pane_header_->SetLayoutManager(std::make_unique<views::BoxLayout>(
           views::BoxLayout::Orientation::kHorizontal,
-          gfx::Insets::VH(4, 10), 4));
+          gfx::Insets::VH(5, 8), 2));
   hdr_layout->set_cross_axis_alignment(
       views::BoxLayout::CrossAxisAlignment::kCenter);
 
-  auto mk_hdr_btn = [&](std::u16string text, std::u16string tip,
+  auto mk_hdr_btn = [&](const gfx::VectorIcon* icon, std::u16string tip,
                         base::RepeatingClosure cb) {
-    auto b = std::make_unique<views::LabelButton>(std::move(cb), text);
-    b->SetMinSize(gfx::Size(26, 26));
-    b->SetPreferredSize(gfx::Size(26, 26));
-    b->SetHorizontalAlignment(gfx::ALIGN_CENTER);
-    b->SetEnabledTextColors(SkColorSetRGB(186, 206, 224));
-    b->SetBackground(views::CreateRoundedRectBackground(
-        SkColorSetARGB(14, 255, 255, 255), 8));
-    b->SetTooltipText(tip);
-    return b;
+    return std::make_unique<KrDockIconButton>(std::move(cb), icon, 15, 28, 8,
+                                              std::move(tip));
   };
 
   btn_back_ = pane_header_->AddChildView(mk_hdr_btn(
-      u"←", ru ? u"Назад" : u"Back",
+      &vector_icons::kArrowBackIcon, ru ? u"Назад" : u"Back",
       base::BindRepeating(
           [](KrDockView* self) {
             auto it = self->hosts_.find(self->active_app_id_);
@@ -1213,7 +1328,7 @@ KrDockView::KrDockView(BrowserView* browser_view)
           base::Unretained(this))));
 
   btn_reload_ = pane_header_->AddChildView(mk_hdr_btn(
-      u"↻", ru ? u"Обновить" : u"Reload",
+      &vector_icons::kRefreshIcon, ru ? u"Обновить" : u"Reload",
       base::BindRepeating(
           [](KrDockView* self) {
             auto it = self->hosts_.find(self->active_app_id_);
@@ -1224,13 +1339,13 @@ KrDockView::KrDockView(BrowserView* browser_view)
   pane_title_ = pane_header_->AddChildView(std::make_unique<views::Label>(
       u"KR Dock", views::style::CONTEXT_LABEL, views::style::STYLE_PRIMARY));
   pane_title_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
-  pane_title_->SetEnabledColor(SkColorSetRGB(236, 242, 248));
+  pane_title_->SetEnabledColor(SkColorSetRGB(232, 240, 248));
   pane_title_->SetAutoColorReadabilityEnabled(false);
   pane_title_->SetProperty(views::kMarginsKey, gfx::Insets::VH(0, 6));
   hdr_layout->SetFlexForView(pane_title_, 1);
 
   btn_mobile_ = pane_header_->AddChildView(mk_hdr_btn(
-      ru ? u"ПК" : u"PC",
+      &kDesktopWindowsIcon,
       ru ? u"Переключить мобильный / десктопный вид"
          : u"Switch Mobile / Desktop view",
       base::BindRepeating(
@@ -1238,25 +1353,25 @@ KrDockView::KrDockView(BrowserView* browser_view)
             self->ToggleMobileForApp(self->active_app_id_);
           },
           base::Unretained(this))));
-  btn_mobile_->SetMinSize(gfx::Size(38, 26));
-  btn_mobile_->SetPreferredSize(gfx::Size(38, 26));
 
   btn_popout_ = pane_header_->AddChildView(mk_hdr_btn(
-      u"↗", ru ? u"Открыть в обычной вкладке" : u"Open in regular tab",
+      &kOpenInNewIcon,
+      ru ? u"Открыть в обычной вкладке" : u"Open in regular tab",
       base::BindRepeating(
           [](KrDockView* self) { self->OpenAppInTab(self->active_app_id_); },
           base::Unretained(this))));
 
   btn_overlay_ = pane_header_->AddChildView(mk_hdr_btn(
-      u"◫", ru ? u"Поверх страницы / Сдвиг" : u"Overlay / Push mode",
+      &kKeepOffIcon, ru ? u"Поверх страницы / Сдвиг" : u"Overlay / Push mode",
       base::BindRepeating(&KrDockView::ToggleOverlayMode, weak_.GetWeakPtr())));
 
   btn_side_ = pane_header_->AddChildView(mk_hdr_btn(
-      u"⇄", ru ? u"Перекинуть влево / вправо" : u"Flip left / right",
+      &kDockToRightIcon,
+      ru ? u"Перекинуть влево / вправо" : u"Flip left / right",
       base::BindRepeating(&KrDockView::ToggleSide, weak_.GetWeakPtr())));
 
   btn_close_ = pane_header_->AddChildView(mk_hdr_btn(
-      u"✕", ru ? u"Свернуть панель" : u"Collapse panel",
+      &vector_icons::kCloseIcon, ru ? u"Свернуть панель" : u"Collapse panel",
       base::BindRepeating(&KrDockView::CloseApp, weak_.GetWeakPtr())));
 
   web_view_ = pane_->AddChildView(
@@ -1364,7 +1479,8 @@ void KrDockView::OnPrefsChanged() {
   }
 
   if (hide_btn_) {
-    hide_btn_->SetText(right_side_ ? u"›" : u"‹");
+    hide_btn_->SetIcon(right_side_ ? &kRightPanelCloseFlippableIcon
+                                   : &kLeftPanelCloseFlippableIcon);
   }
   if (!active_app_id_.empty()) {
     auto it = by_id.find(active_app_id_);
@@ -1424,14 +1540,8 @@ void KrDockView::UpdateHeader() {
     if (btn_back_) btn_back_->SetEnabled(it->second->CanGoBack());
     if (btn_mobile_) {
       const bool mob = it->second->config().mobile;
-      btn_mobile_->SetText(mob ? (ru ? u"Моб" : u"Mob")
-                               : (ru ? u"ПК" : u"PC"));
-      btn_mobile_->SetEnabledTextColors(
-          mob ? SkColorSetRGB(130, 212, 255) : SkColorSetRGB(186, 206, 224));
-      btn_mobile_->SetBackground(views::CreateRoundedRectBackground(
-          mob ? SkColorSetARGB(46, 91, 182, 245)
-              : SkColorSetARGB(14, 255, 255, 255),
-          8));
+      btn_mobile_->SetIcon(mob ? &kMobileIcon : &kDesktopWindowsIcon);
+      btn_mobile_->SetToggled(mob);
       btn_mobile_->SetTooltipText(
           mob ? (ru ? u"Мобильный вид (телефон) — нажми для версии ПК"
                     : u"Mobile view (phone) — click for Desktop")
@@ -1440,14 +1550,16 @@ void KrDockView::UpdateHeader() {
     }
   }
   if (btn_overlay_) {
-    btn_overlay_->SetEnabledTextColors(
-        overlay_ ? SkColorSetRGB(130, 212, 255)
-                 : SkColorSetRGB(186, 206, 224));
+    btn_overlay_->SetIcon(overlay_ ? &kKeepIcon : &kKeepOffIcon);
+    btn_overlay_->SetToggled(overlay_);
     btn_overlay_->SetTooltipText(
         overlay_ ? (ru ? u"Режим: Поверх страницы (нажми для сдвига)"
                        : u"Mode: Overlay (click for Push)")
                  : (ru ? u"Режим: Сдвиг области (нажми для Поверх)"
                        : u"Mode: Push (click for Overlay)"));
+  }
+  if (btn_side_) {
+    btn_side_->SetIcon(right_side_ ? &kDockToLeftIcon : &kDockToRightIcon);
   }
 }
 

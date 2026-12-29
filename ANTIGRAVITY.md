@@ -1,4 +1,19 @@
-# KRbrowser 4.3.1 · KR Dock Mobile View, Toolbar Toggle & Notebook Inline Links · Актуальный релиз на `main` (29 декабря 2026)
+# KRbrowser 4.3.2 · Startup Crash Fix, KR Dock Native Vector Icons & Working Zoom · Актуальный релиз на `main` (29 декабря 2026)
+
+- **Критическое исправление запуска после обновления (`native/dock.cjs` → `chrome/browser/ui/views/frame/app_menu_button.cc`, `native/files.json` = 160 файлов):** устранён `CHECK(element)` краш в `AppMenuButton::GetAnchor()` при появлении `SessionCrashedBubble` до показа окна (после тихого обновления/аварийного выхода). Проверено на изолированной копии `Preferences` с `exit_type: "Crashed"` (`RUNNING_OK`).
+- **KR Dock (`native/kr_dock.inc`, `native/kr_network.cc`):**
+  - Все кнопки в шапке и внизу рельсы переведены на нативные векторные иконки Chromium (`KrDockIconButton`: `kArrowBackIcon`, `kRefreshIcon`, `kMobileIcon`/`kDesktopWindowsIcon`, `kOpenInNewIcon`, `kKeepIcon`/`kKeepOffIcon`, `kDockToRightIcon`/`kDockToLeftIcon`, `kCloseIcon`, `kAddIcon`, `kSettingsIcon`, `kLeftPanelCloseFlippableIcon`/`kRightPanelCloseFlippableIcon`) в стиле Dark Liquid Matte без серых квадратов.
+  - Масштабирование `50–150%` перенесено в `PreHandleKeyboardEvent` (`Ctrl +`/`−`/`0`) + добавлен `ContentsZoomChange` (`Ctrl + колесо мыши`).
+  - Исправлен переключатель `Моб / ПК` для Gmail / Яндекс Почты (переход на корневой `cfg_.url` при смене режима).
+- **Обновлена галерея скриншотов и GitHub:** добавлены свежие `1920×1080` скриншоты (`13-kr-dock.png`, `14-notebook.png`, `15-media-studio.png`, обновлены `05-tabs-frame.png` и `08-control-center.png`), обновлены двуязычный `README.md` и описание репозитория на GitHub.
+- **Опубликован GitHub Release `v4.3.2` (`Latest`):**
+  - `dist/KRbrowser-Setup-4.3.2-x64.exe` (271.4 MiB, `SHA-256: 260952AD796727FCF1C4DA31081240932EB3705675398EC77B72D2FB48D9BE23`)
+  - `dist/KRbrowser-Portable-4.3.2-x64.zip` (327.6 MiB, `SHA-256: D6A7E7FF22FCD03808FC567473BADBD557BA5E1C4997CFDFB607796B80CC8464`)
+  - `dist/SHA256.txt` и `dist/update-manifest.json` (`KRUPDATE1=true`, `KRSETUP1=true`).
+
+---
+
+# KRbrowser 4.3.1 · KR Dock Mobile View, Toolbar Toggle & Notebook Inline Links · Предыдущий релиз на `main` (29 декабря 2026)
 
 - **KR Dock (`native/kr_dock.inc`, `native/dock.cjs`, `native/kr_network.cc`, `native/control_center.js`):** добавлен переключатель **`Моб` / `ПК`** в шапке панели и ПКМ-меню (нативный `UserAgentOverride` + `Sec-CH-UA-Mobile: ?1`, для ВК включён по умолчанию), независимое масштабирование `75–150%` (`Ctrl +`/`−`/`0` + `HostZoomMap::SetTemporaryZoomLevel`) и кнопка `kDockToLeftIcon` на тулбаре рядом с Блокнотом.
 - **KR Блокнот (`native/kr_notes.js`, `native/kr_notes.css`):** убран нижний дубль ссылок — ссылки кликабельны прямо внутри строки текста (`contenteditable` без `innerHTML`), добавлен крестик `×` (и средняя кнопка) на вкладках-листах (пустой лист закрывается в 1 клик, заполненный — по подтверждению с физическим удалением файлов из `KRNotesMedia\`).

@@ -890,7 +890,7 @@ class KrNetworkHandler final : public content::WebUIMessageHandler {
           row.Set("notifications", safe_notif);
           row.Set("width", std::clamp(d->FindInt("width").value_or(440), 320, 900));
           row.Set("mobile", d->FindBool("mobile").value_or(*id == "vk"));
-          row.Set("zoom", std::clamp(d->FindInt("zoom").value_or(100), 75, 150));
+          row.Set("zoom", std::clamp(d->FindInt("zoom").value_or(100), 50, 150));
           kr_dock::ApplyNotificationSetting(profile, g.spec(), safe_notif);
           clean.Append(std::move(row));
         }
