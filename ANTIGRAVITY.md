@@ -1,3 +1,14 @@
+# KRbrowser 4.1.1 Hotfix · Актуальный релиз на `main` (29 декабря 2026)
+
+- **Хотфикс белого экрана Новой вкладки после сворачивания окна > 8 с (`native/singularity_bg.js`):** после `WEBGL_lose_context.loseContext()` в `disposeMainPipe()` старый `<canvas id="krCryoCanvas">` удаляется и заменяется свежим скрытым `<canvas>` (с фоном `#080D15`), добавлена обработка системного `webglcontextlost` и проверка `isContextLost()`. Вся экономия RAM/VRAM из `4.1.0` сохранена.
+- Опубликован GitHub Release `v4.1.1` (`Latest`) в `xKubikRubikx/KRbrowser` с 4 файлами:
+  - `dist/KRbrowser-Setup-4.1.1-x64.exe` (267.0 MiB, `SHA-256: 415BE0B75354B9773CA75FF09C98190CF72A9D139321E704E8D5A157132CF8F4`)
+  - `dist/KRbrowser-Portable-4.1.1-x64.zip` (327.3 MiB, `SHA-256: 630A30F1BF59908550899982516A4589B8A62A967DCCD6775032C48B6F384A3B`)
+  - `dist/SHA256.txt` и `dist/update-manifest.json` (обе подписи ECDSA P-256 `KRUPDATE1` + `KRSETUP1` существующим ключом, верифицированы).
+  - MSI audit: 280 файлов, user-scope, 2 ярлыка — PASS.
+
+---
+
 # KRbrowser 4.1.0 Performance Edition · Актуальный релиз на `main` (29 декабря 2026)
 
 - **Ветка `performance/4.1` (`a06fd68`) объединена в `main`**, опубликован GitHub Release `v4.1.0` (`Latest`) в `xKubikRubikx/KRbrowser` с 4 файлами (`KRbrowser-Setup-4.1.0-x64.exe`, `KRbrowser-Portable-4.1.0-x64.zip`, `SHA256.txt`, подписанный `update-manifest.json` с обеими подписями ECDSA P-256 `KRUPDATE1` и `KRSETUP1`).

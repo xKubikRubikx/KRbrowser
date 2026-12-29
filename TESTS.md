@@ -323,3 +323,11 @@ KR4. Изолированные прогоны work/kr4-final.cjs и work/kr4qa.
   - MSI audit (`8BDC5EE69E7FF2D50C7B6082AF397B9FEF3476570CA7EDD32387CEE76FE10190`): 280 файлов, user-scope, 2 ярлыка — PASS.
   - `KRbrowser-Setup-4.1.0-x64.exe` (267.0 MiB, `C4F75D06CDDFC99A2943F39D26AC760BE7BB5604EAA9B621E4F84CCBA6D6B7E5`) + визуальный снимок окна установщика `work/setup-ui-4.1.0.png` — PASS.
   - `dist/update-manifest.json`: обе подписи ECDSA P-256 (`KRUPDATE1` и `KRSETUP1`) созданы существующим ключом и верифицированы по `native/updater_pubkey.pem` (`okZip: true`, `okSetup: true`) — PASS.
+
+## 4.1.1 · Hotfix WebGL-восстановления (29.12.2026)
+
+- `node --check native/singularity_bg.js` и `node native/assemble.cjs --apply` (3 файла: `home.js`, `toolbar_view.cc`, `kr_network.cc`) — PASS.
+- Быстрая сборка (`toolbar_view.obj`, `kr_network.obj`, `grit` 3.9 с, `pak_util` 1.9 с, `lld-link chrome.dll` 33.8 с) + `node native/smoke.cjs` — PASS.
+- Живой тест реального сворачивания чистого `chrome.exe` (без Playwright/CDP) через Win32 `SW_MINIMIZE` на 10.5 с (>8 с таймера `hiddenEvictTimer`) → `SW_RESTORE` + снимок `PrintWindow`: `avgLum=42.3`, `whitePct=0.33%` (визуально подтверждён чистый 2K-фон Земли без белых артефактов) — PASS.
+- Живые тесты переключения `minimal → saturn` (`avgLum=34.3`, `whitePct=0.06%`) и имитации `webglcontextlost` (`avgLum=34.3`, `whitePct=0.06%`) — PASS.
+- Упаковка `4.1.1`: `KRbrowser-Portable-4.1.1-x64.zip` (`630A30F1BF59908550899982516A4589B8A62A967DCCD6775032C48B6F384A3B`), MSI audit (280 файлов, user-scope, 2 ярлыка — PASS), `KRbrowser-Setup-4.1.1-x64.exe` (`415BE0B75354B9773CA75FF09C98190CF72A9D139321E704E8D5A157132CF8F4`, 267.0 MiB), `dist/update-manifest.json` (`KRUPDATE1=true`, `KRSETUP1=true`) — PASS.

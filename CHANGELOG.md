@@ -378,3 +378,13 @@
 - **Релизные артефакты (`dist/`)**:
   - `KRbrowser-Setup-4.1.0-x64.exe` (267.0 MiB, `FileVersion 4.1.0.0`, SHA-256 `C4F75D06CDDFC99A2943F39D26AC760BE7BB5604EAA9B621E4F84CCBA6D6B7E5`)
   - `KRbrowser-Portable-4.1.0-x64.zip` (327.3 MiB, `FileVersion 4.1.0.0`, SHA-256 `D661538463E7A49F4146017198B65EB70BA4F004B5DE1480049B18CBC23D55EF`)
+
+
+# 4.1.1 — Hotfix (исправление белого фона Новой вкладки после сворачивания окна)
+- **Исправлен баг WebGL-фона после сворачивания окна > 8 секунд или переключения `Статичный → 3D-мир` (`native/singularity_bg.js`):**
+  - В `4.1.0` фоновая очистка VRAM вызывала `WEBGL_lose_context.loseContext()` на том же DOM-элементе `<canvas id="krCryoCanvas">`, из-за чего при разворачивании окна Chromium возвращал permanently lost WebGL-контекст и рисовал белый экран со значком сломанного WebGL до обновления вкладки.
+  - Теперь `disposeMainPipe()` полностью удаляет старый `<canvas>` и заменяет его новым скрытым элементом с тёмной подложкой `#080D15`, а при возврате окна создаётся свежий WebGL2-контекст.
+  - Добавлено автовосстановление при системном событии `webglcontextlost` (сон Windows / сброс драйвера GPU) и проверка `isContextLost()` в основном и превью-конвейерах. Вся экономия RAM/VRAM из `4.1.0` полностью сохранена.
+- **Релизные артефакты (`dist/`):**
+  - `KRbrowser-Setup-4.1.1-x64.exe` (267.0 MiB, `FileVersion 4.1.1.0`, SHA-256 `415BE0B75354B9773CA75FF09C98190CF72A9D139321E704E8D5A157132CF8F4`)
+  - `KRbrowser-Portable-4.1.1-x64.zip` (327.3 MiB, `FileVersion 4.1.1.0`, SHA-256 `630A30F1BF59908550899982516A4589B8A62A967DCCD6775032C48B6F384A3B`)

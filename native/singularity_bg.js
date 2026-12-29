@@ -94,10 +94,38 @@
   return
  }
 
- const canvas=document.createElement('canvas')
- canvas.id='krCryoCanvas'
- canvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;'
- document.body.prepend(canvas)
+ let canvas=null
+ function mountCanvas(hidden){
+  const c=document.createElement('canvas')
+  c.id='krCryoCanvas'
+  c.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;background:#080D15;'+(hidden?'display:none;':'')
+  c.addEventListener('webglcontextlost',e=>{
+   e.preventDefault()
+   if(canvas!==c)return
+   cancelLoop()
+   if(mainPipe){mainPipe.dispose(true);mainPipe=null}
+   mainPipeInit=false
+   ctx2d=null
+   replaceCanvas(true)
+   if(!document.hidden){
+    setTimeout(()=>{if(!document.hidden)syncLoop()},120)
+   }
+  },false)
+  document.body.prepend(c)
+  canvas=c
+  return c
+ }
+ function replaceCanvas(hidden){
+  worldReveal?.cancel()
+  worldReveal=null
+  const old=canvas
+  if(old){
+   try{old.width=1;old.height=1;old.remove()}catch{}
+   canvas=null
+  }
+  return mountCanvas(hidden)
+ }
+ mountCanvas(false)
 
  let targetMx=0,targetMy=0,mx=0,my=0,targetBoost=0,boost=0
  window.addEventListener('pointermove',e=>{
@@ -914,7 +942,7 @@
  function createGlPipeline(targetCanvas,preserveBuf,maxTexW,maxTexH,singleProgram){
   const opts={alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:!!preserveBuf,powerPreference:'low-power'}
   const g=targetCanvas.getContext('webgl2',opts)||targetCanvas.getContext('webgl',opts)
-  if(!g)return null
+  if(!g||g.isContextLost())return null
   const compile=(type,src)=>{
    const s=g.createShader(type);g.shaderSource(s,src);g.compileShader(s)
    if(!g.getShaderParameter(s,g.COMPILE_STATUS)){g.deleteShader(s);return null}
@@ -1061,14 +1089,14 @@
    return hasTex
   }
 
-  function dispose(){
+  function dispose(skipLose){
    if(disposed)return
    disposed=true
    for(const k of Object.keys(glTex)){try{g.deleteTexture(glTex[k])}catch{};delete glTex[k]}
    for(const k of Object.keys(progs)){try{g.deleteProgram(progs[k].prog)}catch{};delete progs[k]}
    try{g.deleteShader(vs)}catch{}
    try{g.deleteTexture(fallbackTex)}catch{}
-   try{const ext=g.getExtension('WEBGL_lose_context');if(ext)ext.loseContext()}catch{}
+   if(!skipLose){try{const ext=g.getExtension('WEBGL_lose_context');if(ext)ext.loseContext()}catch{}}
   }
 
   return {gl:g,draw,evictAll,dispose}
@@ -1077,7 +1105,15 @@
  let mainPipe=null,mainPipeInit=false,ctx2d=null
  function ensureMainPipe(){
   if(document.hidden)return null
+  if(mainPipe&&mainPipe.gl.isContextLost()){
+   mainPipe.dispose(true)
+   mainPipe=null
+   mainPipeInit=false
+   ctx2d=null
+   replaceCanvas(true)
+  }
   if(mainPipeInit)return mainPipe
+  if(!canvas||!canvas.isConnected)mountCanvas(true)
   mainPipeInit=true
   resize()
   mainPipe=createGlPipeline(canvas,false,0,0,true)
@@ -1087,12 +1123,14 @@
  }
  function disposeMainPipe(){
   if(mainPipe){
-   mainPipe.dispose()
+   mainPipe.dispose(false)
    mainPipe=null
   }
   mainPipeInit=false
   ctx2d=null
-  canvas.width=1;canvas.height=1
+  // Replace the canvas element after WEBGL_lose_context so restoring the window
+  // gets a brand-new WebGL context instead of a permanently lost white canvas.
+  replaceCanvas(true)
  }
 
  // Reusable offscreen WebGL renderer for Personalization hero & scene thumbnails (auto-disposed when idle)
@@ -1131,6 +1169,9 @@
    c2.clearRect(0,0,w,h)
    c2.drawImage(thumbCache.get(cacheKey),0,0,w,h)
    return
+  }
+  if(thumbPipe&&thumbPipe.gl.isContextLost()){
+   thumbPipe.dispose(true);thumbPipe=null;thumbCanvas=null;thumbCache.clear()
   }
   if(!thumbCanvas){
    thumbCanvas=document.createElement('canvas')
@@ -1208,19 +1249,22 @@
  function drawFrame(tSec){
   if(document.hidden)return
   if(cfg.mode==='minimal'||hasCustomBg()||document.documentElement.classList.contains('kr-cc-open')){
-   canvas.style.display='none'
+   if(canvas)canvas.style.display='none'
    if(cfg.mode==='minimal'||hasCustomBg())disposeMainPipe()
    return
   }
-  canvas.style.display='block'
   const pipe=ensureMainPipe()
   if(pipe){
+   canvas.style.display='block'
    pipe.draw(cfg.mode,canvas.width,canvas.height,tSec,mx,my,boost,seasonMap[effectiveSeason()]??0,intVal(),0.0,true,drawOnce)
   }else if(ctx2d){
+   canvas.style.display='block'
    const w=canvas.width,h=canvas.height
    const g=ctx2d.createRadialGradient(w*0.82,h*0.78,w*0.04,w*0.82,h*0.78,Math.max(w,h)*0.75)
    g.addColorStop(0,'#1D3C5E');g.addColorStop(0.4,'#0C1624');g.addColorStop(1,'#070B12')
    ctx2d.fillStyle=g;ctx2d.fillRect(0,0,w,h)
+  }else if(canvas){
+   canvas.style.display='none'
   }
  }
  function drawOnce(){if(document.hidden)return;resize();drawFrame(lastTime)}
@@ -1257,15 +1301,18 @@
   if(worldDock)worldDock.refresh()
   cancelLoop()
   if(cfg.mode==='minimal'||hasCustomBg()||document.documentElement.classList.contains('kr-cc-open')){
-   canvas.style.display='none'
+   if(canvas)canvas.style.display='none'
    if(cfg.mode==='minimal'||hasCustomBg())disposeMainPipe()
    return
   }
   if(document.hidden)return
   resize()
-  canvas.style.display='block'
   const reduced=cfg.noAnim||reducedMotion.matches||document.documentElement.classList.contains('kr-reduced')
-  if(reduced||!winFocused){drawFrame(lastTime);return}
+  if(reduced||!winFocused){
+   drawFrame(lastTime)
+   raf=requestAnimationFrame(()=>{raf=0;drawOnce()})
+   return
+  }
   raf=requestAnimationFrame(loop)
  }
  let hiddenEvictTimer=0
