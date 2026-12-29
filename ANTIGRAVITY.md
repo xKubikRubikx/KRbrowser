@@ -1,11 +1,14 @@
-# KRbrowser 4.3.0 · KR Dock (локальная тестовая сборка на `feature/kr-dock`, не опубликовано · 29 декабря 2026)
+# KRbrowser 4.3.0 · KR Dock · Актуальный релиз на `main` (29 декабря 2026)
 
-- **Ветка `feature/kr-dock` (поверх `main` `6ec9ee4`), НЕ публиковать и НЕ обновлять публичный канал автообновлений до подтверждения владельца!**
+- **Ветка `feature/kr-dock` объединена в `main`, опубликован GitHub Release `v4.3.0` (`Latest`) в `xKubikRubikx/KRbrowser` с 4 файлами:**
+  - `dist/KRbrowser-Setup-4.3.0-x64.exe` (271.4 MiB, `SHA-256: 021F6FA3E2E3F924902667DF2628E1A51DAE47B67FBA9152B720FE1B30F7BA01`)
+  - `dist/KRbrowser-Portable-4.3.0-x64.zip` (327.6 MiB, `SHA-256: ECB74F68A3F3497F591E7ED41CFD51C624CFCBC01D921FCE0DEC4EA1F81DBBCD`)
+  - `dist/SHA256.txt` и `dist/update-manifest.json` (`KRUPDATE1=true`, `KRSETUP1=true`).
 - **Нативный KR Dock (`native/kr_dock_layout.h`, `native/kr_dock.inc`, `native/dock.cjs`, `native/control_center.js`, `native/kr_network.cc`):** независимая боковая панель веб-приложений на полноценных `content::WebContents` (без `iframe`), с нулевым изменением ABI `BrowserView` (статический реестр `BrowserView* → KrDockView*`). Поддерживает 8 пресетов (Telegram Web, WhatsApp Web, ВКонтакте, Discord, ChatGPT, Google Gemini, Gmail, Яндекс Почта — не загружаются автоматически) + любые пользовательские сайты, перетаскивание иконок, контекстное меню, изменение ширины с запоминанием на приложение, режимы Сдвиг/Поверх, слева/справа, полное скрытие, OAuth popups (`window.opener`), внешние ссылки в обычных вкладках, уведомления, счётчик непрочитанных из `TitleWasSet`, ленивую инициализацию (`0` загруженных на старте) и 3 режима жизненного цикла (`active` / `eco` / `unload`, защита активного аудио/звонков).
 - **Split View Home (`native/dock.cjs` → `browser_commands.cc`, `toolbar_view.cc`):** новая половина Split View открывает стартовую страницу KRbrowser вместо `tab-search` + добавлена кнопка `⌂ Главная в этой половине`.
 - **Выравнивание фавиконок вкладок (`native/dock.cjs` → `tab.cc`):** `favicon_bounds` выровнен по вертикальному центру `contents_rect` на 100%, 125% и 150% DPI без изменения геометрии капсул Dark Liquid Matte.
 - **KR Блокнот (`native/cryo.cjs`, `native/kr_network.cc`, `native/kr_notes.js`, `native/kr_notes.css`):** новая иконка блокнота с карандашом (`vector_icons::kEditSquareIcon`), кликабельные ссылки в тексте, локальные медиа-вложения (фото/скриншоты `Ctrl+V`/видео/аудио) в `<Profile>\KRNotesMedia\` (0 Base64 в JSON, загрузка видео/аудио по клику, сохранность после удаления оригинала и мгновенное физическое `base::DeleteFile` при удалении из блокнота).
-- **Локальная сборка для тестирования:** `release/KRbrowser-4.3.0-dev/KRbrowser.exe` и `release/KRbrowser-4.3.0-dev.zip` (`SHA-256: ECB74F68A3F3497F591E7ED41CFD51C624CFCBC01D921FCE0DEC4EA1F81DBBCD`). Полный отчёт: `KR_DOCK_REPORT.md`.
+- **Полный отчёт:** `KR_DOCK_REPORT.md`.
 
 ---
 

@@ -1,8 +1,8 @@
 # KRbrowser 4.3.0 — KR Dock Technical & Test Report
 
-**Branch:** `feature/kr-dock`  
-**Local test build (not published):** `release/KRbrowser-4.3.0-dev/KRbrowser.exe`  
-**Local archive:** `release/KRbrowser-4.3.0-dev.zip` (`SHA-256: ECB74F68A3F3497F591E7ED41CFD51C624CFCBC01D921FCE0DEC4EA1F81DBBCD`)  
+**Branch:** `main` (merged from `feature/kr-dock`)  
+**Release Setup:** `dist/KRbrowser-Setup-4.3.0-x64.exe` (271.4 MiB, `SHA-256: 021F6FA3E2E3F924902667DF2628E1A51DAE47B67FBA9152B720FE1B30F7BA01`)  
+**Release Portable:** `dist/KRbrowser-Portable-4.3.0-x64.zip` (327.6 MiB, `SHA-256: ECB74F68A3F3497F591E7ED41CFD51C624CFCBC01D921FCE0DEC4EA1F81DBBCD`)  
 **Engine:** Chromium `159.0.8154.107` (incremental build, 7 object files + `resources.pak` + `chrome.dll`, zero ABI changes)
 
 ---

@@ -417,7 +417,7 @@
   - `KRbrowser-Portable-4.2.0-x64.zip` (327.5 MiB, `FileVersion 4.2.0.0`, SHA-256 `DC6BBA6DD240A934615A104120B8A6802A20F778587376E9B24910FCAD07DB13`)
 
 
-# 4.3.0 — KR Dock (Universal Sidebar Web Apps) / KR Dock — универсальная боковая панель веб-приложений *(local test build on `feature/kr-dock`, not published)*
+# 4.3.0 — KR Dock (Universal Sidebar Web Apps) / KR Dock — универсальная боковая панель веб-приложений
 
 ### English
 - **KR Dock — Native Sidebar Web Applications (`native/kr_dock_layout.h`, `native/kr_dock.inc`, `native/dock.cjs`, `native/control_center.js`, `native/kr_network.cc`):**
@@ -446,4 +446,7 @@
 - **Улучшения KR Блокнота (`native/cryo.cjs`, `native/kr_network.cc`, `native/kr_notes.js`, `native/kr_notes.css`):**
   - Иконка на панели заменена на узнаваемый блокнот с карандашом (`vector_icons::kEditSquareIcon`).
   - Добавлено прикрепление картинок, скриншотов (`Ctrl+V`), видео и аудио + авто-кликабельные ссылки в тексте заметок. Медиафайлы хранятся отдельно на диске в `<Profile>\KRNotesMedia\` (без Base64 в JSON), видео и аудио грузятся строго по клику, копии сохраняются после удаления оригинала из Загрузок, а при удалении карточки или листка файлы физически удаляются с диска ПК.
-- **Локальная тестовая сборка (без публикации):** `release/KRbrowser-4.3.0-dev` и `release/KRbrowser-4.3.0-dev.zip` (`SHA-256: ECB74F68A3F3497F591E7ED41CFD51C624CFCBC01D921FCE0DEC4EA1F81DBBCD`). Подробный отчёт: `KR_DOCK_REPORT.md`.
+- **Релизные артефакты (`dist/`):**
+  - `KRbrowser-Setup-4.3.0-x64.exe` (271.4 MiB, `FileVersion 4.3.0.0`, SHA-256 `021F6FA3E2E3F924902667DF2628E1A51DAE47B67FBA9152B720FE1B30F7BA01`)
+  - `KRbrowser-Portable-4.3.0-x64.zip` (327.6 MiB, `FileVersion 4.3.0.0`, SHA-256 `ECB74F68A3F3497F591E7ED41CFD51C624CFCBC01D921FCE0DEC4EA1F81DBBCD`)
+  - Подробный технический отчёт и замеры: `KR_DOCK_REPORT.md`.
