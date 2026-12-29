@@ -201,7 +201,7 @@ void SetRoute(Profile* profile, int port) {
     }
     auto config = ProxyConfigDictionary::CreateFixedServers(
         port < 0 ? "https://127.0.0.1:1"
-                 : "http://127.0.0.1:" + base::NumberToString(port),
+                 : "socks5://127.0.0.1:" + base::NumberToString(port),
         "<-loopback>");
     config.Set("kr_enabled", true);
     config.Set("kr_restore_rtc", restore_rtc);

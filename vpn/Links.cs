@@ -252,6 +252,7 @@ internal static class Links {
                 var flow=Take("flow");
                 if(flow=="xtls-rprx-vision"||flow=="xtls-rprx-vision-udp443")o["flow"]="xtls-rprx-vision";
                 else if(flow!=""&&flow!="none")throw new FormatException();
+                o["packet_encoding"]="xudp";
             }else o["password"]=Required(DecodeRaw(u.UserInfo));
             var security=Take("security",vless?"":"tls").ToLowerInvariant();
             if(security is not ("reality" or "tls"))throw new FormatException();

@@ -37,10 +37,12 @@ edit('chrome/browser/ui/color/material_tab_strip_color_mixer.cc',[
 // 2. Live VPN status indicator button on toolbar (no extra Shield clutter) + Cryo KR button
 edit('chrome/browser/ui/views/toolbar/toolbar_view.h',[
  ['  raw_ptr<views::LabelButton> kr_button_ = nullptr;',
-  `  raw_ptr<views::LabelButton> kr_vpn_button_ = nullptr;
+  `  raw_ptr<views::LabelButton> kr_ext_button_ = nullptr;
+  raw_ptr<views::LabelButton> kr_vpn_button_ = nullptr;
   PrefChangeRegistrar kr_vpn_prefs_;
   void RefreshKrVpnButton();
   void RefreshKrButton();
+  void ToggleKrExtensionsPopup();
   void ToggleKrVpnPopup();
   void CloseKrPanel();
   raw_ptr<views::LabelButton> kr_button_ = nullptr;`]
@@ -48,7 +50,19 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.h',[
 
 edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
  ['#include "ui/views/controls/scroll_view.h"',
-  `#include "ui/views/controls/scroll_view.h"
+  `#include <algorithm>
+#include "components/vector_icons/vector_icons.h"
+#include "extensions/browser/disable_reason.h"
+#include "extensions/browser/extension_registrar.h"
+#include "extensions/browser/extension_registry.h"
+#include "extensions/browser/extension_system.h"
+#include "extensions/browser/management_policy.h"
+#include "extensions/common/extension.h"
+#include "extensions/common/manifest.h"
+#include "ui/views/border.h"
+#include "ui/views/controls/button/toggle_button.h"
+#include "ui/views/controls/label.h"
+#include "ui/views/controls/scroll_view.h"
 #include "ui/views/controls/webview/webview.h"`],
  ['void ToolbarView::RefreshKrMedia() {',
   `namespace {
@@ -70,6 +84,152 @@ void ToolbarView::CloseKrPanel() {
   if (kr_widget_) {
     kr_widget_->Close();
   }
+}
+
+void ToolbarView::ToggleKrExtensionsPopup() {
+  if (kr_widget_) {
+    kr_widget_->Close();
+    return;
+  }
+  auto* profile = browser_->GetProfile();
+  if (!kr_ext_button_ || !profile || profile->IsOffTheRecord() ||
+      profile->IsChild()) {
+    return;
+  }
+  const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
+  kr_delegate_ = std::make_unique<views::BubbleDialogDelegate>(
+      kr_ext_button_.get(), views::BubbleBorder::TOP_RIGHT);
+  kr_delegate_->SetButtons(0);
+  kr_delegate_->SetTitle(ru ? u"Расширения" : u"Extensions");
+  kr_delegate_->set_corner_radius(18);
+  kr_delegate_->SetBackgroundColor(SkColorSetRGB(16, 17, 21));
+
+  auto* scroll =
+      kr_delegate_->SetContentsView(std::make_unique<views::ScrollView>());
+  scroll->ClipHeightTo(0, 420);
+  auto* list = scroll->SetContents(std::make_unique<views::View>());
+  list->SetLayoutManager(std::make_unique<views::BoxLayout>(
+      views::BoxLayout::Orientation::kVertical, gfx::Insets::VH(4, 2), 6));
+
+  struct ExtRow {
+    std::string id;
+    std::u16string name;
+    std::u16string version;
+    bool enabled;
+    bool can_modify;
+  };
+  std::vector<ExtRow> rows;
+  auto* registry = extensions::ExtensionRegistry::Get(profile);
+  auto* policy = extensions::ExtensionSystem::Get(profile)->management_policy();
+  auto collect = [&](const extensions::ExtensionSet& set, bool is_enabled) {
+    for (const auto& ext : set) {
+      if (!ext || extensions::Manifest::IsComponentLocation(ext->location()) ||
+          ext->is_theme() || !ext->is_extension()) {
+        continue;
+      }
+      const bool modifiable =
+          !policy || policy->UserMayModifySettings(ext.get(), nullptr);
+      rows.push_back({ext->id(), base::UTF8ToUTF16(ext->name()),
+                      base::UTF8ToUTF16(ext->version().GetString()),
+                      is_enabled, modifiable});
+    }
+  };
+  if (registry) {
+    collect(registry->enabled_extensions(), true);
+    collect(registry->disabled_extensions(), false);
+  }
+  std::sort(rows.begin(), rows.end(), [](const ExtRow& a, const ExtRow& b) {
+    if (a.enabled != b.enabled) return a.enabled > b.enabled;
+    return base::ToLowerASCII(a.name) < base::ToLowerASCII(b.name);
+  });
+
+  if (rows.empty()) {
+    auto* empty_lbl = list->AddChildView(std::make_unique<views::Label>(
+        ru ? u"Нет установленных расширений" : u"No installed extensions"));
+    empty_lbl->SetEnabledColor(SkColorSetRGB(154, 160, 172));
+    empty_lbl->SetBorder(views::CreateEmptyBorder(gfx::Insets::VH(16, 12)));
+    empty_lbl->SetHorizontalAlignment(gfx::ALIGN_CENTER);
+  } else {
+    for (const auto& r : rows) {
+      auto* card = list->AddChildView(std::make_unique<views::View>());
+      card->SetBackground(
+          views::CreateRoundedRectBackground(SkColorSetRGB(29, 31, 37), 12));
+      auto* row_layout =
+          card->SetLayoutManager(std::make_unique<views::BoxLayout>(
+              views::BoxLayout::Orientation::kHorizontal,
+              gfx::Insets::VH(8, 12), 10));
+      row_layout->set_cross_axis_alignment(
+          views::BoxLayout::CrossAxisAlignment::kCenter);
+
+      auto* name_lbl =
+          card->AddChildView(std::make_unique<views::Label>(r.name));
+      name_lbl->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+      name_lbl->SetElideBehavior(gfx::ELIDE_TAIL);
+      name_lbl->SetMaximumWidthSingleLine(216);
+      name_lbl->SetTooltipText(r.name + u" v" + r.version);
+      name_lbl->SetEnabledColor(r.enabled ? SkColorSetRGB(238, 241, 246)
+                                          : SkColorSetRGB(138, 144, 156));
+      row_layout->SetFlexForView(name_lbl, 1);
+
+      auto toggle_ptr = std::make_unique<views::ToggleButton>();
+      auto* toggle = card->AddChildView(std::move(toggle_ptr));
+      toggle->SetIsOn(r.enabled);
+      toggle->SetEnabled(r.can_modify);
+      toggle->GetViewAccessibility().SetName(r.name);
+      toggle->SetTooltipText(
+          r.can_modify
+              ? (ru ? u"Включить / выключить расширение"
+                    : u"Enable / disable extension")
+              : (ru ? u"Управляется политикой" : u"Managed by policy"));
+      toggle->SetCallback(base::BindRepeating(
+          [](base::WeakPtr<ToolbarView> toolbar, std::string ext_id,
+             views::ToggleButton* btn, views::Label* lbl) {
+            if (!toolbar || !toolbar->browser_) return;
+            auto* prof = toolbar->browser_->GetProfile();
+            auto* reg = extensions::ExtensionRegistrar::Get(prof);
+            auto* rgy = extensions::ExtensionRegistry::Get(prof);
+            if (!reg || !rgy) return;
+            const bool want_on = btn->GetIsOn();
+            if (want_on) {
+              reg->EnableExtension(ext_id);
+            } else {
+              reg->DisableExtension(
+                  ext_id, {extensions::disable_reason::DISABLE_USER_ACTION});
+            }
+            const bool actual_on = rgy->enabled_extensions().Contains(ext_id);
+            if (btn->GetIsOn() != actual_on) {
+              btn->SetIsOn(actual_on);
+            }
+            lbl->SetEnabledColor(actual_on ? SkColorSetRGB(238, 241, 246)
+                                           : SkColorSetRGB(138, 144, 156));
+          },
+          kr_weak_.GetWeakPtr(), r.id, base::Unretained(toggle),
+          base::Unretained(name_lbl)));
+    }
+  }
+
+  auto* manage = list->AddChildView(std::make_unique<views::LabelButton>(
+      base::BindRepeating(
+          [](base::WeakPtr<ToolbarView> toolbar) {
+            if (!toolbar || !toolbar->browser_) return;
+            auto window = toolbar->browser_->GetWeakPtr();
+            if (toolbar->kr_widget_) toolbar->kr_widget_->Close();
+            if (window && chrome::IsCommandEnabled(window.get(),
+                                                   IDC_MANAGE_EXTENSIONS)) {
+              chrome::ExecuteCommand(window.get(), IDC_MANAGE_EXTENSIONS);
+            }
+          },
+          kr_weak_.GetWeakPtr()),
+      ru ? u"Все расширения…" : u"Manage extensions…"));
+  manage->SetMinSize(gfx::Size(296, 34));
+  manage->SetHorizontalAlignment(gfx::ALIGN_CENTER);
+  manage->SetEnabledTextColors(SkColorSetRGB(224, 232, 242));
+  manage->SetTextColor(views::Button::STATE_HOVERED,
+                       SkColorSetRGB(168, 223, 245));
+  manage->SetBackground(
+      views::CreateRoundedRectBackground(SkColorSetRGB(36, 38, 45), 12));
+
+  ShowKrPanel();
 }
 
 void ToolbarView::ToggleKrVpnPopup() {
@@ -163,6 +323,22 @@ void ToolbarView::RefreshKrButton() {
 void ToolbarView::RefreshKrMedia() {`],
  ['  kr_button_ = AddChildView(std::make_unique<views::LabelButton>(\n      base::BindRepeating(&ToolbarView::ToggleKrControls,\n                          kr_weak_.GetWeakPtr(), false),\n      u"KR"));',
   `  if (!browser_->GetProfile()->IsOffTheRecord() && !browser_->GetProfile()->IsChild()) {
+    const bool ext_ru = base::i18n::GetConfiguredLocale().starts_with("ru");
+    kr_ext_button_ = AddChildView(std::make_unique<views::LabelButton>(
+        base::BindRepeating(&ToolbarView::ToggleKrExtensionsPopup,
+                            kr_weak_.GetWeakPtr()), u""));
+    kr_ext_button_->SetMinSize(gfx::Size(32, 30));
+    kr_ext_button_->SetHorizontalAlignment(gfx::ALIGN_CENTER);
+    kr_ext_button_->SetImageModel(
+        views::Button::STATE_NORMAL,
+        ui::ImageModel::FromVectorIcon(vector_icons::kTuneIcon,
+                                       SkColorSetRGB(172, 194, 214), 16));
+    kr_ext_button_->SetBackground(
+        views::CreateRoundedRectBackground(SK_ColorTRANSPARENT, 14));
+    kr_ext_button_->SetTooltipText(
+        ext_ru ? u"Расширения (быстро вкл/выкл)"
+               : u"Extensions (quick toggle)");
+
     kr_vpn_button_ = AddChildView(std::make_unique<views::LabelButton>(
         base::BindRepeating(&ToolbarView::ToggleKrVpnPopup,
                             kr_weak_.GetWeakPtr()), u"○ VPN"));

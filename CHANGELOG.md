@@ -388,3 +388,15 @@
 - **Релизные артефакты (`dist/`):**
   - `KRbrowser-Setup-4.1.1-x64.exe` (267.0 MiB, `FileVersion 4.1.1.0`, SHA-256 `415BE0B75354B9773CA75FF09C98190CF72A9D139321E704E8D5A157132CF8F4`)
   - `KRbrowser-Portable-4.1.1-x64.zip` (327.3 MiB, `FileVersion 4.1.1.0`, SHA-256 `630A30F1BF59908550899982516A4589B8A62A967DCCD6775032C48B6F384A3B`)
+
+
+# 4.1.2 — Стабильность встроенного VPN (SOCKS5 / OAuth) и быстрые тумблеры расширений
+- **Исправлены обрывы соединений («Соединение разорвано») и поломка Google OAuth во встроенном VPN (`native/kr_network.cc`, `vpn/Core.cs`, `vpn/Links.cs`):**
+  - Локальный туннель Chromium переведён с `http://127.0.0.1:<port>` на **`socks5://127.0.0.1:<port>`** (чистый TCP-поток с передачей доменов внутрь `sing-box` без утечек DNS и нативным Chromium silent-retry на протухших сокетах).
+  - `bootstrap_dns` для резолва домена самого VPN-сервера переведён с прямого `https://1.1.1.1` на системный **`type: "local"`** (устранены задержки и сбросы ТСПУ в РФ при обновлении DNS-кэша сервера; DNS самих сайтов по-прежнему идёт строго через `vpn_dns` внутри VPN-туннеля).
+  - Добавлены **`tcp_keep_alive: "30s"`**, **`tcp_keep_alive_interval: "10s"`**, **`connect_timeout: "10s"`** для стабильности через NAT/роутеры, **`packet_encoding: "xudp"`** для VLESS и **`interrupt_exist_connections: false`** (`interval: "3m"`) в `urltest`.
+- **Новая кнопка быстрого переключения расширений на панели (`native/cryo.cjs` → `toolbar_view.cc`):**
+  - Компактная иконка тумблеров рядом с `🧩` и `VPN` открывает тёмный поповер **Dark Liquid Matte** со всеми установленными расширениями (и включёнными, и выключенными) и мгновенными переключателями `Вкл / Выкл` без закрытия окна + кнопкой «Все расширения…» (`chrome://extensions`).
+- **Релизные артефакты (`dist/`):**
+  - `KRbrowser-Setup-4.1.2-x64.exe` (271.4 MiB, `FileVersion 4.1.2.0`, SHA-256 `99F801530E8C58995E891A6B70938804764AF2C055405EA772EE14E0346CAEA1`)
+  - `KRbrowser-Portable-4.1.2-x64.zip` (327.5 MiB, `FileVersion 4.1.2.0`, SHA-256 `1936A53E5D867A62E22726D9564AF64663F4A1F981C9A1FB81952A979D8C3E8C`)

@@ -331,3 +331,11 @@ KR4. Изолированные прогоны work/kr4-final.cjs и work/kr4qa.
 - Живой тест реального сворачивания чистого `chrome.exe` (без Playwright/CDP) через Win32 `SW_MINIMIZE` на 10.5 с (>8 с таймера `hiddenEvictTimer`) → `SW_RESTORE` + снимок `PrintWindow`: `avgLum=42.3`, `whitePct=0.33%` (визуально подтверждён чистый 2K-фон Земли без белых артефактов) — PASS.
 - Живые тесты переключения `minimal → saturn` (`avgLum=34.3`, `whitePct=0.06%`) и имитации `webglcontextlost` (`avgLum=34.3`, `whitePct=0.06%`) — PASS.
 - Упаковка `4.1.1`: `KRbrowser-Portable-4.1.1-x64.zip` (`630A30F1BF59908550899982516A4589B8A62A967DCCD6775032C48B6F384A3B`), MSI audit (280 файлов, user-scope, 2 ярлыка — PASS), `KRbrowser-Setup-4.1.1-x64.exe` (`415BE0B75354B9773CA75FF09C98190CF72A9D139321E704E8D5A157132CF8F4`, 267.0 MiB), `dist/update-manifest.json` (`KRUPDATE1=true`, `KRSETUP1=true`) — PASS.
+
+## 4.1.2 · VPN SOCKS5 Stability & Quick Extensions Toggle (29.12.2026)
+
+- Пересборка `KRNet.exe` (`vpn/prepare.ps1`) + `node vpn/test.cjs` (все 9 протоколов: `reality`, `grpc`, `hy2`, `trojan`, `ss`, `vmess`, `socks`, `https`, `http` + DPAPI + роутинг + `urltest` + Kill Switch) — PASS.
+- `node native/assemble.cjs --apply`, компиляция `kr_network.obj` + `toolbar_view.obj`, перепаковка `resources.pak`, линковка `chrome.dll` (14.2 с) + `node native/smoke.cjs` — PASS.
+- Живой сквозной тест `node vpn/native-test.cjs` (обновлён вызов `window.krOpenPanel(1)`): `socks5://127.0.0.1:<port>` прокси-трафик, блокировка WebRTC UDP (`0` утечек), Kill Switch при перезапуске и убийстве ядра, переподключение и чистое отключение — PASS (31 с).
+- Живой UIA-тест новой кнопки расширений на 2 реальных расширениях (`Demo AdGuard Helper`, `Dark Reader Test`): открытие поповера по кнопке `Расширения (быстро вкл/выкл)`, визуальный контроль Dark Liquid Matte, цикл `ToggleButton` `On → Off → On` с сохранением в списке — PASS.
+- Упаковка `4.1.2`: `KRbrowser-Portable-4.1.2-x64.zip` (`1936A53E5D867A62E22726D9564AF64663F4A1F981C9A1FB81952A979D8C3E8C`), MSI audit (280 файлов, user-scope, 2 ярлыка — PASS), `KRbrowser-Setup-4.1.2-x64.exe` (`99F801530E8C58995E891A6B70938804764AF2C055405EA772EE14E0346CAEA1`, 271.4 MiB), `dist/update-manifest.json` (`KRUPDATE1=true`, `KRSETUP1=true`) — PASS.

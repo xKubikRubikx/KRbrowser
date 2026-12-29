@@ -39,7 +39,13 @@ sealed class Core:IDisposable {
         if(links.Length==0||mode is not ("all" or "only" or "except"))throw new FormatException();
         for(int i=0;i<links.Length;i++){
             string tag="server"+i;
-            outbounds.Add(Links.Parse(links[i],tag));tags.Add(tag);
+            var ob=Links.Parse(links[i],tag);
+            ob["connect_timeout"]="10s";
+            if(ob["type"]?.ToString()!="hysteria2"){
+                ob["tcp_keep_alive"]="30s";
+                ob["tcp_keep_alive_interval"]="10s";
+            }
+            outbounds.Add(ob);tags.Add(tag);
         }
         var via="server0";
         if(links.Length>1){
@@ -47,7 +53,7 @@ sealed class Core:IDisposable {
                 (test.Scheme!="https"&&!(test.IsLoopback&&test.Scheme=="http")))throw new FormatException();
             via="pool";
             outbounds.Add(new JsonObject{["type"]="urltest",["tag"]=via,["outbounds"]=tags,["url"]=test.AbsoluteUri,
-                ["interval"]="1m",["tolerance"]=100,["interrupt_exist_connections"]=true});
+                ["interval"]="3m",["tolerance"]=100,["interrupt_exist_connections"]=false});
         }
         var rules=new JsonArray();
         outbounds.Add(new JsonObject{["type"]="direct",["tag"]="local"});
@@ -70,7 +76,7 @@ sealed class Core:IDisposable {
             ["dns"]=new JsonObject{
                 ["servers"]=new JsonArray(
                     new JsonObject{["tag"]="vpn_dns",["type"]="https",["server"]="1.1.1.1",["detour"]=via},
-                    new JsonObject{["tag"]="bootstrap_dns",["type"]="https",["server"]="1.1.1.1"}
+                    new JsonObject{["tag"]="bootstrap_dns",["type"]="local"}
                 ),
                 ["final"]="vpn_dns",
                 ["strategy"]="prefer_ipv4"
@@ -190,7 +196,7 @@ sealed class Core:IDisposable {
             ["log"]=new JsonObject{["disabled"]=true},
             ["dns"]=new JsonObject{
                 ["servers"]=new JsonArray(
-                    new JsonObject{["tag"]="bootstrap_dns",["type"]="https",["server"]="1.1.1.1"}
+                    new JsonObject{["tag"]="bootstrap_dns",["type"]="local"}
                 ),
                 ["final"]="bootstrap_dns",
                 ["strategy"]="prefer_ipv4"

@@ -1,3 +1,14 @@
+# KRbrowser 4.1.2 · VPN Stability (SOCKS5) & Quick Extensions Toggle · Актуальный релиз на `main` (29 декабря 2026)
+
+- **Стабильность встроенного VPN (`native/kr_network.cc`, `vpn/Core.cs`, `vpn/Links.cs`):** переход с `http://127.0.0.1:<port>` на `socks5://127.0.0.1:<port>` (нативный Chromium silent-retry + 0 утечек DNS), локальный `bootstrap_dns` (`type: "local"`) для резолва адреса VPN-сервера (без сбросов ТСПУ на прямом `1.1.1.1:443`), `tcp_keep_alive: "30s"`, `tcp_keep_alive_interval: "10s"`, `connect_timeout: "10s"`, `packet_encoding: "xudp"` для VLESS, `interrupt_exist_connections: false` в `urltest`.
+- **Кнопка быстрого переключения расширений на панели (`native/cryo.cjs` → `toolbar_view.h/cc`):** иконка тумблеров (`vector_icons::kTuneIcon`) перед `VPN` открывает Dark Liquid Matte поповер со всеми включёнными и выключенными расширениями, мгновенными `views::ToggleButton` (без закрытия поповера) и кнопкой `Все расширения…` (`IDC_MANAGE_EXTENSIONS`).
+- Опубликован GitHub Release `v4.1.2` (`Latest`) в `xKubikRubikx/KRbrowser` с 4 файлами:
+  - `dist/KRbrowser-Setup-4.1.2-x64.exe` (271.4 MiB, `SHA-256: 99F801530E8C58995E891A6B70938804764AF2C055405EA772EE14E0346CAEA1`)
+  - `dist/KRbrowser-Portable-4.1.2-x64.zip` (327.5 MiB, `SHA-256: 1936A53E5D867A62E22726D9564AF64663F4A1F981C9A1FB81952A979D8C3E8C`)
+  - `dist/SHA256.txt` и `dist/update-manifest.json` (`KRUPDATE1=true`, `KRSETUP1=true`).
+
+---
+
 # KRbrowser 4.1.1 Hotfix · Актуальный релиз на `main` (29 декабря 2026)
 
 - **Хотфикс белого экрана Новой вкладки после сворачивания окна > 8 с (`native/singularity_bg.js`):** после `WEBGL_lose_context.loseContext()` в `disposeMainPipe()` старый `<canvas id="krCryoCanvas">` удаляется и заменяется свежим скрытым `<canvas>` (с фоном `#080D15`), добавлена обработка системного `webglcontextlost` и проверка `isContextLost()`. Вся экономия RAM/VRAM из `4.1.0` сохранена.
