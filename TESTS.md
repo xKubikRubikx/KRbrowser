@@ -417,3 +417,17 @@ KR4. Изолированные прогоны work/kr4-final.cjs и work/kr4qa.
   - `[7/8]` `node native/split-fullscreen-test.cjs`: правая половина `585×657` в FS при видимой левой `585`, выход по реальному `Esc` → `boxW=300`, левая половина в 1 клик `585×592` при видимой правой, выход по `Esc` → `boxW=300`, `hits={left:1, right:1}` (0 перезагрузок) — PASS.
   - `[8/8]` `node native/upgrade-test.cjs`: изолированное подписанное обновление `4.3.4 → 4.3.5` (ECDSA P-256 + SHA-256, `Data` сохранён, `KRbrowser.exe=4.3.5.0`, `Setup.exe=4.3.5.0`) — PASS.
 - MSI audit (`280` файлов, user-scope, 2 ярлыка) — PASS.
+
+## 4.4.0 · KR Live Translate (Subtitles Edition) (31.12.2026)
+
+- Предрелизный набор проверок (9/9 PASS):
+  - `[1/9]` `node native/assemble.cjs --test`: `161` файл, воспроизводимая реконструкция, `changes required: 0` — PASS.
+  - `[2/9]` `native/verify-versions.ps1`: `VERSION=4.4.0`, `Launcher=4.4.0.0`, `Setup=4.4.0.0`, `Manifest=4.4.0`, `ECDSA=PASS` (`KRUPDATE1=true`, `KRSETUP1=true`) — PASS.
+  - `[3/9]` `node native/smoke.cjs`: нативный запуск и сохранение табло — PASS.
+  - `[4/9]` `node native/liquid-test.cjs`: RU + EN, 15 разделов, 1280 & 425 px, миры и акценты — PASS.
+  - `[5/9]` `node native/notes-storage-test.cjs`: 4/4 (миграция IDB + бэкап, переполнение `localStorage`, `QuotaExceededError` в IDB, многооконный merge) — PASS.
+  - `[6/9]` `node native/dock-integration-test.cjs`: 5/5 (XFO:DENY + unread `17`, Умная раскладка, полноэкранное видео, 5× цикл памяти `-82.5 МБ`, Media Studio + Crash Recovery) — PASS.
+  - `[7/9]` `node native/split-fullscreen-test.cjs`: обе половины в FS + выход по `Esc` без перезагрузки (`hits={left:1, right:1}`) — PASS.
+  - `[8/9]` `node native/live-translate-test.cjs`: 10/10 под строгим `Content-Security-Policy: require-trusted-types-for 'script'` (удаление Яндекса, сохранение 8 настроек, `0` фоновых процессов до/после, переходы `CC → CC · запуск → CC · слушаю → CC · перевод → CC`, HTML5, `file://`, YouTube, Twitch) — PASS.
+  - `[9/9]` `node native/upgrade-test.cjs`: изолированное подписанное обновление `4.3.5 → 4.4.0` (`KRbrowser.exe=4.4.0.0`, `Setup.exe=4.4.0.0`, `Data` сохранён) — PASS.
+- Упаковка и замеры: MSI audit (`291` файл, user-scope, 2 ярлыка) — PASS; 4K 60fps `0/584` dropped (`0.00%`); 10-мин 1× realtime `240` коммитов, `0` пропусков, RAM `265.8 → 273.1 МБ` (`+3.3 МБ`), CPU `10.05%`, `S2S 1047 мс`; живая ручная проверка владельцем на YouTube и Twitch (`8м21с`, `0` остаточных процессов после закрытия) — PASS. Подробности в `KR_LIVE_TRANSLATE_SUBTITLES_REPORT.md`.

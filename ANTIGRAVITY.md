@@ -1,4 +1,23 @@
-# KRbrowser 4.3.5 · Split View In-Pane Video Fullscreen & Tracked Pre-Release Suite · Актуальный релиз на `main` (29 декабря 2026)
+﻿# KRbrowser 4.4.0 · KR Live Translate (Subtitles Edition) · Актуальный релиз на `main` (31 декабря 2026)
+
+- **Удалён старый переводчик видео (Яндекс / MyMemory / VOT / SAPI)** из тулбара и Центра управления.
+- **Интегрирован KR Live Translate (Subtitles Edition)** (`native/vot.h`, `native/vot.cjs`, `native/vot_page.js`, `native/vot_ui.js`, `native/control_center.js`, `native/cryo_board.js`, `native/data_ext.cjs`, `native/package.ps1`, `native/setup_live_translate_runtime.ps1`, `native/TRANSLATION.md`, `native/live-translate-test.cjs`):
+  - Нативная кнопка **`CC`** в тулбаре (видна на HTTP/HTTPS/file://) с 5 состояниями (`CC`, `CC · запуск / XX%`, `CC · слушаю`, `CC · перевод`, `CC · ошибка`), 1-клик старт / повторный клик стоп.
+  - Прозрачный Shadow DOM оверлей **Dark Liquid Matte** (работает поверх обычного окна, Split View и полноэкранного видео `document.fullscreenElement`, 100% **Trusted Types CSP** без `innerHTML`, плавный потоковый вывод русских фраз без скачков и мерцания) со всеми 8 пользовательскими настройками.
+  - Headless-сервис `LiveTranslate/krlive/service.py` (TinyASR AVX2 + Silero VAD + OPUS-MT INT8, `127.0.0.1` + `X-KR-Token` + parent-PID watchdog, `0` фоновых процессов при выключении, загрузка рантайма и моделей по требованию со сверкой SHA-256; в установщик входит ~1.5 МБ кода + DLL без моделей).
+  - Реальные замеры: RAM `222–247 МБ` (10-мин плато `273.1 МБ`, дрейф `+3.3 МБ`), CPU `10.1%`, 4K 60fps `0/584` dropped (`0.00%`), задержка `S2S` `0.81–1.04 с`, `0` потерянных фраз.
+- **Пройдены все 9/9 предрелизных проверок (`native/release-check.ps1`):** `assemble.cjs --test` (`161` файл, `0` расхождений), `verify-versions.ps1` (`VERSION=4.4.0`, `ECDSA=PASS`), `smoke.cjs`, `liquid-test.cjs`, `notes-storage-test.cjs`, `dock-integration-test.cjs`, `split-fullscreen-test.cjs`, `live-translate-test.cjs` (под строгим Trusted Types CSP), `upgrade-test.cjs` (`4.3.5 → 4.4.0`, `Data` сохранён), MSI audit (`291` файл).
+- **Релизные артефакты `v4.4.0` (`Latest`):**
+  - `dist/KRbrowser-Setup-4.4.0-x64.exe` (`272.0 MiB`, `FileVersion 4.4.0.0`, `SHA-256: DFF93609CF66CA257F60F99DFB78E4795DE06EC1921B2562194F468088D67C66`)
+  - `dist/KRbrowser-Portable-4.4.0-x64.zip` (`328.3 MiB`, `KRbrowser.exe 4.4.0.0`, `SHA-256: 60388354543982898D1ACC809A58B8E50CC98A635B240A88C689E4F7D6BE297C`)
+  - `dist/kr-live-translate-opus-en-ru-ct2-int8.zip` (`67.0 MiB`, `SHA-256: CCEE163CF5C24D50A25CAF904EED917175D61FCCAFB808E8FB47F6944CA3E0C6`)
+  - `dist/SHA256.txt` и `dist/update-manifest.json` (`KRUPDATE1=true`, `KRSETUP1=true`, `VERSION_PARITY_OK`).
+- **Подробный отчёт:** `KR_LIVE_TRANSLATE_SUBTITLES_REPORT.md`.
+- **Архив голосового прототипа `v2-optimized`:** `D:\Project\KRLiveTranslate_Voice_Archive_v2.zip` (вне репозитория браузера).
+
+---
+
+# KRbrowser 4.3.5 · Split View In-Pane Video Fullscreen & Tracked Pre-Release Suite · Предыдущий релиз на `main` (29 декабря 2026)
 
 - **Split View Fullscreen (`native/dock.cjs` → `fullscreen_controller.cc`, `browser_view.cc`; `native/files.json` = 161 файл):**
   - Видео в любой половине Split View разворачивается строго **внутри своей половины** (`FullscreenWithinTab` / `kPseudoContent`) без закрытия Split View, без скрытия второй половины и без перезагрузки страницы.

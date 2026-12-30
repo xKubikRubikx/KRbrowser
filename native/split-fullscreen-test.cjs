@@ -23,7 +23,7 @@ async function main() {
     if (req.url === '/left') hits.left++;
     if (req.url === '/right') hits.right++;
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(`<!doctype html><html><body style="background:#111;color:#fff;margin:0">
+    res.end(`<!doctype html><html><head><title>KR_SPLIT_TEST_${req.url.slice(1)}</title></head><body style="background:#111;color:#fff;margin:0">
       <h1>${req.url}</h1>
       <div id="box" style="width:300px;height:180px;background:#2563eb">VIDEO</div>
       <button id="fs" onclick="window.__fs='clk';document.getElementById('box').requestFullscreen().then(()=>{window.__fs='ok'}).catch(e=>{window.__fs='err:'+e})">FS</button>
@@ -59,17 +59,23 @@ async function main() {
     await p2.bringToFront();
     await p2.waitForTimeout(500);
 
-    // Pair the two tabs into Split View via native KR menu button (UIA)
+    // Pair the two tabs into Split View via native KR menu button (scoped to THIS test window only)
     const ps = `
       Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+      Add-Type -Namespace Win32 -Name Native -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);'
       $root = [System.Windows.Automation.AutomationElement]::RootElement
+      $wins = $root.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)
+      $win = $null
+      foreach ($w in $wins) {
+        if ($w.Current.Name -like "*KR_SPLIT_TEST_*") { $win = $w; break }
+      }
+      if (-not $win) { exit 2 }
+      [void][Win32.Native]::SetForegroundWindow([IntPtr]$win.Current.NativeWindowHandle)
+      Start-Sleep -Milliseconds 150
       $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, "KR")
-      $btns = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond)
-      foreach ($b in $btns) {
-        try {
-          $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-          break
-        } catch {}
+      $btn = $win.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+      if ($btn) {
+        $btn.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
       }
       Start-Sleep -Milliseconds 500
       $all = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
@@ -116,8 +122,26 @@ async function main() {
     assert.equal(leftWhileRightFs.vis, 'visible', 'Left split pane must stay visible');
     assert.equal(leftWhileRightFs.winW, beforeLeft.w, 'Left split pane width must not change');
 
-    // 2. Exit RIGHT fullscreen via real Windows Esc key
-    cp.execFileSync('powershell.exe', ['-NoProfile', '-Command', 'Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait("{ESC}")']);
+    const sendEscToTestWindow = () => {
+      cp.execFileSync('powershell.exe', ['-NoProfile', '-Command', `
+        Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
+        Add-Type -Namespace Win32 -Name Native -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);'
+        $wins = [System.Windows.Automation.AutomationElement]::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)
+        foreach ($w in $wins) {
+          if ($w.Current.Name -like "*KR_SPLIT_TEST_*") {
+            [void][Win32.Native]::SetForegroundWindow([IntPtr]$w.Current.NativeWindowHandle)
+            Start-Sleep -Milliseconds 120
+            break
+          }
+        }
+        [System.Windows.Forms.SendKeys]::SendWait("{ESC}")
+      `]);
+    };
+
+    // 2. Exit RIGHT fullscreen via real Windows Esc key (focus test window first)
+    await p2.bringToFront();
+    await p2.waitForTimeout(150);
+    sendEscToTestWindow();
     await p2.waitForTimeout(600);
     const afterEscRight = await p2.evaluate(() => ({
       fs: !!document.fullscreenElement,
@@ -153,8 +177,10 @@ async function main() {
     assert.equal(fsLeft.loaded, beforeLeft.loaded, 'Left pane must not reload');
     assert.equal(rightWhileLeftFs.vis, 'visible', 'Right split pane must stay visible');
 
-    // 4. Exit LEFT fullscreen via real Windows Esc key (even if RIGHT is still the active split tab)
-    cp.execFileSync('powershell.exe', ['-NoProfile', '-Command', 'Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait("{ESC}")']);
+    // 4. Exit LEFT fullscreen via real Windows Esc key (focus test window first)
+    await p1.bringToFront();
+    await p1.waitForTimeout(150);
+    sendEscToTestWindow();
     await p1.waitForTimeout(600);
     const afterEscLeft = await p1.evaluate(() => ({
       fs: !!document.fullscreenElement,

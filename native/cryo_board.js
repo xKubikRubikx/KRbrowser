@@ -91,7 +91,7 @@
  const icons={
   krVpn:'◎ ',history:'◷ ',marks:'★ ',downloads:'↓ ',
   krShieldOpen:'◈ ',krColorsOpen:'◐ ',krPerfOpen:'⚡ ',
-  krAutoImpOpen:'⇄ ',krVotOpen:'文 ',settings:'🎨 ',language:'🌐 '
+  krAutoImpOpen:'⇄ ',krVotOpen:'CC ',settings:'🎨 ',language:'🌐 '
  }
  drawer.append(ccBtn,atmoBtn)
  for(const b of buttons){

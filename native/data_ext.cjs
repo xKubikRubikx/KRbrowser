@@ -63,22 +63,18 @@ edit('chrome/browser/ui/webui/new_tab_page_third_party/kr_network.cc',[
       }
       if (const auto* vt = settings->FindDict("videoTranslate")) {
         base::DictValue cv = service->GetDict("kr.video_translate").Clone();
-        if (cmd.FindBool("confirmVotProvider").value_or(false)) {
-          if (const auto* ep = vt->FindString("provider"); ep && ep->size() <= 2048) {
-            if (ep->empty()) { cv.Set("provider", ""); }
-            else {
-              const GURL u(*ep);
-              if (u.is_valid() && !u.has_username() && !u.has_password() &&
-                  (u.SchemeIs("https") || (u.SchemeIs("http") && (u.host() == "127.0.0.1" || u.host() == "localhost"))))
-                cv.Set("provider", *ep);
-            }
-          }
-        }
-        if (const auto* tg = vt->FindString("target"); tg && (*tg == "ru" || *tg == "en" || *tg == "de" || *tg == "fr"))
-          cv.Set("target", *tg);
-        if (const auto ov = vt->FindInt("orig_vol"); ov && *ov >= 0 && *ov <= 100) cv.Set("orig_vol", *ov);
-        if (const auto tv = vt->FindInt("trans_vol"); tv && *tv >= 0 && *tv <= 150) cv.Set("trans_vol", *tv);
-        if (const auto sb = vt->FindBool("subtitles")) cv.Set("subtitles", *sb);
+        if (auto v = vt->FindInt("fontSize")) cv.Set("fontSize", std::clamp(*v, 14, 36));
+        if (auto* v = vt->FindString("textColor"); v && v->size() == 7 && (*v)[0] == '#') cv.Set("textColor", *v);
+        if (auto* v = vt->FindString("bgColor"); v && v->size() == 7 && (*v)[0] == '#') cv.Set("bgColor", *v);
+        if (auto v = vt->FindInt("bgOpacity")) cv.Set("bgOpacity", std::clamp(*v, 0, 95));
+        if (auto* v = vt->FindString("position"); v && (*v == "bottom" || *v == "top" || *v == "center" || *v == "custom"))
+          cv.Set("position", *v);
+        if (auto v = vt->FindInt("widthPct")) cv.Set("widthPct", std::clamp(*v, 40, 95));
+        if (auto v = vt->FindInt("maxLines")) cv.Set("maxLines", std::clamp(*v, 1, 4));
+        if (auto v = vt->FindBool("showOriginal")) cv.Set("showOriginal", *v);
+        if (auto v = vt->FindBool("draggable")) cv.Set("draggable", *v);
+        if (auto v = vt->FindInt("autoHideSec")) cv.Set("autoHideSec", std::clamp(*v, 0, 60));
+        if (auto v = vt->FindInt("threads")) cv.Set("threads", std::clamp(*v, 1, 8));
         service->SetDict("kr.video_translate", std::move(cv));
       }
       if (const auto* pe = settings->FindList("perfExceptions"); pe && pe->size() <= 256) {
