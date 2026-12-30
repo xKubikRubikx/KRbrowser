@@ -7,7 +7,7 @@
     position: 'bottom', // bottom | top | center | custom
     widthPct: 72,
     maxLines: 2,
-    showOriginal: true,
+    showOriginal: false,
     draggable: true,
     posX: 50,
     posY: 86,
@@ -34,7 +34,7 @@
       position: ['bottom', 'top', 'center', 'custom'].includes(src.position) ? src.position : 'bottom',
       widthPct: Math.round(clamp(src.widthPct, 40, 95, 72)),
       maxLines: Math.round(clamp(src.maxLines, 1, 4, 2)),
-      showOriginal: src.showOriginal !== false,
+      showOriginal: src.showOriginal === true,
       draggable: src.draggable !== false,
       posX: Math.round(clamp(src.posX, 8, 92, 50) * 10) / 10,
       posY: Math.round(clamp(src.posY, 8, 92, 86) * 10) / 10,
@@ -86,8 +86,9 @@
       .wrap.hidden-idle { opacity: 0; pointer-events: none !important; }
       .box {
         width: 100%;
+        min-height: 76px;
         border-radius: 16px;
-        padding: 10px 18px 12px;
+        padding: 10px 22px 13px;
         border: 1px solid rgba(176, 214, 232, 0.24);
         backdrop-filter: blur(14px) saturate(1.15);
         -webkit-backdrop-filter: blur(14px) saturate(1.15);
@@ -166,13 +167,18 @@
         word-break: break-word;
       }
       .ru {
-        line-height: 1.32;
+        line-height: 1.36;
         font-weight: 600;
         text-shadow: 0 2px 6px rgba(0,0,0,0.96), 0 0 3px rgba(0,0,0,0.96), 0 1px 1px rgba(0,0,0,1);
         word-break: break-word;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        gap: 4px;
       }
-      .ru-line { margin: 1px 0; }
-      .ru-live { opacity: 0.92; }
+      .ru-line { margin: 0; }
+      .ru-prev { opacity: 0.72; font-weight: 500; font-size: 0.88em; }
+      .ru-live { opacity: 0.94; }
       .err-msg { color: #ffbbb5; font-size: 13px; margin-top: 4px; }
       .panel {
         display: none;
@@ -498,43 +504,50 @@
     st.progTrack.style.display = state === 'downloading' ? 'block' : 'none';
     if (state === 'downloading') st.progFill.style.width = Math.max(4, Math.min(100, dlPct)) + '%';
 
-    // Compose visible lines respecting maxLines
+    // Compose visible lines smoothly (hold-on-bottom: committed line stays put until next speech starts!)
     const maxL = st.prefs.maxLines;
     const ruBlocks = [];
     const hasLive = !!partialRu;
     const histTake = Math.max(0, maxL - (hasLive ? 1 : 0));
     const recentCommits = histTake > 0 ? lines.slice(-histTake) : [];
-    for (const item of recentCommits) {
-      if (item && item.ru) ruBlocks.push({ text: String(item.ru), live: false });
+    for (let idx = 0; idx < recentCommits.length; idx++) {
+      const item = recentCommits[idx];
+      if (!item || !item.ru) continue;
+      const isPrimary = !hasLive && (idx === recentCommits.length - 1);
+      ruBlocks.push({ text: String(item.ru), live: false, prev: !isPrimary });
     }
-    if (hasLive) ruBlocks.push({ text: partialRu, live: true });
+    if (hasLive) ruBlocks.push({ text: partialRu, live: true, prev: false });
 
-    // Original text line (latest live EN or last commit EN)
-    let showOrigText = '';
-    if (st.prefs.showOriginal) {
-      if (partialEn) showOrigText = partialEn;
-      else if (recentCommits.length) showOrigText = String(recentCommits[recentCommits.length - 1].en || '');
-    }
-    st.origEl.textContent = showOrigText;
-    st.origEl.style.display = showOrigText ? 'block' : 'none';
-
-    st.ruEl.textContent = '';
-    if (ruBlocks.length) {
-      for (const blk of ruBlocks) {
-        const d = document.createElement('div');
-        d.className = 'ru-line' + (blk.live ? ' ru-live' : '');
-        d.textContent = blk.text;
-        st.ruEl.appendChild(d);
+    // Only redraw DOM when text actually changed (prevents layout jitter)
+    const renderKey = ruBlocks.map(b => (b.prev ? 'P:' : (b.live ? 'L:' : 'C:')) + b.text).join('\n') + '|' + state + '|' + (st.prefs.showOriginal ? (partialEn || '') : '');
+    if (st.lastRenderKey !== renderKey) {
+      st.lastRenderKey = renderKey;
+      let showOrigText = '';
+      if (st.prefs.showOriginal) {
+        if (partialEn) showOrigText = partialEn;
+        else if (recentCommits.length) showOrigText = String(recentCommits[recentCommits.length - 1].en || '');
       }
-      st.wrap.classList.remove('show-bar');
-    } else if (state === 'starting' || state === 'downloading' || state === 'listening') {
-      const d = document.createElement('div');
-      d.className = 'ru-line ru-live';
-      d.style.fontSize = Math.max(13, Math.round(st.prefs.fontSize * 0.76)) + 'px';
-      d.style.opacity = '0.82';
-      d.textContent = statusText || (isRu ? 'Ожидание речи…' : 'Waiting for speech…');
-      st.ruEl.appendChild(d);
-      st.wrap.classList.add('show-bar');
+      st.origEl.textContent = showOrigText;
+      st.origEl.style.display = showOrigText ? 'block' : 'none';
+
+      st.ruEl.textContent = '';
+      if (ruBlocks.length) {
+        for (const blk of ruBlocks) {
+          const d = document.createElement('div');
+          d.className = 'ru-line' + (blk.prev ? ' ru-prev' : (blk.live ? ' ru-live' : ''));
+          d.textContent = blk.text;
+          st.ruEl.appendChild(d);
+        }
+        st.wrap.classList.remove('show-bar');
+      } else if (state === 'starting' || state === 'downloading' || state === 'listening') {
+        const d = document.createElement('div');
+        d.className = 'ru-line ru-live';
+        d.style.fontSize = Math.max(13, Math.round(st.prefs.fontSize * 0.76)) + 'px';
+        d.style.opacity = '0.82';
+        d.textContent = statusText || (isRu ? 'Ожидание речи…' : 'Waiting for speech…');
+        st.ruEl.appendChild(d);
+        st.wrap.classList.add('show-bar');
+      }
     }
 
     st.errEl.textContent = state === 'error' ? (errText || statusText) : '';

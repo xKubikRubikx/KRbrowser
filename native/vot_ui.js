@@ -51,7 +51,7 @@
   const iThr=el('input',lThr);iThr.id='krLtThreads';iThr.type='number';iThr.min=1;iThr.max=8;iThr.value=4
 
   const lOrig=el('label',form,tr('Показывать оригинал (EN) над переводом','Show original (EN) above translation'))
-  const cOrig=el('input',lOrig);cOrig.id='krLtShowOrig';cOrig.type='checkbox';cOrig.checked=true
+  const cOrig=el('input',lOrig);cOrig.id='krLtShowOrig';cOrig.type='checkbox';cOrig.checked=false
 
   const lDrag=el('label',form,tr('Разрешить перетаскивание мышью','Allow dragging subtitles with mouse'))
   const cDrag=el('input',lDrag);cDrag.id='krLtDraggable';cDrag.type='checkbox';cDrag.checked=true

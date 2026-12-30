@@ -290,7 +290,7 @@ class KrLiveTranslateHost final {
     out.Set("position", get_str("position", "bottom"));
     out.Set("widthPct", get_int("widthPct", 72, 40, 95));
     out.Set("maxLines", get_int("maxLines", 2, 1, 4));
-    out.Set("showOriginal", get_bool("showOriginal", true));
+    out.Set("showOriginal", get_bool("showOriginal", false));
     out.Set("draggable", get_bool("draggable", true));
     out.Set("posX", get_dbl("posX", 50.0, 8.0, 92.0));
     out.Set("posY", get_dbl("posY", 86.0, 8.0, 92.0));

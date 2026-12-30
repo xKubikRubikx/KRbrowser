@@ -147,7 +147,7 @@ const votPrefHandler=`
     out.Set("position", cur.FindString("position") ? *cur.FindString("position") : "bottom");
     out.Set("widthPct", std::clamp(cur.FindInt("widthPct").value_or(72), 40, 95));
     out.Set("maxLines", std::clamp(cur.FindInt("maxLines").value_or(2), 1, 4));
-    out.Set("showOriginal", cur.FindBool("showOriginal").value_or(true));
+    out.Set("showOriginal", cur.FindBool("showOriginal").value_or(false));
     out.Set("draggable", cur.FindBool("draggable").value_or(true));
     out.Set("posX", std::clamp(cur.FindDouble("posX").value_or(50.0), 8.0, 92.0));
     out.Set("posY", std::clamp(cur.FindDouble("posY").value_or(86.0), 8.0, 92.0));
