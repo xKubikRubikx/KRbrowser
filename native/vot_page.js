@@ -251,45 +251,69 @@
 
     box.append(bar, progTrack, origEl, ruEl, errEl);
 
-    // Inline Dark Liquid Matte settings popover (all 8 user settings)
+    // Inline Dark Liquid Matte settings popover (all 8 user settings — 100% Trusted Types safe DOM API)
     const panel = document.createElement('div');
     panel.className = 'panel';
     const L = (ru, en) => (isRu ? ru : en);
-    panel.innerHTML = `
-      <h4><span>${L('Настройки субтитров', 'Subtitle Settings')}</span><button type="button" class="btn" data-act="close-panel">✕</button></h4>
-      <div class="grid">
-        <div class="field"><label>${L('Размер шрифта', 'Font size')} <b data-v="fontSize"></b></label><input type="range" min="14" max="36" data-k="fontSize"></div>
-        <div class="field"><label>${L('Прозрачность фона', 'BG opacity')} <b data-v="bgOpacity"></b></label><input type="range" min="0" max="95" data-k="bgOpacity"></div>
-        <div class="field"><label>${L('Цвет текста', 'Text color')}</label><input type="color" data-k="textColor"></div>
-        <div class="field"><label>${L('Цвет фона', 'BG color')}</label><input type="color" data-k="bgColor"></div>
-        <div class="field"><label>${L('Ширина блока', 'Block width')} <b data-v="widthPct"></b></label><input type="range" min="40" max="95" data-k="widthPct"></div>
-        <div class="field"><label>${L('Кол-во строк', 'Max lines')}</label>
-          <select data-k="maxLines"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>
-        </div>
-        <div class="field"><label>${L('Положение', 'Position')}</label>
-          <select data-k="position">
-            <option value="bottom">${L('Снизу над плеером', 'Bottom (above player)')}</option>
-            <option value="top">${L('Сверху', 'Top')}</option>
-            <option value="center">${L('По центру', 'Center')}</option>
-            <option value="custom">${L('Своё (перетащено)', 'Custom (dragged)')}</option>
-          </select>
-        </div>
-        <div class="field"><label>${L('Автоскрытие', 'Auto-hide')}</label>
-          <select data-k="autoHideSec">
-            <option value="0">${L('Выкл', 'Off')}</option>
-            <option value="4">4 ${L('сек', 's')}</option>
-            <option value="8">8 ${L('сек', 's')}</option>
-            <option value="15">15 ${L('сек', 's')}</option>
-          </select>
-        </div>
-        <div class="field full chk-row"><label>${L('Показывать оригинал (EN)', 'Show original (EN)')}</label><input type="checkbox" data-k="showOriginal"></div>
-        <div class="field full chk-row"><label>${L('Перетаскивание мышью', 'Allow mouse drag')}</label><input type="checkbox" data-k="draggable"></div>
-      </div>
-      <div class="panel-foot">
-        <button type="button" class="btn" data-act="reset-pos">${L('Сбросить позицию', 'Reset position')}</button>
-        <button type="button" class="btn" data-act="close-panel">${L('Готово', 'Done')}</button>
-      </div>
-    `;
+    const mk = (tag, parent, attrs, text) => {
+      const n = document.createElement(tag);
+      if (attrs) for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+      if (text !== undefined) n.textContent = text;
+      if (parent) parent.appendChild(n);
+      return n;
+    };
+    const h4 = mk('h4', panel);
+    mk('span', h4, null, L('Настройки субтитров', 'Subtitle Settings'));
+    mk('button', h4, { type: 'button', class: 'btn', 'data-act': 'close-panel' }, '✕');
+
+    const grid = mk('div', panel, { class: 'grid' });
+    const addRange = (lblText, k, min, max) => {
+      const f = mk('div', grid, { class: 'field' });
+      const lb = mk('label', f, null, lblText + ' ');
+      mk('b', lb, { 'data-v': k });
+      mk('input', f, { type: 'range', min: String(min), max: String(max), 'data-k': k });
+    };
+    const addColor = (lblText, k) => {
+      const f = mk('div', grid, { class: 'field' });
+      mk('label', f, null, lblText);
+      mk('input', f, { type: 'color', 'data-k': k });
+    };
+    const addSelect = (lblText, k, opts) => {
+      const f = mk('div', grid, { class: 'field' });
+      mk('label', f, null, lblText);
+      const sel = mk('select', f, { 'data-k': k });
+      for (const [val, txt] of opts) mk('option', sel, { value: val }, txt);
+    };
+    const addCheck = (lblText, k) => {
+      const f = mk('div', grid, { class: 'field full chk-row' });
+      mk('label', f, null, lblText);
+      mk('input', f, { type: 'checkbox', 'data-k': k });
+    };
+
+    addRange(L('Размер шрифта', 'Font size'), 'fontSize', 14, 36);
+    addRange(L('Прозрачность фона', 'BG opacity'), 'bgOpacity', 0, 95);
+    addColor(L('Цвет текста', 'Text color'), 'textColor');
+    addColor(L('Цвет фона', 'BG color'), 'bgColor');
+    addRange(L('Ширина блока', 'Block width'), 'widthPct', 40, 95);
+    addSelect(L('Кол-во строк', 'Max lines'), 'maxLines', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']]);
+    addSelect(L('Положение', 'Position'), 'position', [
+      ['bottom', L('Снизу над плеером', 'Bottom (above player)')],
+      ['top', L('Сверху', 'Top')],
+      ['center', L('По центру', 'Center')],
+      ['custom', L('Своё (перетащено)', 'Custom (dragged)')]
+    ]);
+    addSelect(L('Автоскрытие', 'Auto-hide'), 'autoHideSec', [
+      ['0', L('Выкл', 'Off')],
+      ['4', '4 ' + L('сек', 's')],
+      ['8', '8 ' + L('сек', 's')],
+      ['15', '15 ' + L('сек', 's')]
+    ]);
+    addCheck(L('Показывать оригинал (EN)', 'Show original (EN)'), 'showOriginal');
+    addCheck(L('Перетаскивание мышью', 'Allow mouse drag'), 'draggable');
+
+    const foot = mk('div', panel, { class: 'panel-foot' });
+    mk('button', foot, { type: 'button', class: 'btn', 'data-act': 'reset-pos' }, L('Сбросить позицию', 'Reset position'));
+    mk('button', foot, { type: 'button', class: 'btn', 'data-act': 'close-panel' }, L('Готово', 'Done'));
 
     wrap.append(box, panel);
     shadow.appendChild(wrap);
@@ -494,7 +518,7 @@
     st.origEl.textContent = showOrigText;
     st.origEl.style.display = showOrigText ? 'block' : 'none';
 
-    st.ruEl.innerHTML = '';
+    st.ruEl.textContent = '';
     if (ruBlocks.length) {
       for (const blk of ruBlocks) {
         const d = document.createElement('div');

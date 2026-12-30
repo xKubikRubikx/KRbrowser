@@ -25,7 +25,10 @@ const videoBuf = fs.readFileSync(videoPath);
 
 const server = http.createServer((req, res) => {
   if (req.url === '/html5-video') {
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.writeHead(200, {
+      'content-type': 'text/html; charset=utf-8',
+      'content-security-policy': "require-trusted-types-for 'script'"
+    });
     res.end('<!doctype html><title>KR-LT-HTML5</title><body style="margin:0;background:#111"><video id="v" src="/speech.webm" controls width="640" height="360"></video></body>');
   } else if (req.url === '/speech.webm') {
     res.writeHead(200, { 'content-type': 'video/webm', 'content-length': videoBuf.length, 'accept-ranges': 'bytes' });
