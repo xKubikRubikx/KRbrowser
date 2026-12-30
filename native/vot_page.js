@@ -1,299 +1,548 @@
 (action, payload) => {
-  const findVideo = () => {
-    const vids = [...document.querySelectorAll('video')].filter(v => {
-      const r = v.getBoundingClientRect();
-      return r.width >= 120 && r.height >= 60 && getComputedStyle(v).visibility !== 'hidden';
-    });
-    vids.sort((a, b) => (b.clientWidth * b.clientHeight) - (a.clientWidth * a.clientHeight));
-    return vids[0] || document.querySelector('video') || null;
+  const DEFAULTS = {
+    fontSize: 22,
+    textColor: '#eef6fb',
+    bgColor: '#0d1219',
+    bgOpacity: 78,
+    position: 'bottom', // bottom | top | center | custom
+    widthPct: 72,
+    maxLines: 2,
+    showOriginal: true,
+    draggable: true,
+    posX: 50,
+    posY: 86,
+    autoHideSec: 8
   };
-  const stopAll = () => {
-    const st = globalThis.__krVot;
+
+  const clamp = (v, lo, hi, fb) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : fb;
+  };
+  const hexToRgb = (hex) => {
+    const m = String(hex || '#0d1219').trim().match(/^#?([0-9a-f]{6})$/i);
+    if (!m) return [13, 18, 25];
+    const n = parseInt(m[1], 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  };
+  const normPrefs = (p) => {
+    const src = Object.assign({}, DEFAULTS, p || {});
+    return {
+      fontSize: Math.round(clamp(src.fontSize, 14, 36, 22)),
+      textColor: /^#[0-9a-f]{6}$/i.test(String(src.textColor || '')) ? String(src.textColor) : '#eef6fb',
+      bgColor: /^#[0-9a-f]{6}$/i.test(String(src.bgColor || '')) ? String(src.bgColor) : '#0d1219',
+      bgOpacity: Math.round(clamp(src.bgOpacity, 0, 95, 78)),
+      position: ['bottom', 'top', 'center', 'custom'].includes(src.position) ? src.position : 'bottom',
+      widthPct: Math.round(clamp(src.widthPct, 40, 95, 72)),
+      maxLines: Math.round(clamp(src.maxLines, 1, 4, 2)),
+      showOriginal: src.showOriginal !== false,
+      draggable: src.draggable !== false,
+      posX: Math.round(clamp(src.posX, 8, 92, 50) * 10) / 10,
+      posY: Math.round(clamp(src.posY, 8, 92, 86) * 10) / 10,
+      autoHideSec: Math.round(clamp(src.autoHideSec, 0, 60, 8))
+    };
+  };
+
+  const destroy = () => {
+    const st = globalThis.__krLiveSubs;
     if (!st) return { active: false };
     try {
-      for (const [ev, fn] of st.listeners || []) st.video?.removeEventListener(ev, fn);
-      if (st.src) { try { st.src.stop(); } catch {} st.src.disconnect(); }
-      if (st.ctx) { try { st.ctx.close(); } catch {} }
-      if (st.ttsMode && window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch {} }
-      if (st.video && typeof st.savedVolume === 'number') st.video.volume = st.savedVolume;
-      if (st.subHost) st.subHost.remove();
+      if (st.onFs) document.removeEventListener('fullscreenchange', st.onFs);
+      if (st.onResize) window.removeEventListener('resize', st.onResize);
+      if (st.host && st.host.parentNode) st.host.remove();
     } finally {
-      delete globalThis.__krVot;
+      delete globalThis.__krLiveSubs;
     }
     return { active: false };
   };
-  if (action === 'detect') {
-    const v = findVideo();
-    if (!v) return { found: false };
-    return {
-      found: true,
-      duration: Number.isFinite(v.duration) ? v.duration : 0,
-      currentTime: Number.isFinite(v.currentTime) ? v.currentTime : 0,
-      paused: !!v.paused,
-      lang: (document.documentElement.lang || '').slice(0, 16)
-    };
-  }
-  if (action === 'extract-captions') {
-    const v = findVideo();
-    if (!v) return { cues: [] };
-    const clean = s => String(s || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-    const guessLang = txt => /[а-яёА-ЯЁ]/.test(txt) ? 'ru' : ((document.documentElement.lang || 'en').slice(0, 2).toLowerCase() || 'en');
-    // 1. HTML5 <track> / TextTrack cues already loaded by the page
-    const cues = [];
-    let srcLang = '';
-    if (v.textTracks && v.textTracks.length) {
-      for (const track of v.textTracks) {
-        if (track.kind !== 'subtitles' && track.kind !== 'captions') continue;
-        if (track.mode === 'disabled') track.mode = 'hidden';
-        if (track.cues && track.cues.length) {
-          srcLang = (track.language || '').slice(0, 2).toLowerCase();
-          for (let i = 0; i < track.cues.length && cues.length < 80; i++) {
-            const c = track.cues[i];
-            const tx = clean(c.text);
-            if (tx) cues.push({ start: Number(c.startTime) || 0, end: Number(c.endTime) || (Number(c.startTime) + 3), text: tx.slice(0, 280) });
-          }
-          if (cues.length) break;
-        }
+
+  if (action === 'stop') return destroy();
+
+  const ensureOverlay = (prefs, isRu) => {
+    let st = globalThis.__krLiveSubs;
+    if (st && st.host && st.host.isConnected) {
+      if (!st.prefsDirty) st.prefs = normPrefs(prefs);
+      return st;
+    }
+    destroy();
+
+    const host = document.createElement('div');
+    host.setAttribute('data-kr-live-subs', '1');
+    host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647;';
+    const shadow = host.attachShadow({ mode: 'closed' });
+
+    const style = document.createElement('style');
+    style.textContent = `
+      :host { all: initial; }
+      * { box-sizing: border-box; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; }
+      .wrap {
+        position: fixed;
+        transform: translateX(-50%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        transition: opacity 0.24s ease;
+        user-select: none;
       }
-    }
-    if (cues.length) {
-      return { sourceLang: srcLang || guessLang(cues[0].text), cues };
-    }
-    // 2. Return public <track src> or YouTube captionTracks VTT URL for C++ SimpleURLLoader fetch
-    try {
-      const trackEl = v.querySelector('track[src]');
-      if (trackEl && trackEl.src) {
-        return { captionUrl: trackEl.src, sourceLang: (trackEl.srclang || 'en').slice(0, 2).toLowerCase() };
+      .wrap.hidden-idle { opacity: 0; pointer-events: none !important; }
+      .box {
+        width: 100%;
+        border-radius: 16px;
+        padding: 10px 18px 12px;
+        border: 1px solid rgba(176, 214, 232, 0.24);
+        backdrop-filter: blur(14px) saturate(1.15);
+        -webkit-backdrop-filter: blur(14px) saturate(1.15);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        text-align: center;
+        position: relative;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
       }
-      if (/youtube\.com$/i.test(location.hostname)) {
-        let tracks = null;
-        for (const sc of document.querySelectorAll('script')) {
-          const m = sc.textContent && sc.textContent.match(/"captionTracks":(\[[\s\S]*?\])/);
-          if (m) { try { tracks = JSON.parse(m[1]); break; } catch {} }
-        }
-        if (Array.isArray(tracks) && tracks.length) {
-          const pick = tracks.find(t => t.languageCode !== (payload?.target || 'ru')) || tracks[0];
-          if (pick && pick.baseUrl) {
-            const u = new URL(pick.baseUrl);
-            u.searchParams.set('fmt', 'vtt');
-            return { captionUrl: u.toString(), sourceLang: (pick.languageCode || 'en').slice(0, 2).toLowerCase() };
-          }
-        }
+      .wrap.draggable .box { pointer-events: auto; cursor: grab; }
+      .wrap.draggable .box.dragging { cursor: grabbing; border-color: rgba(130, 214, 245, 0.65); }
+      .wrap.locked .box { pointer-events: none; }
+      .bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 4px;
+        min-height: 18px;
+        opacity: 0.0;
+        transition: opacity 0.18s ease;
+        pointer-events: auto;
       }
-    } catch {}
-    return { cues: [] };
-  }
-  if (action === 'stop') return stopAll();
-  if (action === 'state') {
-    const st = globalThis.__krVot;
-    if (!st) return { active: false };
-    const elapsed = st.ttsMode ? (st.video ? st.video.currentTime : 0) : (st.playing ? (st.ctx.currentTime - st.startedCtx) * (st.video.playbackRate || 1) + st.startedAt : st.startedAt);
-    return {
-      active: true,
-      playing: st.ttsMode ? !(st.video && st.video.paused) : !!st.playing,
-      videoTime: st.video ? st.video.currentTime : 0,
-      audioTime: Math.max(0, elapsed),
-      origVol: st.origVol,
-      transVol: st.transVol,
-      showSubs: !!st.showSubs,
-      subText: st.lastSub || ''
+      .wrap:hover .bar, .wrap.show-bar .bar { opacity: 1; }
+      .status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        color: rgba(206, 230, 244, 0.92);
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(176, 214, 232, 0.16);
+      }
+      .dot { width: 7px; height: 7px; border-radius: 50%; background: #6fd3f5; }
+      .dot.starting, .dot.downloading { background: #f5c36f; }
+      .dot.listening { background: #63c7b2; }
+      .dot.translating { background: #7dd8ff; box-shadow: 0 0 8px rgba(125,216,255,0.85); }
+      .dot.error { background: #ff7c7c; }
+      .acts { display: inline-flex; align-items: center; gap: 4px; }
+      .btn {
+        appearance: none;
+        border: 1px solid rgba(176, 214, 232, 0.2);
+        background: rgba(20, 28, 38, 0.72);
+        color: #dcebf5;
+        border-radius: 8px;
+        padding: 2px 7px;
+        font-size: 11px;
+        cursor: pointer;
+        line-height: 1.4;
+      }
+      .btn:hover { background: rgba(54, 88, 110, 0.85); border-color: rgba(176, 214, 232, 0.45); }
+      .btn.stop:hover { background: rgba(120, 42, 48, 0.88); border-color: rgba(255, 148, 148, 0.5); }
+      .prog-track {
+        width: 100%;
+        height: 4px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.1);
+        overflow: hidden;
+        margin: 6px 0 4px;
+        display: none;
+      }
+      .prog-fill {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #56b9db, #9ae3ff);
+        transition: width 0.25s ease;
+      }
+      .orig {
+        color: rgba(196, 220, 238, 0.84);
+        line-height: 1.3;
+        margin-bottom: 4px;
+        text-shadow: 0 1px 4px rgba(0,0,0,0.92), 0 0 2px rgba(0,0,0,0.95);
+        word-break: break-word;
+      }
+      .ru {
+        line-height: 1.32;
+        font-weight: 600;
+        text-shadow: 0 2px 6px rgba(0,0,0,0.96), 0 0 3px rgba(0,0,0,0.96), 0 1px 1px rgba(0,0,0,1);
+        word-break: break-word;
+      }
+      .ru-line { margin: 1px 0; }
+      .ru-live { opacity: 0.92; }
+      .err-msg { color: #ffbbb5; font-size: 13px; margin-top: 4px; }
+      .panel {
+        display: none;
+        width: min(360px, 92vw);
+        margin-top: 8px;
+        padding: 12px 14px;
+        border-radius: 16px;
+        background: rgba(16, 21, 29, 0.95);
+        border: 1px solid rgba(176, 214, 232, 0.26);
+        backdrop-filter: blur(16px);
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.62);
+        color: #e4f0f8;
+        font-size: 12px;
+        pointer-events: auto;
+        text-align: left;
+      }
+      .panel.open { display: block; }
+      .panel h4 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: #f2f8fc; display: flex; justify-content: space-between; align-items: center; }
+      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+      .field { display: flex; flex-direction: column; gap: 4px; }
+      .field.full { grid-column: 1 / -1; }
+      .field label { color: #9eb4c6; font-size: 11px; display: flex; justify-content: space-between; }
+      .field input[type=range] { width: 100%; accent-color: #7cc9e8; }
+      .field select, .field input[type=color] {
+        background: #0d1219; color: #e4f0f8; border: 1px solid rgba(176,214,232,0.22);
+        border-radius: 8px; padding: 4px 7px; font-size: 12px; height: 28px;
+      }
+      .chk-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .chk-row input { accent-color: #7cc9e8; }
+      .panel-foot { margin-top: 10px; display: flex; justify-content: space-between; gap: 8px; }
+    `;
+    shadow.appendChild(style);
+
+    const wrap = document.createElement('div');
+    wrap.className = 'wrap show-bar';
+    const box = document.createElement('div');
+    box.className = 'box';
+
+    const bar = document.createElement('div');
+    bar.className = 'bar';
+    const statusPill = document.createElement('span');
+    statusPill.className = 'status-pill';
+    const dot = document.createElement('span');
+    dot.className = 'dot starting';
+    const statusLbl = document.createElement('span');
+    statusLbl.textContent = 'KR Live Translate';
+    statusPill.append(dot, statusLbl);
+
+    const acts = document.createElement('div');
+    acts.className = 'acts';
+    const btnCfg = document.createElement('button');
+    btnCfg.className = 'btn';
+    btnCfg.type = 'button';
+    btnCfg.textContent = '⚙';
+    btnCfg.title = isRu ? 'Настройки субтитров' : 'Subtitle settings';
+    const btnStop = document.createElement('button');
+    btnStop.className = 'btn stop';
+    btnStop.type = 'button';
+    btnStop.textContent = '✕';
+    btnStop.title = isRu ? 'Остановить перевод' : 'Stop translation';
+    acts.append(btnCfg, btnStop);
+    bar.append(statusPill, acts);
+
+    const progTrack = document.createElement('div');
+    progTrack.className = 'prog-track';
+    const progFill = document.createElement('div');
+    progFill.className = 'prog-fill';
+    progTrack.appendChild(progFill);
+
+    const origEl = document.createElement('div');
+    origEl.className = 'orig';
+    const ruEl = document.createElement('div');
+    ruEl.className = 'ru';
+    const errEl = document.createElement('div');
+    errEl.className = 'err-msg';
+
+    box.append(bar, progTrack, origEl, ruEl, errEl);
+
+    // Inline Dark Liquid Matte settings popover (all 8 user settings)
+    const panel = document.createElement('div');
+    panel.className = 'panel';
+    const L = (ru, en) => (isRu ? ru : en);
+    panel.innerHTML = `
+      <h4><span>${L('Настройки субтитров', 'Subtitle Settings')}</span><button type="button" class="btn" data-act="close-panel">✕</button></h4>
+      <div class="grid">
+        <div class="field"><label>${L('Размер шрифта', 'Font size')} <b data-v="fontSize"></b></label><input type="range" min="14" max="36" data-k="fontSize"></div>
+        <div class="field"><label>${L('Прозрачность фона', 'BG opacity')} <b data-v="bgOpacity"></b></label><input type="range" min="0" max="95" data-k="bgOpacity"></div>
+        <div class="field"><label>${L('Цвет текста', 'Text color')}</label><input type="color" data-k="textColor"></div>
+        <div class="field"><label>${L('Цвет фона', 'BG color')}</label><input type="color" data-k="bgColor"></div>
+        <div class="field"><label>${L('Ширина блока', 'Block width')} <b data-v="widthPct"></b></label><input type="range" min="40" max="95" data-k="widthPct"></div>
+        <div class="field"><label>${L('Кол-во строк', 'Max lines')}</label>
+          <select data-k="maxLines"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>
+        </div>
+        <div class="field"><label>${L('Положение', 'Position')}</label>
+          <select data-k="position">
+            <option value="bottom">${L('Снизу над плеером', 'Bottom (above player)')}</option>
+            <option value="top">${L('Сверху', 'Top')}</option>
+            <option value="center">${L('По центру', 'Center')}</option>
+            <option value="custom">${L('Своё (перетащено)', 'Custom (dragged)')}</option>
+          </select>
+        </div>
+        <div class="field"><label>${L('Автоскрытие', 'Auto-hide')}</label>
+          <select data-k="autoHideSec">
+            <option value="0">${L('Выкл', 'Off')}</option>
+            <option value="4">4 ${L('сек', 's')}</option>
+            <option value="8">8 ${L('сек', 's')}</option>
+            <option value="15">15 ${L('сек', 's')}</option>
+          </select>
+        </div>
+        <div class="field full chk-row"><label>${L('Показывать оригинал (EN)', 'Show original (EN)')}</label><input type="checkbox" data-k="showOriginal"></div>
+        <div class="field full chk-row"><label>${L('Перетаскивание мышью', 'Allow mouse drag')}</label><input type="checkbox" data-k="draggable"></div>
+      </div>
+      <div class="panel-foot">
+        <button type="button" class="btn" data-act="reset-pos">${L('Сбросить позицию', 'Reset position')}</button>
+        <button type="button" class="btn" data-act="close-panel">${L('Готово', 'Done')}</button>
+      </div>
+    `;
+
+    wrap.append(box, panel);
+    shadow.appendChild(wrap);
+
+    const mount = () => {
+      const target = document.fullscreenElement || document.documentElement || document.body;
+      if (target && host.parentNode !== target) target.appendChild(host);
     };
-  }
-  if (action === 'volume') {
-    const st = globalThis.__krVot;
-    if (!st) return { active: false };
-    if (typeof payload?.origVol === 'number') {
-      st.origVol = Math.max(0, Math.min(100, payload.origVol));
-      if (st.video) st.video.volume = st.origVol / 100;
-    }
-    if (typeof payload?.transVol === 'number') {
-      st.transVol = Math.max(0, Math.min(150, payload.transVol));
-      if (st.gain) st.gain.gain.value = st.transVol / 100;
-    }
-    return { active: true, origVol: st.origVol, transVol: st.transVol };
-  }
-  if (action === 'subs') {
-    const st = globalThis.__krVot;
-    if (!st) return { active: false };
-    st.showSubs = !!payload?.showSubs;
-    if (st.updateSub) st.updateSub();
-    return { active: true, showSubs: st.showSubs };
-  }
-  if (action === 'attach-tts') {
-    stopAll();
-    const video = findVideo();
-    const subs = Array.isArray(payload?.subtitles) ? payload.subtitles : [];
-    if (!video || !subs.length) return { active: false, error: 'no-subs' };
-    const origVol = typeof payload.origVol === 'number' ? Math.max(0, Math.min(100, payload.origVol)) : 25;
-    const transVol = typeof payload.transVol === 'number' ? Math.max(0, Math.min(150, payload.transVol)) : 100;
-    const savedVolume = video.volume;
-    video.volume = origVol / 100;
-    const subHost = document.createElement('div');
-    subHost.setAttribute('data-kr-vot-subs', '1');
-    subHost.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483646;display:flex;justify-content:center;align-items:flex-end;box-sizing:border-box;padding:12px;';
-    const shadow = subHost.attachShadow({ mode: 'closed' });
-    const pill = document.createElement('div');
-    pill.style.cssText = 'display:none;max-width:90%;background:rgba(16,18,22,0.84);color:#eef6fb;border:1px solid rgba(168,207,224,0.28);border-radius:12px;padding:6px 12px;font:500 15px/1.35 system-ui,sans-serif;text-align:center;backdrop-filter:blur(6px);';
-    shadow.appendChild(pill);
-    document.documentElement.appendChild(subHost);
-    const langTag = { ru: 'ru-RU', en: 'en-US', de: 'de-DE', fr: 'fr-FR' }[payload.target] || 'ru-RU';
-    const st = {
-      ttsMode: true, video, savedVolume, origVol, transVol,
-      showSubs: payload.showSubs !== false, subs, subHost, pill,
-      lastSub: '', lastSpokenIdx: -1, listeners: []
+    mount();
+
+    st = {
+      host, shadow, wrap, box, dot, statusLbl, progTrack, progFill,
+      origEl, ruEl, errEl, panel,
+      prefs: normPrefs(prefs),
+      prefsDirty: false,
+      stopRequested: false,
+      isRu: !!isRu
     };
-    const positionSub = () => {
-      const r = video.getBoundingClientRect();
-      subHost.style.left = Math.max(0, r.left) + 'px';
-      subHost.style.top = Math.max(0, r.top) + 'px';
-      subHost.style.width = Math.max(0, r.width) + 'px';
-      subHost.style.height = Math.max(0, r.height) + 'px';
+
+    const syncPanelInputs = () => {
+      const p = st.prefs;
+      for (const el of panel.querySelectorAll('[data-k]')) {
+        const k = el.getAttribute('data-k');
+        if (el.type === 'checkbox') el.checked = !!p[k];
+        else el.value = String(p[k]);
+      }
+      const setV = (k, t) => { const n = panel.querySelector(`[data-v="${k}"]`); if (n) n.textContent = t; };
+      setV('fontSize', p.fontSize + 'px');
+      setV('bgOpacity', p.bgOpacity + '%');
+      setV('widthPct', p.widthPct + '%');
     };
-    const updateSub = () => {
-      positionSub();
-      const t = video.currentTime || 0;
-      const idx = subs.findIndex(s => t >= s.start && t <= s.end);
-      const cue = idx >= 0 ? subs[idx] : null;
-      if (st.showSubs && cue && cue.text) {
-        pill.textContent = cue.text;
-        pill.style.display = 'block';
-        st.lastSub = cue.text;
+
+    const applyVisuals = () => {
+      const p = st.prefs;
+      const [r, g, b] = hexToRgb(p.bgColor);
+      const alpha = (p.bgOpacity / 100).toFixed(2);
+      box.style.background = `rgba(${r},${g},${b},${alpha})`;
+      box.style.borderColor = p.bgOpacity < 10 ? 'transparent' : 'rgba(176, 214, 232, 0.24)';
+      box.style.backdropFilter = p.bgOpacity < 10 ? 'none' : 'blur(14px) saturate(1.15)';
+      ruEl.style.color = p.textColor;
+      ruEl.style.fontSize = p.fontSize + 'px';
+      origEl.style.fontSize = Math.max(11, Math.round(p.fontSize * 0.66)) + 'px';
+      wrap.style.width = `min(${p.widthPct}vw, 1280px)`;
+      wrap.classList.toggle('draggable', !!p.draggable);
+      wrap.classList.toggle('locked', !p.draggable);
+
+      wrap.style.top = '';
+      wrap.style.bottom = '';
+      if (p.position === 'top') {
+        wrap.style.left = '50%';
+        wrap.style.top = '28px';
+        wrap.style.transform = 'translateX(-50%)';
+      } else if (p.position === 'center') {
+        wrap.style.left = '50%';
+        wrap.style.top = '50%';
+        wrap.style.transform = 'translate(-50%, -50%)';
+      } else if (p.position === 'custom') {
+        wrap.style.left = p.posX + '%';
+        wrap.style.top = p.posY + '%';
+        wrap.style.transform = 'translate(-50%, -50%)';
       } else {
-        pill.style.display = 'none';
-        st.lastSub = '';
+        // Default bottom: cleanly above YouTube/Twitch/HTML5 player control bar
+        wrap.style.left = '50%';
+        wrap.style.bottom = '78px';
+        wrap.style.transform = 'translateX(-50%)';
       }
-      if (cue && idx !== st.lastSpokenIdx && !video.paused && !video.ended && window.speechSynthesis) {
-        st.lastSpokenIdx = idx;
-        try {
-          window.speechSynthesis.cancel();
-          const u = new SpeechSynthesisUtterance(cue.text);
-          u.lang = langTag;
-          u.volume = Math.max(0, Math.min(1, st.transVol / 100));
-          u.rate = Math.max(0.7, Math.min(2.0, (video.playbackRate || 1) * 1.12));
-          window.speechSynthesis.speak(u);
-        } catch {}
-      }
+      syncPanelInputs();
     };
-    st.updateSub = updateSub;
-    const onPause = () => { if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch {} updateSub(); };
-    const onSeek = () => { st.lastSpokenIdx = -1; if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch {} updateSub(); };
-    for (const [ev, fn] of [['timeupdate', updateSub], ['play', updateSub], ['pause', onPause], ['ended', onPause], ['seeking', onSeek], ['seeked', onSeek]]) {
-      video.addEventListener(ev, fn);
-      st.listeners.push([ev, fn]);
-    }
-    globalThis.__krVot = st;
-    updateSub();
-    return { active: true, origVol, transVol, showSubs: st.showSubs };
-  }
-  if (action === 'attach') {
-    stopAll();
-    const video = findVideo();
-    if (!video || !payload?.audioBase64) return { active: false, error: 'no-video' };
-    const bin = atob(payload.audioBase64);
-    const buf = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    const ctx = new Ctx();
-    const gain = ctx.createGain();
-    gain.connect(ctx.destination);
-    const origVol = typeof payload.origVol === 'number' ? Math.max(0, Math.min(100, payload.origVol)) : 25;
-    const transVol = typeof payload.transVol === 'number' ? Math.max(0, Math.min(150, payload.transVol)) : 100;
-    gain.gain.value = transVol / 100;
-    const savedVolume = video.volume;
-    video.volume = origVol / 100;
-    const subHost = document.createElement('div');
-    subHost.setAttribute('data-kr-vot-subs', '1');
-    subHost.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483646;display:flex;justify-content:center;align-items:flex-end;box-sizing:border-box;padding:12px;';
-    const shadow = subHost.attachShadow({ mode: 'closed' });
-    const pill = document.createElement('div');
-    pill.style.cssText = 'display:none;max-width:90%;background:rgba(16,18,22,0.84);color:#eef6fb;border:1px solid rgba(168,207,224,0.28);border-radius:12px;padding:6px 12px;font:500 15px/1.35 system-ui,sans-serif;text-align:center;backdrop-filter:blur(6px);';
-    shadow.appendChild(pill);
-    document.documentElement.appendChild(subHost);
-    const subs = Array.isArray(payload.subtitles) ? payload.subtitles : [];
-    const st = {
-      video, ctx, gain, buffer: null, src: null, playing: false,
-      startedAt: video.currentTime || 0, startedCtx: 0,
-      savedVolume, origVol, transVol,
-      showSubs: payload.showSubs !== false, subs, subHost, pill, lastSub: '',
-      listeners: []
-    };
-    const positionSub = () => {
-      const r = video.getBoundingClientRect();
-      subHost.style.left = Math.max(0, r.left) + 'px';
-      subHost.style.top = Math.max(0, r.top) + 'px';
-      subHost.style.width = Math.max(0, r.width) + 'px';
-      subHost.style.height = Math.max(0, r.height) + 'px';
-    };
-    const updateSub = () => {
-      positionSub();
-      if (!st.showSubs || !subs.length) {
-        pill.style.display = 'none';
-        st.lastSub = '';
-        return;
-      }
-      const t = video.currentTime || 0;
-      const cue = subs.find(s => t >= s.start && t <= s.end);
-      if (cue && cue.text) {
-        pill.textContent = cue.text;
-        pill.style.display = 'block';
-        st.lastSub = cue.text;
-      } else {
-        pill.style.display = 'none';
-        st.lastSub = '';
-      }
-    };
-    st.updateSub = updateSub;
-    const stopSrc = () => {
-      if (st.src) {
-        try { st.src.onended = null; st.src.stop(); } catch {}
-        try { st.src.disconnect(); } catch {}
-        st.src = null;
-      }
-      st.playing = false;
-    };
-    const startSrc = () => {
-      stopSrc();
-      if (!st.buffer || video.paused || video.ended) return;
-      const offset = Math.max(0, video.currentTime || 0);
-      if (offset >= st.buffer.duration) return;
-      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-      const s = ctx.createBufferSource();
-      s.buffer = st.buffer;
-      s.playbackRate.value = video.playbackRate || 1;
-      s.connect(gain);
-      s.start(0, offset);
-      st.src = s;
-      st.startedAt = offset;
-      st.startedCtx = ctx.currentTime;
-      st.playing = true;
-      s.onended = () => { if (st.src === s) { st.src = null; st.playing = false; } };
-    };
-    const onTime = () => {
-      updateSub();
-      if (st.playing && st.buffer) {
-        const expected = st.startedAt + (ctx.currentTime - st.startedCtx) * (video.playbackRate || 1);
-        if (Math.abs(expected - (video.currentTime || 0)) > 0.35) startSrc();
-      }
-    };
-    const onPause = () => { stopSrc(); st.startedAt = video.currentTime || 0; updateSub(); };
-    const onPlay = () => { startSrc(); updateSub(); };
-    const onSeek = () => { st.startedAt = video.currentTime || 0; if (!video.paused) startSrc(); else stopSrc(); updateSub(); };
-    const onRate = () => { if (st.playing) startSrc(); };
-    for (const [ev, fn] of [['play', onPlay], ['playing', onPlay], ['pause', onPause], ['ended', onPause], ['seeking', onSeek], ['seeked', onSeek], ['ratechange', onRate], ['timeupdate', onTime]]) {
-      video.addEventListener(ev, fn);
-      st.listeners.push([ev, fn]);
-    }
-    globalThis.__krVot = st;
-    ctx.decodeAudioData(buf.buffer).then(decoded => {
-      if (globalThis.__krVot !== st) return;
-      st.buffer = decoded;
-      updateSub();
-      if (!video.paused) startSrc();
-    }).catch(() => {
-      if (globalThis.__krVot === st) stopAll();
+    st.applyVisuals = applyVisuals;
+
+    btnCfg.addEventListener('click', (e) => {
+      e.stopPropagation();
+      panel.classList.toggle('open');
+      syncPanelInputs();
     });
-    updateSub();
-    return { active: true, origVol, transVol, showSubs: st.showSubs };
+    btnStop.addEventListener('click', (e) => {
+      e.stopPropagation();
+      st.stopRequested = true;
+    });
+    panel.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const act = e.target && e.target.getAttribute && e.target.getAttribute('data-act');
+      if (act === 'close-panel') panel.classList.remove('open');
+      if (act === 'reset-pos') {
+        st.prefs.position = 'bottom';
+        st.prefs.posX = 50;
+        st.prefs.posY = 86;
+        st.prefsDirty = true;
+        applyVisuals();
+      }
+    });
+    panel.addEventListener('input', (e) => {
+      const el = e.target;
+      const k = el && el.getAttribute && el.getAttribute('data-k');
+      if (!k) return;
+      if (el.type === 'checkbox') st.prefs[k] = !!el.checked;
+      else if (el.type === 'range' || el.tagName === 'SELECT' && ['maxLines', 'autoHideSec'].includes(k)) st.prefs[k] = Number(el.value);
+      else st.prefs[k] = el.value;
+      st.prefs = normPrefs(st.prefs);
+      st.prefsDirty = true;
+      applyVisuals();
+    });
+
+    // Smooth mouse dragging anywhere on screen
+    let drag = null;
+    box.addEventListener('pointerdown', (e) => {
+      if (!st.prefs.draggable || e.button !== 0) return;
+      if (e.target && e.target.closest && e.target.closest('button')) return;
+      const r = wrap.getBoundingClientRect();
+      drag = {
+        id: e.pointerId,
+        dx: e.clientX - (r.left + r.width / 2),
+        dy: e.clientY - (r.top + r.height / 2)
+      };
+      box.classList.add('dragging');
+      try { box.setPointerCapture(e.pointerId); } catch {}
+      e.preventDefault();
+    });
+    box.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const vw = Math.max(320, window.innerWidth);
+      const vh = Math.max(240, window.innerHeight);
+      const cx = Math.max(60, Math.min(vw - 60, e.clientX - drag.dx));
+      const cy = Math.max(36, Math.min(vh - 36, e.clientY - drag.dy));
+      st.prefs.position = 'custom';
+      st.prefs.posX = Math.round((cx / vw) * 1000) / 10;
+      st.prefs.posY = Math.round((cy / vh) * 1000) / 10;
+      st.prefsDirty = true;
+      applyVisuals();
+    });
+    const endDrag = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      drag = null;
+      box.classList.remove('dragging');
+      try { box.releasePointerCapture(e.pointerId); } catch {}
+    };
+    box.addEventListener('pointerup', endDrag);
+    box.addEventListener('pointercancel', endDrag);
+
+    st.onFs = mount;
+    st.onResize = applyVisuals;
+    document.addEventListener('fullscreenchange', st.onFs);
+    window.addEventListener('resize', st.onResize);
+    applyVisuals();
+    globalThis.__krLiveSubs = st;
+    return st;
+  };
+
+  if (action === 'render') {
+    const isRu = !!payload?.ru;
+    const st = ensureOverlay(payload?.prefs, isRu);
+    if (!st.prefsDirty && payload?.prefs) {
+      st.prefs = normPrefs(payload.prefs);
+      st.applyVisuals();
+    }
+
+    const state = String(payload?.state || 'starting');
+    const dlPct = Number(payload?.downloadPct || 0);
+    const partialEn = String(payload?.partialEn || '').trim();
+    const partialRu = String(payload?.partialRu || '').trim();
+    const lines = Array.isArray(payload?.lines) ? payload.lines : [];
+    const idleSec = Number(payload?.idleSec || 0);
+    const errText = String(payload?.error || '').trim();
+    const statusText = String(payload?.statusText || '').trim();
+
+    st.dot.className = 'dot ' + state;
+    const stateLabels = isRu ? {
+      starting: 'Запуск…',
+      downloading: `Загрузка моделей ${dlPct}%`,
+      listening: 'Распознавание…',
+      translating: 'Перевод · RU',
+      error: 'Ошибка'
+    } : {
+      starting: 'Starting…',
+      downloading: `Downloading models ${dlPct}%`,
+      listening: 'Listening…',
+      translating: 'Translating · RU',
+      error: 'Error'
+    };
+    st.statusLbl.textContent = 'KR Live · ' + (stateLabels[state] || state);
+
+    st.progTrack.style.display = state === 'downloading' ? 'block' : 'none';
+    if (state === 'downloading') st.progFill.style.width = Math.max(4, Math.min(100, dlPct)) + '%';
+
+    // Compose visible lines respecting maxLines
+    const maxL = st.prefs.maxLines;
+    const ruBlocks = [];
+    const hasLive = !!partialRu;
+    const histTake = Math.max(0, maxL - (hasLive ? 1 : 0));
+    const recentCommits = histTake > 0 ? lines.slice(-histTake) : [];
+    for (const item of recentCommits) {
+      if (item && item.ru) ruBlocks.push({ text: String(item.ru), live: false });
+    }
+    if (hasLive) ruBlocks.push({ text: partialRu, live: true });
+
+    // Original text line (latest live EN or last commit EN)
+    let showOrigText = '';
+    if (st.prefs.showOriginal) {
+      if (partialEn) showOrigText = partialEn;
+      else if (recentCommits.length) showOrigText = String(recentCommits[recentCommits.length - 1].en || '');
+    }
+    st.origEl.textContent = showOrigText;
+    st.origEl.style.display = showOrigText ? 'block' : 'none';
+
+    st.ruEl.innerHTML = '';
+    if (ruBlocks.length) {
+      for (const blk of ruBlocks) {
+        const d = document.createElement('div');
+        d.className = 'ru-line' + (blk.live ? ' ru-live' : '');
+        d.textContent = blk.text;
+        st.ruEl.appendChild(d);
+      }
+      st.wrap.classList.remove('show-bar');
+    } else if (state === 'starting' || state === 'downloading' || state === 'listening') {
+      const d = document.createElement('div');
+      d.className = 'ru-line ru-live';
+      d.style.fontSize = Math.max(13, Math.round(st.prefs.fontSize * 0.76)) + 'px';
+      d.style.opacity = '0.82';
+      d.textContent = statusText || (isRu ? 'Ожидание речи…' : 'Waiting for speech…');
+      st.ruEl.appendChild(d);
+      st.wrap.classList.add('show-bar');
+    }
+
+    st.errEl.textContent = state === 'error' ? (errText || statusText) : '';
+    st.errEl.style.display = st.errEl.textContent ? 'block' : 'none';
+    if (state === 'error') st.wrap.classList.add('show-bar');
+
+    // Auto-hide during silence (only when not starting/downloading/error and settings panel closed)
+    const canHide = st.prefs.autoHideSec > 0 &&
+      (state === 'listening' || state === 'translating') &&
+      !partialRu &&
+      idleSec >= st.prefs.autoHideSec &&
+      !st.panel.classList.contains('open');
+    st.wrap.classList.toggle('hidden-idle', canHide);
+
+    const out = { active: true, stopRequested: st.stopRequested };
+    if (st.prefsDirty) {
+      out.dirtyPrefs = Object.assign({}, st.prefs);
+      st.prefsDirty = false;
+    }
+    st.stopRequested = false;
+    return out;
   }
+
+  if (action === 'open-settings') {
+    const st = globalThis.__krLiveSubs;
+    if (st && st.panel) {
+      st.panel.classList.add('open');
+      st.wrap.classList.remove('hidden-idle');
+      return { ok: true };
+    }
+    return { ok: false };
+  }
+
   return null;
 }

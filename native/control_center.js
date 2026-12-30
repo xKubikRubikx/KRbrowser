@@ -784,9 +784,9 @@
     v=>savePref({translateFallback:v})
    )
    buttonRow(c1,
-    L('Закадровый перевод видео (VOT / Яндекс)','Video Voice-Over Translate (VOT)'),
-    L('Перевод YouTube, Twitch и других видео на русский язык голосом.','Real-time voice-over translation for videos.'),
-    L('文 Настроить перевод видео','文 Configure Video Translate'),
+    L('KR Live Translate — локальные субтитры','KR Live Translate — Local Subtitles'),
+    L('100% локальный перевод видео и прямых трансляций (YouTube, Twitch Live, HTML5) в русские субтитры через TinyASR AVX2 + OPUS-MT INT8. Без облака, без Яндекса и без озвучки.','100% local real-time Russian subtitles for videos and live streams (YouTube, Twitch Live, HTML5) via TinyASR AVX2 + OPUS-MT INT8. No cloud, no Yandex, no voice-over.'),
+    L('CC Настроить субтитры','CC Configure Subtitles'),
     ()=>triggerNativeDialog('krVotOpen')
    )
    buttonRow(c1,

@@ -26,6 +26,10 @@ foreach($file in @('KRNet.exe','sing-box.exe','libcronet.dll','LICENSE')){
 foreach($file in @('yt-dlp.exe','ffmpeg.exe','LICENSE-ffmpeg.txt')){
  Copy-Item -LiteralPath "$from\Media\$file" -Destination "$dir\Media"
 }
+if(Test-Path "$from\LiveTranslate"){
+ Copy-Item -LiteralPath "$from\LiveTranslate" -Destination "$dir\LiveTranslate" -Recurse -Force
+ if(Test-Path "$dir\LiveTranslate\models"){ Remove-Item -LiteralPath "$dir\LiveTranslate\models" -Recurse -Force }
+}
 Copy-Item -LiteralPath "$PSScriptRoot\filters\README.md","$from\licenses\KRShield\attribution.json" -Destination "$dir\licenses\KRShield"
 Copy-Item "$PSScriptRoot\src\LICENSE" "$to\LICENSE-Chromium.txt"
 Copy-Item "$PSScriptRoot\preview.txt" "$to\README.txt"
