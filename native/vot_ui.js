@@ -87,7 +87,7 @@
    sLines.value=String(r.maxLines??2)
    iHide.value=String(r.autoHideSec??8)
    iThr.value=String(r.threads??4)
-   cOrig.checked=r.showOriginal!==false
+   cOrig.checked=r.showOriginal===true
    cDrag.checked=r.draggable!==false
    updatePreview()
   }

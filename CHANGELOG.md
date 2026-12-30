@@ -588,3 +588,30 @@
 - **Релизные артефакты (`dist/`):**
   - `KRbrowser-Setup-4.3.5-x64.exe` (271.4 MiB, `FileVersion 4.3.5.0`, SHA-256 `A9CC1FC48E234042C090B5D482D52BEF47730B40BE8A4E8BFC5D49D990722741`)
   - `KRbrowser-Portable-4.3.5-x64.zip` (327.6 MiB, `FileVersion 4.3.5.0`, SHA-256 `8AEE4A2DBB446991031DB8B35B58AA1A878ED90A32348AD41E975607DD93262B`)
+
+
+# 4.4.0 — KR Live Translate (Subtitles Edition) / Локальный переводчик видео и стримов в реальном времени
+
+### English
+- **KR Live Translate — Subtitles Edition (`native/vot.h`, `native/vot.cjs`, `native/vot_page.js`, `native/vot_ui.js`, `native/control_center.js`, `native/setup_live_translate_runtime.ps1`):**
+  - Removed the legacy Yandex / MyMemory / VOT voice-over translator and replaced it with a 100% local, offline-capable real-time Russian subtitle engine running on CPU (**TinyASR AVX2 + Silero VAD + OPUS-MT INT8** via CTranslate2).
+  - **1-Click Native `CC` Toolbar Pill** with 5 clear states (`CC`, `CC · starting / XX%`, `CC · listening`, `CC · translating`, `CC · error`). Starts on demand, stops cleanly with **0 background processes** when disabled.
+  - **Dark Liquid Matte Shadow DOM Overlay:** works over normal tabs, Split View, and native OS fullscreen (`document.fullscreenElement`), 100% **Trusted Types CSP compliant** (zero `innerHTML`, tested on YouTube & Twitch), with smooth clause-only Russian streaming (no mid-sentence partial rewrites, timestamp-anchored prefix stripping, hold-on-bottom anti-flicker layout).
+  - **8 User Controls** (via overlay `⚙` and Control Center): font size, text color, background color & opacity, vertical position, block width, 1–4 visible lines (+ optional EN original), mouse drag positioning, and auto-hide timeout.
+  - **Zero-Bloat Installer & On-Demand Setup:** bundles only ~1.5 MB of code + native DLLs (`tinyasr.dll`, `kr_process_loopback.dll`, `setup_runtime.ps1`). On first click, automatically bootstraps embeddable Python 3.11 + CPU packages (if needed) and downloads models with SHA-256 verification (`en-ru-uk.tzf`, `silero_vad.onnx`, `kr-live-translate-opus-en-ru-ct2-int8.zip`).
+  - **Verified Benchmarks:** 4K 60fps `0/584` dropped frames (`0.00%`), RAM `222–247 MB` (10-min plateau `273.1 MB`, `+3.3 MB` drift), CPU `10.1%`, speech-to-subtitle latency `0.81–1.04 s`, `0` lost phrases.
+- **Pre-Release Verification Suite (`native/release-check.ps1`, `native/live-translate-test.cjs`, `native/split-fullscreen-test.cjs`):**
+  - Added `live-translate-test.cjs` (with strict `require-trusted-types-for 'script'` CSP) as step `[8/9]` in `release-check.ps1` and scoped `split-fullscreen-test.cjs` strictly to its test window.
+
+### Русский
+- **KR Live Translate — Subtitles Edition (`native/vot.h`, `native/vot.cjs`, `native/vot_page.js`, `native/vot_ui.js`, `native/control_center.js`, `native/setup_live_translate_runtime.ps1`):**
+  - Старый переводчик Яндекса / MyMemory / VOT полностью удалён и заменён на собственный **100% локальный переводчик видео и стримов на русском языке в реальном времени** на CPU (**TinyASR AVX2 + Silero VAD + OPUS-MT INT8** через CTranslate2).
+  - **Нативная кнопка `CC` в тулбаре** с 5 состояниями (`CC`, `CC · запуск / XX%`, `CC · слушаю`, `CC · перевод`, `CC · ошибка`): запуск и остановка в 1 клик, **0 фоновых процессов** в выключенном состоянии.
+  - **Прозрачный Shadow DOM оверлей Dark Liquid Matte:** работает поверх обычных вкладок, Split View и полноэкранного видео (`document.fullscreenElement`), полностью совместим с **YouTube Trusted Types CSP** (без `innerHTML`), с плавным выводом готовых русских фраз без скачков и мерцания.
+  - **8 настроек субтитров** (через `⚙` на оверлее и Центр управления): размер шрифта, цвет текста, цвет и прозрачность фона, положение, ширина блока, 1–4 строки (+ опционально оригинал EN), перетаскивание мышью и таймер автоскрытия.
+  - **Лёгкий установщик и загрузка по требованию:** в пакет входит только ~1.5 МБ кода и DLL (`tinyasr.dll`, `kr_process_loopback.dll`, `setup_runtime.ps1`), модели в установщик не вшиваются и скачиваются один раз при первом включении `CC` со сверкой SHA-256.
+  - **Реальные замеры:** 4K 60fps `0/584` пропущенных кадров (`0.00%`), RAM `222–247 МБ` (10-мин плато `273.1 МБ`, дрейф `+3.3 МБ`), CPU `10.1%`, задержка `0.81–1.04 с`, `0` потерянных фраз.
+- **Релизные артефакты (`dist/`):**
+  - `KRbrowser-Setup-4.4.0-x64.exe` (272.0 MiB, `FileVersion 4.4.0.0`, SHA-256 `DFF93609CF66CA257F60F99DFB78E4795DE06EC1921B2562194F468088D67C66`)
+  - `KRbrowser-Portable-4.4.0-x64.zip` (328.3 MiB, `FileVersion 4.4.0.0`, SHA-256 `60388354543982898D1ACC809A58B8E50CC98A635B240A88C689E4F7D6BE297C`)
+  - `kr-live-translate-opus-en-ru-ct2-int8.zip` (67.0 MiB, on-demand MT model package, SHA-256 `CCEE163CF5C24D50A25CAF904EED917175D61FCCAFB808E8FB47F6944CA3E0C6`)

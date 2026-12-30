@@ -201,3 +201,9 @@ KR4, полировка стартовой страницы по утвержд�
 2. Добавлено скрытие 48 px рельсы KR Dock во время обычного полноэкранного режима окна.
 3. Все предрелизные автотесты перенесены в трекаемую папку `native/` (`notes-storage-test.cjs`, `dock-integration-test.cjs`, `split-fullscreen-test.cjs`, `upgrade-test.cjs`, единый раннер `native/release-check.ps1`).
 4. Инкрементально собрана `4.3.5`, пройдены все 8/8 проверок `native/release-check.ps1` (`ALL_RELEASE_CHECKS_PASS`), MSI audit (`280` файлов), подписан `update-manifest.json` (`KRUPDATE1=true`, `KRSETUP1=true`) и опубликован GitHub Release `v4.3.5`.
+
+## 4.4.0 · KR Live Translate (Subtitles Edition) (31 декабря 2026)
+
+1. Полностью удалён старый переводчик Яндекса / MyMemory / VOT / SAPI; голосовой прототип `v2-optimized` заархивирован вне репозитория (`D:\Project\KRLiveTranslate_Voice_Archive_v2.zip`).
+2. Интегрирован **KR Live Translate (Subtitles Edition)** (`native/vot.h`, `native/vot.cjs`, `native/vot_page.js`, `native/vot_ui.js`, `native/control_center.js`, `native/setup_live_translate_runtime.ps1`): нативная кнопка `CC` (5 состояний, `0` фоновых процессов в покое), прозрачный Shadow DOM оверлей Dark Liquid Matte (100% Trusted Types CSP без `innerHTML`, полноэкранный режим, плавные русские фразы без скачков и мерцания), 8 настроек субтитров и загрузка рантайма/моделей по требованию со сверкой SHA-256 (`+1.5 МБ` в установщике).
+3. Выполнена инкрементальная сборка `4.4.0`, пройдены все 9/9 предрелизных проверок (включая `live-translate-test.cjs` под Trusted Types CSP, `upgrade-test.cjs` `4.3.5 → 4.4.0` и MSI audit 291 файла), подписан `dist/update-manifest.json` (`KRUPDATE1=true`, `KRSETUP1=true`), собраны `Setup.exe` (`272.0 MiB`), `Portable.zip` (`328.3 MiB`) и пакет модели `kr-live-translate-opus-en-ru-ct2-int8.zip` (`67.0 MiB`), ветка слита в `main` и опубликован GitHub Release `v4.4.0`.

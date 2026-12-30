@@ -156,10 +156,40 @@ class KrLiveTranslateHost final {
             }
           }
 
+          // On clean user machines without Python, run one-time on-demand embeddable runtime setup
+          if (exe_path.empty() && !local_app.empty()) {
+            base::FilePath setup_ps1 = exe_dir.AppendASCII("LiveTranslate").AppendASCII("setup_runtime.ps1");
+            if (base::PathExists(setup_ps1)) {
+              base::FilePath target_py_dir = base::FilePath::FromUTF8Unsafe(local_app)
+                                                 .AppendASCII("KRbrowser")
+                                                 .AppendASCII("LiveTranslate")
+                                                 .AppendASCII("python");
+              base::CommandLine scmd(base::FilePath(FILE_PATH_LITERAL("powershell.exe")));
+              scmd.AppendArg("-NoProfile");
+              scmd.AppendArg("-ExecutionPolicy");
+              scmd.AppendArg("Bypass");
+              scmd.AppendArg("-File");
+              scmd.AppendArgPath(setup_ps1);
+              scmd.AppendArg("-TargetDir");
+              scmd.AppendArgPath(target_py_dir);
+              base::LaunchOptions sopts;
+              sopts.start_hidden = true;
+              base::Process sproc = base::LaunchProcess(scmd, sopts);
+              int exit_code = -1;
+              if (sproc.IsValid() && sproc.WaitForExitWithTimeout(base::Seconds(180), &exit_code) && exit_code == 0) {
+                base::FilePath installed_pyw = target_py_dir.AppendASCII("pythonw.exe");
+                if (base::PathExists(installed_pyw)) {
+                  exe_path = installed_pyw;
+                  work_dir = exe_dir.AppendASCII("LiveTranslate");
+                }
+              }
+            }
+          }
+
           if (exe_path.empty()) {
             res.error = is_ru
-                ? "Компонент KR Live Translate не найден. Установите LiveTranslate runtime."
-                : "KR Live Translate runtime not found.";
+                ? "Не удалось подготовить локальный движок KR Live Translate (нужен интернет при первом запуске)."
+                : "Failed to prepare KR Live Translate runtime (internet required on first launch).";
             return res;
           }
 
