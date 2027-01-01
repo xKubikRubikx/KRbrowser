@@ -448,3 +448,23 @@ KR4. Изолированные прогоны work/kr4-final.cjs и work/kr4qa.
 - Дополнительно через клиент из архива сервис вернул ошибку на проверенном примере TikTok и состояние ожидания на Apple Developer. Новые маршруты не равнозначны подтверждённым площадкам.
 - native/live-translate-test.cjs на итоговой DLL прошёл. После остановки не осталось процессов субтитров.
 Полировка KR Translate. Прошли liquid-test.cjs (RU/EN, 15 разделов, 1280 и 425, все три поисковика, восстановление после -1, окно субтитров 375/650/1280), live-translate-test.cjs, voice-test.cjs --both и --live на Rutube. Скриншоты в work/kr-voice. Проверки на отдельных профилях. Установщик и обновление новой версии ещё не проверялись.
+
+## 4.5.0 · KR Translate (Subtitles + 1-Click Voiceover) & UI Polish (01.01.2027)
+
+- Инкрементальная сборка Chromium (`toolbar_view.obj`, `kr_network.obj`, `browser_resources.pak`, `resources.pak`, `chrome.dll` с локальной конфигурацией `work/kr-voice/config.json`) — PASS (1м 16с).
+- Проверки KR Translate (озвучка + локальные субтитры на финальном `out/KR/chrome.exe`):
+  - `node native/voice-links-test.cjs`: 74 проверки (15 privacy/route + 59 permalink, 49 доменных записей C++) — PASS.
+  - `node native/voice-test.cjs --both`: YouTube + Trusted Types CSP, `audio HTTP 206`, `dual overlay mounted`, `mixed / pause / seek 45s 1.5× / stop OK` — PASS.
+  - `node native/voice-test.cjs --embed`: сторонний origin + iframe YouTube, `audio HTTP 206`, отцепление при удалении iframe — PASS.
+  - `KR_TEST_URL=https://rutube.ru/video/20c4bd8902fb1c12bc8427ccc87218dd/ node native/voice-test.cjs --live`: реальный плеер Rutube (`853.4 с`), `audio HTTP 206`, `mixed / pause / seek 45s 1.5× / stop OK` — PASS.
+- Полный 9-шаговый предрелизный набор (`native/release-check.ps1`, 9/9 PASS):
+  - `[1/9]` `node native/assemble.cjs --test`: `161` файл, воспроизводимая реконструкция, `changes required: 0` — PASS.
+  - `[2/9]` `native/verify-versions.ps1`: `VERSION=4.5.0`, `Launcher=4.5.0.0`, `Setup=4.5.0.0`, `Manifest=4.5.0`, `ECDSA=PASS` (`KRUPDATE1=true`, `KRSETUP1=true`) — PASS.
+  - `[3/9]` `node native/smoke.cjs`: нативный старт и сохранение табло — PASS.
+  - `[4/9]` `node native/liquid-test.cjs`: RU + EN, 15 разделов, 1280/425, 3 поисковика + восстановление `-1`, окно субтитров — PASS.
+  - `[5/9]` `node native/notes-storage-test.cjs`: 4/4 (IDB миграция, переполнение `localStorage`, `QuotaExceededError` в IDB, многооконный merge) — PASS.
+  - `[6/9]` `node native/dock-integration-test.cjs`: 5/5 (XFO:DENY + unread `17`, Умная раскладка, фулскрин видео, 5× цикл памяти `-70.8 МБ`, Media Studio + Crash Recovery) — PASS.
+  - `[7/9]` `node native/split-fullscreen-test.cjs`: обе половины в FS + выход по `Esc` без перезагрузки — PASS.
+  - `[8/9]` `node native/live-translate-test.cjs`: 10/10 под строгим Trusted Types CSP (`0` фоновых процессов до/после, HTML5, `file://`, YouTube, Twitch) — PASS.
+  - `[9/9]` `node native/upgrade-test.cjs`: изолированное подписанное обновление `4.4.0 → 4.5.0` (`KRbrowser.exe=4.5.0.0`, `Setup.exe=4.5.0.0`, `Data` сохранён) — PASS.
+- Упаковка и скриншоты: MSI audit (`291` файл, user-scope, 2 ярлыка) — PASS; визуальная проверка 5 новых/обновлённых скриншотов в `docs/screenshots/` — PASS.

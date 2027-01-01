@@ -218,3 +218,11 @@ KR4, полировка стартовой страницы по утвержд�
 
 После выбора «Озвучка» или «Вместе» больше нет второго подтверждения. Выбор языка перенесён до запуска. Добавлено 30 записей в проверку доменов, распознавание клипов и привязка к выбранному встроенному плееру через WeakDocumentPtr. Сведения о подтверждённой поддержке см. в TESTS.md. Сборка локальная в release/KRbrowser-4.4.0-Translate-Preview. Профиль Data сохраняется.
 Полировка KR Translate. Переработаны иконки, меню, настройки субтитров с живым примером и панель в плеере. Исправлены выбор поисковика в центре управления и восстановление при индексе -1. Обновлены разделы поиска и сведений о браузере и плашка импорта. Новая локальная Preview, без публикации.
+
+## 4.5.0 · KR Translate (субтитры + озвучка в 1 клик) и финальная полировка интерфейса (1 января 2027)
+
+1. Проверена локальная конфигурация `work/kr-voice/config.json` (вне Git), поднят `VERSION` до `4.5.0`, применён детерминированный оверлей `node native/assemble.cjs --apply --test` (`161` файл, `0` расхождений, параметры озвучки встроены в дерево сборки).
+2. Выполнена инкрементальная сборка Chromium (`toolbar_view.obj`, `kr_network.obj`, `browser_resources.pak`, `resources.pak`, `chrome.dll` — 1м 16с).
+3. Пройдены все проверки озвучки и субтитров (`voice-links-test.cjs` 74/74, `voice-test.cjs --both` YouTube + субтитры, `--embed` iframe, `--live` реальный Rutube HTTP 206, `live-translate-test.cjs` 10/10) и все 9/9 шагов предрелизного набора (включая изолированное обновление `4.4.0 → 4.5.0` с сохранением профиля `Data`).
+4. Отсняты и визуально проверены свежие `1920×1040` скриншоты для GitHub (`05-tabs-frame.png`, `08-control-center.png`, `16-kr-translate-menu.png`, `17-kr-translate-subtitles.png`, `18-kr-translate-settings.png`), обновлены двуязычный `README.md`, `CHANGELOG.md`, `ANTIGRAVITY.md`, `TESTS.md` и `native/TRANSLATION.md`.
+5. Собраны и проверены `KRbrowser-Setup-4.5.0-x64.exe` (`272.0 MiB`, MSI audit `291` файл), `KRbrowser-Portable-4.5.0-x64.zip` (`328.3 MiB`), `SHA256.txt` и подписанный `update-manifest.json` (`KRUPDATE1=true`, `KRSETUP1=true`), ветка `feat/kr-translate-voice` объединена в `main` и опубликован GitHub Release `v4.5.0` (`Latest`).
