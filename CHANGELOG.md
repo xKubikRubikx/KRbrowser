@@ -713,3 +713,15 @@
 - **Релизные артефакты (`dist/`):**
   - `KRbrowser-Setup-4.6.1-x64.exe` (272.1 MiB, `FileVersion 4.6.1.0`, SHA-256 `414FBA1761848AAB47D881C741E5C05C53724AEB33DD365B978B28B6C8A8B3C0`)
   - `KRbrowser-Portable-4.6.1-x64.zip` (328.3 MiB, `FileVersion 4.6.1.0`, SHA-256 `0F6F100E30F8AF8A9C31FB5C3B144206F39829DE0F3343F7833CE4B2F748DC67`)
+
+
+# 4.6.2 — KR Translate Menu Persistence Hotfix / Хотфикс: меню KR Translate остаётся открытым во время озвучки
+
+### English
+- **Menu Persistence Fix (`native/kr_voice.js`):** Scoped post-download auto-close strictly to a single one-shot transition (`autoCloseAfterDl`), fixing an issue where re-opening the KR Translate menu during active local voiceover closed it automatically after 180 ms. Added a >1.2 s persistence assertion to `native/local-voice-test.cjs`.
+
+### Русский
+- **Исправление самозакрытия меню KR Translate (`native/kr_voice.js`):** авто-закрытие панели после первой загрузки моделей ограничено однократным флагом `autoCloseAfterDl` — теперь открытое во время активной локальной озвучки меню спокойно остаётся на экране (смена голоса, громкости и режимов работает без закрытия в тулбаре и KR Dock). Добавлена проверка удержания >1.2 с в `native/local-voice-test.cjs`.
+- **Релизные артефакты (`dist/`):**
+  - `KRbrowser-Setup-4.6.2-x64.exe` (272.1 MiB, `FileVersion 4.6.2.0`, SHA-256 `F4F2F3D845CFD0734767EE8CF00544769BF1A20EDE187CD987C6C6C06BFD8896`)
+  - `KRbrowser-Portable-4.6.2-x64.zip` (328.3 MiB, `FileVersion 4.6.2.0`, SHA-256 `24065C131A1D4BF5023538C02AF8BED488B4920E74ED3C656FF3192D5704B638`)

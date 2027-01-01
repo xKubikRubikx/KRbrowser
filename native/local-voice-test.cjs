@@ -229,9 +229,12 @@ let ctx;
   assert.ok(started, 'Both krlive.service and audiocpp_server.exe must launch for local GigaEdge voice');
   // Wait briefly for Path A cue playback & ducking check
   await tab.waitForTimeout(2500);
-  // Open menu while active to verify status shows subtitles path & female selected
+  // Open menu while active to verify it STAYS OPEN across multiple 180ms watch ticks!
   await openMenuViaToolbar(profile, 'KR-LV-SUBS');
   await tab.waitForSelector('[data-kr-translate]', { state: 'attached', timeout: 5000 });
+  await tab.waitForTimeout(1200);
+  const stillOpen = await tab.evaluate(() => !!document.querySelector('[data-kr-translate]'));
+  assert.ok(stillOpen, 'KR Translate menu must remain open during active local voiceover (>1.2s)');
   const activeItems = await inspectMenu(cdp);
   const activeInfo = activeItems.filter(i => i.tag === 'P').map(i => i.text).join(' ');
   console.log('[2/5] Path A active info:', activeInfo);

@@ -208,7 +208,7 @@
   let local=!!payload.local, localVoice=!!payload.localVoice, localState=payload.localState||'off';
   let localStatus=payload.localStatus||'', localPct=Number(payload.localPct||0);
   let localSpeaking=!!payload.localSpeaking, localPath=payload.localPath||'';
-  let voiceModelsReady=!!payload.voiceModelsReady;
+  let voiceModelsReady=!!payload.voiceModelsReady, autoCloseAfterDl=false;
   let currentPage='', currentHref=location.href, timer=0, applied=null, error='', lastDuration=0;
   let needDownloadConsent=false, pendingLocalMode='voice', cloudFallbackOffer=false, localPending=false;
   let localVideo=null, localEvents=null, subExtractedHref='', subSent=false, lastTickKey='';
@@ -557,6 +557,7 @@
     localPending=true;
     local=(targetMode==='both');
     needDownloadConsent=false;cloudFallbackOffer=false;error='';
+    autoCloseAfterDl=!voiceModelsReady;
     if(v)bindLocalVideo(v);
     if(voiceModelsReady){close()}else{draw()}
   }
@@ -712,8 +713,9 @@
         const v=choose();
         if(v)bindLocalVideo(v);
       }
-      // Auto-close panel once first-time download finishes and voice enters listening/translating
-      if(open && (localState==='listening'||localState==='translating') && !needDownloadConsent && !error && localPct>=100){
+      // Auto-close panel ONCE when first-time download finishes and voice enters listening/translating
+      if(autoCloseAfterDl && open && (localState==='listening'||localState==='translating') && !needDownloadConsent && !error && localPct>=100){
+        autoCloseAfterDl=false;
         close();
       }
     }else if(localVideo){
@@ -730,6 +732,7 @@
     if(cmd==='menu'){
       if(open)close();
       else{
+        autoCloseAfterDl=false;
         mode=(audio||busy||localVoice)?(local?2:1):0;
         error='';needDownloadConsent=false;cloudFallbackOffer=false;
         show();

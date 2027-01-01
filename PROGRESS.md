@@ -248,3 +248,8 @@ KR4, полировка стартовой страницы по утвержд�
 1. Исправлена несовместимость запуска `pythonw.exe -m krlive.service` со встроенным embeddable Python 3.11 (`python311._pth` игнорирует `PYTHONPATH`): добавлен `native/live_translate/run_service.py` и запуск по пути скрипта в `native/vot.h` + упаковка в `native/package.ps1`.
 2. Исправлены ссылки загрузки моделей в `model_manager.py` (`amx-community/GigaEdge-TTS-GGUF` и `TelegramMessenger/TinyASR/resolve/main/models/*.gz` с распаковкой `gzip`) и вывод ошибок локального сервиса в меню `native/kr_voice.js`.
 3. Подтверждено полным скачиванием с нуля на чистом embeddable Python (`52 с` до `listening`), `local-voice-test.cjs` (`5/5`), упакованным `smoke.cjs`, апгрейдом `4.6.0 → 4.6.1`, MSI audit (`294` файла) и `verify-versions.ps1` (`ECDSA=PASS`); опубликован GitHub Release `v4.6.1`.
+
+## 4.6.2 · Хотфикс удержания меню KR Translate во время озвучки (1 января 2027)
+
+1. В `native/kr_voice.js` добавлен однократный флаг `autoCloseAfterDl`: меню KR Translate больше не закрывается само каждые 180 мс при повторном открытии во время активной локальной озвучки (в тулбаре и KR Dock).
+2. Пройдены `local-voice-test.cjs` (5/5 + новая проверка удержания меню >1.2 с), упакованный `smoke.cjs`, апгрейд `4.6.1 → 4.6.2`, `assemble.cjs --test`, MSI audit (`294` файла) и `verify-versions.ps1` (`ECDSA=PASS`); опубликован GitHub Release `v4.6.2`.

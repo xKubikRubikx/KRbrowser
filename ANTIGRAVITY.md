@@ -1,4 +1,15 @@
-﻿# KRbrowser 4.6.1 · Хотфикс первого запуска и загрузки локальной озвучки KR Translate · Актуальный релиз на `main` (1 января 2027)
+﻿# KRbrowser 4.6.2 · Хотфикс удержания меню KR Translate во время озвучки · Актуальный релиз на `main` (1 января 2027)
+
+- **Исправление самозакрытия меню (`native/kr_voice.js`, `native/local-voice-test.cjs`):** авто-закрытие панели после первой загрузки моделей привязано к однократному флагу `autoCloseAfterDl`, чтобы при повторном открытии меню во время активной озвучки оно оставалось открытым (проверено автотестом удержания >1.2 с поверх 180 мс тиков).
+- **Проверки и артефакты `v4.6.2` (`Latest`):**
+  - Пройдены `local-voice-test.cjs` (5/5 с проверкой удержания меню >1.2 с), упакованный `smoke.cjs`, `upgrade-test.cjs` (`4.6.1 → 4.6.2`), `assemble.cjs --test` (`161` файл, `0` расхождений), MSI audit (`294` файла) и `verify-versions.ps1` (`VERSION=4.6.2`, `ECDSA=PASS`).
+  - `dist/KRbrowser-Setup-4.6.2-x64.exe` (`272.1 MiB`, `FileVersion 4.6.2.0`, `SHA-256: F4F2F3D845CFD0734767EE8CF00544769BF1A20EDE187CD987C6C6C06BFD8896`)
+  - `dist/KRbrowser-Portable-4.6.2-x64.zip` (`328.3 MiB`, `KRbrowser.exe 4.6.2.0`, `SHA-256: 24065C131A1D4BF5023538C02AF8BED488B4920E74ED3C656FF3192D5704B638`)
+  - `dist/SHA256.txt` и `dist/update-manifest.json` (`KRUPDATE1=true`, `KRSETUP1=true`, `VERSION_PARITY_OK`).
+
+---
+
+# KRbrowser 4.6.1 · Хотфикс первого запуска и загрузки локальной озвучки KR Translate · Предыдущий релиз на `main` (1 января 2027)
 
 - **Исправление запуска на чистом Windows (`native/live_translate/run_service.py`, `native/vot.h`, `native/package.ps1`):** встроенный embeddable Python 3.11 (`python311._pth`) игнорирует `PYTHONPATH`; добавлен `LiveTranslate/run_service.py`, запускаемый напрямую из `vot.h`.
 - **Исправление URL моделей (`native/live_translate/krlive/model_manager.py`):** переведено на `amx-community/GigaEdge-TTS-GGUF` и `TelegramMessenger/TinyASR/resolve/main/models/*.gz` с распаковкой `gzip` (подтверждено полным скачиванием с нуля за 52 с на чистом embeddable Python).
