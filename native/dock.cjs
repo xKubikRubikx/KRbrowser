@@ -33,7 +33,7 @@ writeIfChanged(
 );
 writeIfChanged(
   'chrome/browser/ui/views/frame/kr_dock.inc',
-  fs.readFileSync(path.join(__dirname, 'kr_dock.inc'), 'utf8')
+  fs.readFileSync(path.join(__dirname, 'kr_dock.inc'), 'utf8').replace('// KR_LINK_ROUTING',()=>fs.readFileSync(path.join(__dirname,'kr_route.inc'),'utf8'))
 );
 
 // 2. Register KR Dock profile preferences
@@ -44,6 +44,7 @@ edit('chrome/browser/net/profile_network_context_service.cc', [
   registry->RegisterBooleanPref("kr.dock.enabled", true);
   registry->RegisterStringPref("kr.dock.side", "left");
   registry->RegisterBooleanPref("kr.dock.overlay", false);
+  registry->RegisterBooleanPref("kr.dock.route_links", false);
   registry->RegisterListPref("kr.dock.apps");`
   ]
 ]);
@@ -402,3 +403,15 @@ void ToolbarView::BindKrMedia(content::WebContents* tab) {`
 ]);
 
 console.log('KR Dock overlay installed');
+
+// The browser client only registers the hook. Matching and navigation stay in
+// the browser window owning the active tab; no global network interception.
+edit('chrome/browser/chrome_content_browser_client.cc',[
+ ['void ChromeContentBrowserClient::CreateThrottlesForNavigation(',
+  'namespace kr_dock { void RegisterLinkRouting(content::NavigationThrottleRegistry&); }\n\nvoid ChromeContentBrowserClient::CreateThrottlesForNavigation('],
+ ['  CreateAndAddChromeThrottlesForNavigation(registry);',
+  '  CreateAndAddChromeThrottlesForNavigation(registry);\n  kr_dock::RegisterLinkRouting(registry);']
+])
+edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
+ ['  struct Action {\n    int id;',fs.readFileSync(path.join(__dirname,'kr_support_menu.inc'),'utf8')+'\n  struct Action {\n    int id;']
+])

@@ -28,7 +28,12 @@ foreach($file in @('yt-dlp.exe','ffmpeg.exe','LICENSE-ffmpeg.txt')){
 }
 if(Test-Path "$from\LiveTranslate"){
  Copy-Item -LiteralPath "$from\LiveTranslate" -Destination "$dir\LiveTranslate" -Recurse -Force
- if(Test-Path "$dir\LiveTranslate\models"){ Remove-Item -LiteralPath "$dir\LiveTranslate\models" -Recurse -Force }
+ if(Test-Path "$PSScriptRoot\live_translate\krlive"){
+  Copy-Item -LiteralPath "$PSScriptRoot\live_translate\krlive\*.py" -Destination "$dir\LiveTranslate\krlive" -Force
+ }
+ foreach($drop in @('models','voice_bin','python')){
+  if(Test-Path "$dir\LiveTranslate\$drop"){ Remove-Item -LiteralPath "$dir\LiveTranslate\$drop" -Recurse -Force }
+ }
 }
 Copy-Item -LiteralPath "$PSScriptRoot\filters\README.md","$from\licenses\KRShield\attribution.json" -Destination "$dir\licenses\KRShield"
 Copy-Item "$PSScriptRoot\src\LICENSE" "$to\LICENSE-Chromium.txt"

@@ -439,3 +439,36 @@ html[data-kr-atmo] #search .kr-search-go:active {transform:scale(.95)}
  #krControlCenter .kr-cc-row:has(.kr-cc-btn) .kr-cc-row-info{flex-basis:100%}
  #krControlCenter .kr-cc-select{width:100%}
 }
+
+/* KRStudio. Use local vector artwork only, including before activation. */
+#krSupportHeart {
+ position:fixed;right:clamp(14px,2vw,32px);bottom:clamp(14px,2.8vh,30px);z-index:5;
+ display:grid;place-items:center;width:40px;height:40px;padding:0;
+ color:#f3d59e;background:linear-gradient(145deg,#323038be,#121319dc);
+ border:1px solid #f2d7aa42;border-radius:50%;cursor:pointer;
+ backdrop-filter:blur(17px);box-shadow:0 5px 17px #0003,inset 0 1px #fff1;
+ transition:background-color .17s,color .17s,border-color .17s
+}
+#krSupportHeart:hover {color:#ffe2a8;border-color:#f4d89e99;background-color:#624b2c}
+#krSupportHeart:hover path {fill:#e8b86227}
+html.kr-cc-open #krSupportHeart,html.kr-vpn-popup #krSupportHeart {display:none}
+#krSupportHeart:focus-visible,#krPartner summary:focus-visible {outline:2px solid #ebce90;outline-offset:3px}
+#krSupportCard .kr-cc-actions button,#krNetwork .kr-partner-actions button {display:inline-flex;align-items:center;justify-content:center;gap:7px}
+#krSupportCard .kr-cc-actions button:first-child {border-color:#d8a95a44;background:#d8a95a12;color:#efd0a0}
+#krNetwork #krPartner[hidden]{display:none}
+#krNetwork #krPartner {padding:0 13px;margin:12px 0;border:1px solid #a4d2e92b;border-radius:16px;background:linear-gradient(110deg,#8dcef40c,#ffffff03);color:#e7edf3}
+#krPartner summary {display:flex;gap:8px;align-items:center;padding:11px 0;cursor:pointer;font-size:13px;list-style:none;flex-wrap:wrap}
+#krPartner summary strong {font-size:13px;color:var(--kr-light,#abdef9);margin-left:auto;font-weight:600}
+#krPartner summary:after {content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 2px 4px}
+#krPartner[open] summary:after {transform:rotate(225deg);margin:4px 2px 0}
+#krNetwork #krPartner p {color:#edf7ff;font-size:14px;margin:0 0 4px;line-height:1.4}
+#krNetwork #krPartner small {font-size:12px;line-height:1.42;color:#abb9c6;display:block}
+#krNetwork .kr-partner-actions {display:flex;flex-wrap:wrap;gap:8px;margin:11px 0 13px}
+#krNetwork .kr-partner-actions button {flex:1 0 auto;font-size:13px;min-height:34px;border-radius:18px;padding:7px 11px}
+#krNetwork .kr-partner-actions button:hover,#krSupportCard .kr-cc-actions button:hover {border-color:var(--kr-light,#abe1ff)}
+@media(prefers-reduced-motion:reduce){#krSupportHeart{transition:none}}
+/* Keep the last shortcut and the world switcher clear of the heart. */
+#krWorldDock:not([hidden]){right:calc(clamp(14px,2vw,32px) + 50px);bottom:clamp(14px,2.8vh,30px)}
+@media(max-width:940px){html body #krAutoImportBanner{margin-bottom:72px}}
+@media(max-width:540px){#krSupportHeart{width:36px;height:36px;bottom:12px;right:12px}}
+html.kr-dense-board main{padding-bottom:72px}

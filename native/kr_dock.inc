@@ -3,6 +3,18 @@
 // Included directly into chrome/browser/ui/views/frame/browser_view.cc so it
 // compiles cleanly into browser_view.obj with zero ABI changes to BrowserView.
 
+#include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/navigation_throttle.h"
+#include "content/public/browser/navigation_throttle_registry.h"
+#include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/page_navigator.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "base/strings/escape.h"
+#include "base/task/single_thread_task_runner.h"
+#include "url/origin.h"
+#if BUILDFLAG(IS_WIN)
+#include "ui/events/win/system_event_state_lookup.h"
+#endif
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -330,7 +342,7 @@ class KrDockAppHost final : public content::WebContentsDelegate,
     return cfg_.name;
   }
 
-  content::WebContents* EnsureLoaded();
+  content::WebContents* EnsureLoaded(bool load_home = true);
   void ApplyMobileUa(bool reload_now);
   void ApplyZoom();
   void SetZoomPercent(int zoom_pct);
@@ -502,7 +514,7 @@ void KrDockAppHost::OnCachedFaviconResult(
   }
 }
 
-content::WebContents* KrDockAppHost::EnsureLoaded() {
+content::WebContents* KrDockAppHost::EnsureLoaded(bool load_home) {
   if (web_contents_) return web_contents_.get();
   if (!browser_view_ || !browser_view_->GetProfile()) return nullptr;
 
@@ -530,7 +542,7 @@ content::WebContents* KrDockAppHost::EnsureLoaded() {
   ApplyMobileUa(false);
 
   GURL target(cfg_.url);
-  if (target.is_valid()) {
+  if (load_home && target.is_valid()) {
     content::NavigationController::LoadURLParams load_params(target);
     load_params.transition_type = ui::PAGE_TRANSITION_AUTO_BOOKMARK;
     load_params.override_user_agent =
@@ -1196,7 +1208,8 @@ class KrDockView final : public views::View,
   ~KrDockView() override;
 
   DockLayoutMetrics GetLayoutMetrics() const;
-  void OpenApp(const std::string& app_id);
+  void OpenApp(const std::string& app_id, bool load_home = true);
+  bool RouteLink(content::NavigationHandle* handle);
   void CloseApp();
   void UnloadApp(const std::string& app_id);
   void ReloadApp(const std::string& app_id);
@@ -1745,7 +1758,7 @@ void KrDockView::AdjustZoomForApp(const std::string& app_id, int delta_or_reset)
   it->second->SetZoomPercent(next);
 }
 
-void KrDockView::OpenApp(const std::string& app_id) {
+void KrDockView::OpenApp(const std::string& app_id, bool load_home) {
   if (!enabled_) {
     if (auto* prefs = browser_view_->GetProfile()->GetPrefs()) {
       prefs->SetBoolean(kPrefEnabled, true);
@@ -1764,7 +1777,7 @@ void KrDockView::OpenApp(const std::string& app_id) {
 
   active_app_id_ = app_id;
   current_pane_width_ = it->second->config().width;
-  content::WebContents* wc = it->second->EnsureLoaded();
+  content::WebContents* wc = it->second->EnsureLoaded(load_home);
   dock_translate_sub_ = {};
   if (web_view_ && wc) {
     web_view_->SetWebContents(wc);
@@ -2445,4 +2458,5 @@ base::ListValue GetRuntimeStatus(Profile* profile) {
   return base::ListValue();
 }
 
+// KR_LINK_ROUTING
 }  // namespace kr_dock

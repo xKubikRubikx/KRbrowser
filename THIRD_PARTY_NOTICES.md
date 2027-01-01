@@ -18,9 +18,9 @@ KRbrowser builds upon, bundles, or downloads on demand the following open-source
 
 ---
 
-## KR Live Translate (On-Demand Local Speech & Translation Models)
+## KR Translate (On-Demand Local Speech, Translation & Voiceover Models)
 
-These components are **not bundled in the browser installer** and are downloaded only on explicit user request when activating local subtitles:
+These components are **not bundled in the browser installer** and are downloaded only on explicit user consent when activating local subtitles or local neural voiceover:
 
 | Component | Artifact / Scope | License | Source |
 |---|---|---|---|
@@ -28,6 +28,8 @@ These components are **not bundled in the browser installer** and are downloaded
 | **Silero VAD** | `silero_vad.onnx` (on-demand voice activity detector) | MIT | https://github.com/snakers4/silero-vad |
 | **OPUS-MT EN→RU** | `Helsinki-NLP/opus-mt-en-ru` (quantized INT8 on-demand translation model) | CC BY 4.0 | https://huggingface.co/Helsinki-NLP/opus-mt-en-ru |
 | **CTranslate2** | On-demand CPU inference runtime for OPUS-MT INT8 | MIT | https://github.com/OpenNMT/CTranslate2 |
+| **audio.cpp + GGML** | On-demand native C++ Vulkan/CPU TTS runtime (`audiocpp_server.exe`, `ggml*.dll`) | Apache-2.0 / MIT | https://github.com/0xShug0/audio.cpp |
+| **GigaEdge TTS** | On-demand Russian neural voiceover model (VITS+BERT + RUAccent + Silero Stress, male & female voices) | MIT / Apache-2.0 | https://huggingface.co/audio-cpp/audio.cpp-gguf |
 | **Python Embeddable** | Official Windows x64 embeddable runtime (downloaded on demand only if Python is absent) | PSF License 2.0 | https://www.python.org/ |
 
 ---

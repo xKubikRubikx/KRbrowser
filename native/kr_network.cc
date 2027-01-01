@@ -902,6 +902,7 @@ class KrNetworkHandler final : public content::WebUIMessageHandler {
       result.Set("side", prefs->FindPreference("kr.dock.side")
                              ? prefs->GetString("kr.dock.side")
                              : std::string("left"));
+      result.Set("routeLinks", prefs->GetBoolean("kr.dock.route_links"));
       result.Set("overlay", prefs->FindPreference("kr.dock.overlay")
                                 ? prefs->GetBoolean("kr.dock.overlay")
                                 : false);
@@ -925,6 +926,8 @@ class KrNetworkHandler final : public content::WebUIMessageHandler {
           prefs->FindPreference("kr.dock.side")) {
         prefs->SetString("kr.dock.side", *side);
       }
+      if (auto route = cmd.FindBool("routeLinks"); route.has_value())
+        prefs->SetBoolean("kr.dock.route_links", *route);
       if (auto ov = cmd.FindBool("overlay"); ov.has_value() &&
           prefs->FindPreference("kr.dock.overlay")) {
         prefs->SetBoolean("kr.dock.overlay", *ov);
@@ -975,6 +978,7 @@ class KrNetworkHandler final : public content::WebUIMessageHandler {
       result.Set("ok", true);
       result.Set("enabled", prefs->GetBoolean("kr.dock.enabled"));
       result.Set("side", prefs->GetString("kr.dock.side"));
+      result.Set("routeLinks", prefs->GetBoolean("kr.dock.route_links"));
       result.Set("overlay", prefs->GetBoolean("kr.dock.overlay"));
       result.Set("apps", prefs->GetList("kr.dock.apps").Clone());
       result.Set("runtime", kr_dock::GetRuntimeStatus(profile));

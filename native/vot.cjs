@@ -78,7 +78,7 @@ void ToolbarView::RefreshKrVot() {
     fg = SkColorSetRGB(208,242,255);
   }
   if (st == "off" || st == "listening" || st == "translating")
-    tip = ru ? u"Волна — субтитры или стоп · Стрелка — выбор озвучки" : u"Wave — captions or stop · Arrow — voice options";
+    tip = ru ? u"Волна — субтитры или стоп · Стрелка — озвучка (облако и на устройстве)" : u"Wave — captions or stop · Arrow — voiceover (cloud & on-device)";
   if (lt->voice_active()) tip += ru ? u" · Озвучка" : u" · Voice";
   kr_vot_->GetViewAccessibility().SetName(label + u" · " + tip);
   kr_vot_->SetImageModel(views::Button::STATE_NORMAL,
