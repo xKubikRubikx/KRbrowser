@@ -300,6 +300,12 @@ KRbrowser тихо проверяет подписанный манифест Gi
 
 ---
 
+## Поддержать KRStudio · Support KRStudio
+
+KRbrowser можно использовать бесплатно. Если хотите помочь с разработкой, [поддержите KRStudio на DonationAlerts](https://www.donationalerts.com/r/xkubikrubikx). Новости и обратная связь — в [группе VK](https://vk.ru/krstudioo).
+
+KRbrowser is free to use. If you would like to help fund development, [support KRStudio on DonationAlerts](https://www.donationalerts.com/r/xkubikrubikx). For news and feedback, [join us on VK](https://vk.ru/krstudioo).
+
 ## 🛠 Building from Source / Сборка из исходников
 
 This repository contains the deterministic overlay generator and all KRbrowser sources (without the ~50 GB upstream Chromium checkout).

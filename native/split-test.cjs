@@ -13,7 +13,7 @@ const server=http.createServer((req,res)=>{
 let c,w,origin
 const pause=n=>new Promise(r=>setTimeout(r,n))
 async function launch(){
- c=await chromium.launchPersistentContext(profile,{executablePath:path.resolve('native/src/out/KR/chrome.exe'),headless:false,chromiumSandbox:true,ignoreDefaultArgs:true,viewport:null,args:[
+ c=await chromium.launchPersistentContext(profile,{executablePath:process.env.KR_CHROME||path.resolve('native/src/out/KR/chrome.exe'),headless:false,chromiumSandbox:true,ignoreDefaultArgs:true,viewport:null,args:[
   '--user-data-dir='+profile,'--remote-debugging-pipe','--lang=ru','--load-extension='+ext,'--no-first-run','--no-default-browser-check','--force-renderer-accessibility','--window-size=1280,900'
  ]})
  const predicate=x=>x.url().endsWith('/split.js')

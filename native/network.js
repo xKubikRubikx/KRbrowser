@@ -48,7 +48,31 @@
  const error=el('p',sheet)
  error.setAttribute('role','alert')
 
+ // No external resources, prefetch, or partner URL in the DOM before activation.
+ const offer=el('details',sheet);offer.id='krPartner';offer.hidden=true
+ const summary=el('summary',offer)
+ el('span',summary,tr('Нет своего сервера?','Need a VPN server?'))
+ el('strong',summary,'Blook VPN')
+ const offerBody=el('div',offer)
+ el('p',offerBody,tr('7 дней бесплатно. Затем FULL за 119 ₽ вместо 249 ₽.','7 days free. Then FULL for ₽119 instead of ₽249.'))
+ el('small',offerBody,tr('Для новых пользователей по партнёрской ссылке. KRStudio получает 20% от покупок.','For new users via the referral link. KRStudio receives 20% of purchases.'))
+ const ways=el('div',offerBody);ways.className='kr-partner-actions'
+ for(const [title,url,icon] of [
+  [tr('Через сайт','Website'),'https://blook.app/auth?ref=1388717400-r1','M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3c-5 5-5 13 0 18 5-5 5-13 0-18'],
+  [tr('Через Telegram','Telegram'),'https://t.me/blookvpnbot?start=1388717400-r1','M3 11 21 4l-4 16-6-5-3 2v-4l8-6-6 7']
+ ]){
+  const b=el('button',ways);b.type='button'
+  krSmallIcon(b,icon);b.append(document.createTextNode(title))
+  b.onclick=async()=>{
+   // The native toolbar WebView has no popup delegate. Use the existing
+   // user-gesture-gated HTTP(S) tab command there, as in the Notebook.
+   if(!isPopup){window.open(url,'_blank','noopener,noreferrer');return}
+   const r=await call({op:'notes-open',url}).catch(()=>null)
+   if(!r?.ok)error.textContent=tr('Не удалось открыть ссылку','Could not open the link')
+  }
+ }
  const left=el('div',sheet)
+ left.after(offer)
  const form=el('form',left)
  function field(parent,title,id,type='text'){
   const l=el('label',parent,title)
@@ -295,6 +319,8 @@
    if(!list.ok||!status.ok)throw Error(tr('Не удалось получить состояние KRNet.','KRNet status unavailable.'))
    servers=list.servers||[]
    subscriptions=list.subscriptions||[]
+   offer.hidden=!!(servers.length||subscriptions.length||status.routed)
+   if(offer.hidden)offer.open=false
    selected=selected.filter(id=>servers.some(s=>s.id===id))
    if(!selected.length&&servers.length)selected=[servers[0].id]
    paint(status)
@@ -347,7 +373,7 @@
   run({op:'start',ids,mode:mode.value,domains:suffixes,probe:ids.length>1?probe.value:''},tr('Подключаю VPN…','Connecting VPN…'))
  }
  stop.onclick=()=>run({op:'stop'},tr('Отключаю VPN…','Disconnecting VPN…'))
- sheet.onclose=()=>{reset();probe.value='';notice.textContent='';error.textContent=''}
+ sheet.onclose=()=>{offer.open=false;reset();probe.value='';notice.textContent='';error.textContent=''}
  const isPopup=location.hash==='#kr-vpn-popup'
  if(isPopup){
   document.documentElement.classList.add('kr-vpn-popup')

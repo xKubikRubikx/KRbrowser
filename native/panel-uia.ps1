@@ -1,5 +1,5 @@
-﻿param(
- [ValidateSet('vpn','shield','colors','pin','permissions','gain','split','capture','savepng','sites','sitePin','siteOpen','siteHide','rate','queue','sortDocs','background','closeFixture','dragTest','translate','confirmTranslation','replaceText')][string]$Action,
+param(
+ [ValidateSet('vpn','shield','colors','pin','permissions','gain','split','capture','savepng','sites','sitePin','siteOpen','siteHide','rate','queue','sortDocs','background','closeFixture','dragTest','translate','confirmTranslation','replaceText','support')][string]$Action,
  [string]$Profile,[string]$Marker,[switch]$Preview,[int]$ExpectedGain=100,[string]$Adjust
 )
 $ErrorActionPreference='Stop'
@@ -8,7 +8,7 @@ Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
 $ui=[System.Windows.Automation.AutomationElement]
 $scope=[System.Windows.Automation.TreeScope]
 $root=(Resolve-Path "$PSScriptRoot\..").Path
-$exe=if($Preview){"$root\release\KRbrowser-0.1-dev\Application\chrome.exe"}else{"$root\native\src\out\KR\chrome.exe"}
+$exe=if($env:KR_CHROME){$env:KR_CHROME}elseif($Preview){"$root\release\KRbrowser-0.1-dev\Application\chrome.exe"}else{"$root\native\src\out\KR\chrome.exe"}
 if([IO.Path]::GetDirectoryName($Profile) -ne "$root\work" -or [IO.Path]::GetFileName($Profile) -notmatch '^panel-[a-zA-Z0-9_-]{6}$'){throw 'Expected isolated panel profile'}
 $target=@(Get-CimInstance Win32_Process -Filter "Name='chrome.exe'"|Where-Object {
  $_.ExecutablePath -eq $exe -and !$_.CommandLine.Contains('--type=') -and $_.CommandLine.Replace('"','').Contains("--user-data-dir=$Profile ")
@@ -63,6 +63,13 @@ foreach($window in $ui::RootElement.FindAll($scope::Children,$pidFilter)){
   $window.SetFocus()
   Start-Sleep -Milliseconds 300
  }
+}
+if($Action -eq 'support'){
+ if($Marker -ne 'KR-links-test'){throw 'Expected support fixture'}
+ Invoke-KrPanelButton '(?:^| )KR$'
+ if($Adjust -eq 'community'){Invoke-KrPanelButton '^(Группа VK|VK community)$'}
+ else{Invoke-KrPanelButton '^(Поддержать|Support)$'}
+ return
 }
 if($Action -eq 'dragTest'){
  if($Marker -ne 'KR-capture-fixture'){throw 'Only for the capture fixture'}

@@ -107,7 +107,7 @@
   {id:'search',ru:'Поиск и перевод',en:'Search & Translate',kw:'поиск яндекс google duckduckgo перевод видео переводчик субтитры озвучка голос captions voiceover vot search yandex translate video layout'},
   {id:'languages',ru:'Языки',en:'Languages',kw:'язык русский english локаль перевод автоматический windows language locale auto russian english'},
   {id:'import',ru:'Импорт и копии',en:'Import & Backup',kw:'импорт перенос яндекс chrome edge табло закладки история резервная копия import backup restore bookmarks history'},
-  {id:'about',ru:'О KRbrowser',en:'About KRbrowser',kw:'о браузере версия обновление лицензия chromium открытый код аудит google about version update license'}
+  {id:'about',ru:'О KRbrowser',en:'About KRbrowser',kw:'поддержка группа VK KRStudio донат support donate о браузере версия обновление лицензия chromium открытый код аудит google about version update license'}
  ]
 
  let root=null,navEl=null,bodyEl=null,statusEl=null,searchEl=null,heroRaf=0,heroTimer=0,ccFocused=true
@@ -1071,6 +1071,18 @@
     }
    }
 
+   const support=card(wrap,L('Поддержка KRStudio','Support KRStudio'))
+   support.id='krSupportCard'
+   makeEl('p',support,'kr-cc-row-desc',L('Помочь разработке можно добровольным взносом. Новости и обратная связь — в группе VK.','Donations are optional. Join our VK community for news and feedback.'))
+   const supportActions=makeEl('div',support,'kr-cc-actions')
+   for(const [title,url,path] of [
+    [L('Поддержать разработку','Support development'),krSupportUrl,krHeartPath],
+    [L('Группа VK','VK community'),'https://vk.ru/krstudioo','M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6l-5 3v-3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3ZM8 9h8M8 13h5']
+   ]){
+    const button=makeEl('button',supportActions,'kr-cc-btn')
+    button.type='button';krSmallIcon(button,path);button.append(document.createTextNode(title))
+    button.onclick=()=>window.open(url,'_blank','noopener,noreferrer')
+   }
    const c2=card(wrap,L('Независимость от сервисов Google и лицензии','Google Independence & Open-Source Licenses'))
    const audit=makeEl('div',c2,'kr-cc-audit')
    const items=[
@@ -1123,6 +1135,11 @@
    const bEn=makeEl('button',rEn,'kr-cc-btn'+(ds.enabled?' primary':''),ds.enabled?L('Включён','Enabled'):L('Скрыт','Hidden'))
    bEn.type='button';bEn.onclick=()=>saveDock({enabled:!ds.enabled})
 
+   const routeRow=toggleRow(c0,
+    L('Открывать ссылки добавленных сервисов в боковой панели','Open links to added services in the sidebar'),
+    L('При переходе по ссылке KR Dock откроет добавленный сайт, даже если панель скрыта. Для обычной вкладки используйте Ctrl + клик или среднюю кнопку мыши.','A link to a pinned site opens KR Dock even if hidden. Ctrl + click or middle-click to use a regular tab.'),
+    ds.routeLinks===true,v=>saveDock({routeLinks:v}))
+   routeRow.id='krDockRouteLinks'
    const rSide=makeEl('div',c0,'kr-cc-row')
    const rSideI=makeEl('div',rSide)
    makeEl('div',rSideI,'kr-cc-row-title',L('Расположение панели','Dock position'))

@@ -26,7 +26,7 @@ $('#engine').selectedIndex=data.engine`)
  .replace(/let st=document.body.style;.*$/m,"paintBoard(data)")
  .replace(/chrome.storage.onChanged.addListener.*$/m,'draw()')
 if(js.includes('chrome.'))throw Error('Extension dependency')
-fs.writeFileSync(dir+'home.js',fs.readFileSync(__dirname+'/storage.js','utf8')+'\n'+js+'\n;'+fs.readFileSync(__dirname+'/backup.js','utf8')+'\n'+fs.readFileSync(__dirname+'/import.js','utf8'))
+fs.writeFileSync(dir+'home.js',fs.readFileSync(__dirname+'/storage.js','utf8')+'\n'+fs.readFileSync(__dirname+'/support.js','utf8')+'\n'+js+'\n;'+fs.readFileSync(__dirname+'/backup.js','utf8')+'\n'+fs.readFileSync(__dirname+'/import.js','utf8'))
 const resources=['home.html','home.js','ui.css','32.png']
 const ids=['IDR_KR_HOME_HTML','IDR_KR_HOME_JS','IDR_KR_UI_CSS','IDR_KR_CUBE_PNG']
 // Pack all 8 NASA/SolarSystemScope 2K WebP textures into a single binary bundle (zero base64 overhead, 1 resource ID at end of .grd)
