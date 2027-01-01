@@ -431,3 +431,40 @@ KR4. Изолированные прогоны work/kr4-final.cjs и work/kr4qa.
   - `[8/9]` `node native/live-translate-test.cjs`: 10/10 под строгим `Content-Security-Policy: require-trusted-types-for 'script'` (удаление Яндекса, сохранение 8 настроек, `0` фоновых процессов до/после, переходы `CC → CC · запуск → CC · слушаю → CC · перевод → CC`, HTML5, `file://`, YouTube, Twitch) — PASS.
   - `[9/9]` `node native/upgrade-test.cjs`: изолированное подписанное обновление `4.3.5 → 4.4.0` (`KRbrowser.exe=4.4.0.0`, `Setup.exe=4.4.0.0`, `Data` сохранён) — PASS.
 - Упаковка и замеры: MSI audit (`291` файл, user-scope, 2 ярлыка) — PASS; 4K 60fps `0/584` dropped (`0.00%`); 10-мин 1× realtime `240` коммитов, `0` пропусков, RAM `265.8 → 273.1 МБ` (`+3.3 МБ`), CPU `10.05%`, `S2S 1047 мс`; живая ручная проверка владельцем на YouTube и Twitch (`8м21с`, `0` остаточных процессов после закрытия) — PASS. Подробности в `KR_LIVE_TRANSLATE_SUBTITLES_REPORT.md`.
+
+## KR Translate Preview · проверка на отдельном профиле
+
+- node native/voice-links-test.cjs — 15/15, включая обрезку query и отказ для локальных файлов, поддельных доменов и Twitch Live.
+- node native/voice-test.cjs --both — локальная WebM-фикстура на маршруте YouTube с Trusted Types, реальный ответ Яндекса для UF8uR6Z6KLc, аудио HTTP 206, локальный оверлей и состояние «слушаю». Проверены пауза, переход на 45 с, 1.5×, восстановление громкости 0.078 → 0.52 и остановка. На реальной странице YouTube чистый профиль потребовал вход. Качество и синхронность речи на слух не проверялись.
+- KR_TEST_URL=https://rutube.ru/video/20c4bd8902fb1c12bc8427ccc87218dd/ и node native/voice-test.cjs --live — реальный плеер 853 с, дорожка HTTP 206, пауза, переход на 45 с, 1.5×, остановка и громкость прошли. Для TED ответ сервиса с URL получен, на Vimeo 76979871 сервис вернул ошибку. Остальные сайты не считать подтверждёнными.
+- node native/live-translate-test.cjs с KR_VOICE_EXE на тестовой DLL и KR_LIVE_TRANSLATE_DIR=D:\Project\KRLiveTranslate — сохранение настроек, HTML5, состояния слушаю/перевод, file://, отсутствие процесса после остановки и видимость кнопки YouTube/Twitch прошли. Видимость кнопки не подтверждает озвучку сайта. Не проверены VPN, Kill Switch и установка с нуля.
+
+### KR Translate · запуск в один клик и iframe
+
+- 74 проверки в native/voice-links-test.cjs. Канонизация URL, очистка параметров, отрицательные проверки, домены C++.
+- native/voice-test.cjs --embed. Тестовый iframe YouTube на другом origin, локальное видео, реальный запрос озвучки для UF8uR6Z6KLc. Пройдены HTTP 206, приглушение, пауза, переход на 45 с, скорость 1.5× и открытие меню в основном документе после удаления плеера.
+- native/voice-test.cjs --both. Пройдены реальный запрос дорожки, одновременный запуск локального оверлея и остановка на тестовом видео.
+- native/voice-test.cjs --live с тем же реальным роликом Rutube. Пройдены запуск одним нажатием, звук HTTP 206, пауза, переход и восстановление громкости. YouTube в предыдущем Preview подтверждён владельцем. Работа встроенных плееров на живых сторонних страницах не проверена.
+- Дополнительно через клиент из архива сервис вернул ошибку на проверенном примере TikTok и состояние ожидания на Apple Developer. Новые маршруты не равнозначны подтверждённым площадкам.
+- native/live-translate-test.cjs на итоговой DLL прошёл. После остановки не осталось процессов субтитров.
+Полировка KR Translate. Прошли liquid-test.cjs (RU/EN, 15 разделов, 1280 и 425, все три поисковика, восстановление после -1, окно субтитров 375/650/1280), live-translate-test.cjs, voice-test.cjs --both и --live на Rutube. Скриншоты в work/kr-voice. Проверки на отдельных профилях. Установщик и обновление новой версии ещё не проверялись.
+
+## 4.5.0 · KR Translate (Subtitles + 1-Click Voiceover) & UI Polish (01.01.2027)
+
+- Инкрементальная сборка Chromium (`toolbar_view.obj`, `kr_network.obj`, `browser_resources.pak`, `resources.pak`, `chrome.dll` с локальной конфигурацией `work/kr-voice/config.json`) — PASS (1м 16с).
+- Проверки KR Translate (озвучка + локальные субтитры на финальном `out/KR/chrome.exe`):
+  - `node native/voice-links-test.cjs`: 74 проверки (15 privacy/route + 59 permalink, 49 доменных записей C++) — PASS.
+  - `node native/voice-test.cjs --both`: YouTube + Trusted Types CSP, `audio HTTP 206`, `dual overlay mounted`, `mixed / pause / seek 45s 1.5× / stop OK` — PASS.
+  - `node native/voice-test.cjs --embed`: сторонний origin + iframe YouTube, `audio HTTP 206`, отцепление при удалении iframe — PASS.
+  - `KR_TEST_URL=https://rutube.ru/video/20c4bd8902fb1c12bc8427ccc87218dd/ node native/voice-test.cjs --live`: реальный плеер Rutube (`853.4 с`), `audio HTTP 206`, `mixed / pause / seek 45s 1.5× / stop OK` — PASS.
+- Полный 9-шаговый предрелизный набор (`native/release-check.ps1`, 9/9 PASS):
+  - `[1/9]` `node native/assemble.cjs --test`: `161` файл, воспроизводимая реконструкция, `changes required: 0` — PASS.
+  - `[2/9]` `native/verify-versions.ps1`: `VERSION=4.5.0`, `Launcher=4.5.0.0`, `Setup=4.5.0.0`, `Manifest=4.5.0`, `ECDSA=PASS` (`KRUPDATE1=true`, `KRSETUP1=true`) — PASS.
+  - `[3/9]` `node native/smoke.cjs`: нативный старт и сохранение табло — PASS.
+  - `[4/9]` `node native/liquid-test.cjs`: RU + EN, 15 разделов, 1280/425, 3 поисковика + восстановление `-1`, окно субтитров — PASS.
+  - `[5/9]` `node native/notes-storage-test.cjs`: 4/4 (IDB миграция, переполнение `localStorage`, `QuotaExceededError` в IDB, многооконный merge) — PASS.
+  - `[6/9]` `node native/dock-integration-test.cjs`: 5/5 (XFO:DENY + unread `17`, Умная раскладка, фулскрин видео, 5× цикл памяти `-70.8 МБ`, Media Studio + Crash Recovery) — PASS.
+  - `[7/9]` `node native/split-fullscreen-test.cjs`: обе половины в FS + выход по `Esc` без перезагрузки — PASS.
+  - `[8/9]` `node native/live-translate-test.cjs`: 10/10 под строгим Trusted Types CSP (`0` фоновых процессов до/после, HTML5, `file://`, YouTube, Twitch) — PASS.
+  - `[9/9]` `node native/upgrade-test.cjs`: изолированное подписанное обновление `4.4.0 → 4.5.0` (`KRbrowser.exe=4.5.0.0`, `Setup.exe=4.5.0.0`, `Data` сохранён) — PASS.
+- Упаковка и скриншоты: MSI audit (`291` файл, user-scope, 2 ярлыка) — PASS; визуальная проверка 5 новых/обновлённых скриншотов в `docs/screenshots/` — PASS.

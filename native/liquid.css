@@ -423,3 +423,19 @@ html[data-kr-atmo] #search .kr-search-go:active {transform:scale(.95)}
  #search .kr-engine-picker #engine {appearance:auto;padding-inline:6px!important}
  html[data-kr-atmo] #search .kr-engine-picker svg {display:none}
 }
+
+/* Secondary copy must not inherit the start page's large text style. */
+#krControlCenter .kr-cc-audit > div {
+  font:400 13px/1.55 "Segoe UI",sans-serif;color:var(--kr-muted);padding:12px 15px
+}
+#krControlCenter .kr-cc-audit > div strong {
+  display:block;margin:0 0 4px;color:#eef2f5;font:600 14px/1.35 "Segoe UI",sans-serif
+}
+#krControlCenter .kr-cc-audit {gap:9px}
+#krControlCenter .kr-cc-row-info {overflow-wrap:anywhere}
+@media(max-width:680px){
+ #krControlCenter .kr-cc-row-info{flex:1 0 min(100%,210px)}
+ #krControlCenter .kr-cc-row:has(.kr-cc-select) .kr-cc-row-info,
+ #krControlCenter .kr-cc-row:has(.kr-cc-btn) .kr-cc-row-info{flex-basis:100%}
+ #krControlCenter .kr-cc-select{width:100%}
+}

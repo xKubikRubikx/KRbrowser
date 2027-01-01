@@ -16,6 +16,13 @@ const js=fs.readFileSync(base+'home.js','utf8').replace('chrome.storage.local','
  .replace("chrome.runtime.getURL('_favicon/?size=64&pageUrl='+encodeURIComponent(x.url))","('chrome://favicon2/?size=64&pageUrl='+encodeURIComponent(x.url))")
  .replace(/\$\('#settings'\)\.onclick=[\s\S]*?(?=\$\('#add'\)\.onclick)/,()=>fs.readFileSync(__dirname+'/palette.js','utf8')+'\n')
  .replace("bg:'',engine:0","bg:'',dim:55,engine:0")
+ .replace("$('#engine').selectedIndex=data.engine",()=>`// Recover the user's last choice from older settings builds which saved -1.
+if(!Number.isInteger(data.engine)||data.engine<0||data.engine>2){
+ let recovered=0
+ try{recovered=Math.max(0,['google','yandex','ddg'].indexOf(localStorage.getItem('kr-engine')))}catch{}
+ data.engine=recovered
+}
+$('#engine').selectedIndex=data.engine`)
  .replace(/let st=document.body.style;.*$/m,"paintBoard(data)")
  .replace(/chrome.storage.onChanged.addListener.*$/m,'draw()')
 if(js.includes('chrome.'))throw Error('Extension dependency')

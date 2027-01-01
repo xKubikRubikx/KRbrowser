@@ -104,7 +104,7 @@
   {id:'system',ru:'Система',en:'System',kw:'система gpu аппаратное ускорение фоновые процессы флаги движок system hardware acceleration background flags engine'},
   {id:'performance',ru:'Память и ускорение',en:'Performance',kw:'память выгрузка вкладок ускорение оптимизация производительность анимации memory tab sleep performance optimization'},
   {id:'passwords',ru:'Пароли и формы',en:'Passwords',kw:'пароли логины csv автозаполнение карты cvc менеджер паролей passwords logins autofill cards'},
-  {id:'search',ru:'Поиск и перевод',en:'Search & Translate',kw:'поиск яндекс google duckduckgo перевод видео переводчик vot search yandex translate video layout'},
+  {id:'search',ru:'Поиск и перевод',en:'Search & Translate',kw:'поиск яндекс google duckduckgo перевод видео переводчик субтитры озвучка голос captions voiceover vot search yandex translate video layout'},
   {id:'languages',ru:'Языки',en:'Languages',kw:'язык русский english локаль перевод автоматический windows language locale auto russian english'},
   {id:'import',ru:'Импорт и копии',en:'Import & Backup',kw:'импорт перенос яндекс chrome edge табло закладки история резервная копия import backup restore bookmarks history'},
   {id:'about',ru:'О KRbrowser',en:'About KRbrowser',kw:'о браузере версия обновление лицензия chromium открытый код аудит google about version update license'}
@@ -732,16 +732,19 @@
   }
 
   if(catId==='search'){
-   const c1=card(wrap,L('Поиск и перевод','Search & Translation'))
+   const c1=card(wrap,L('Поиск и ввод','Search and typing'))
    const engSel=document.getElementById('engine')
-   const curEng=engSel?engSel.value:(localStorage.getItem('kr-engine')||'yandex')
+   const engineIds=['google','yandex','ddg']
+   const curEng=engineIds[engSel?.selectedIndex]||'google'
    selectRow(c1,
     L('Поисковая система на стартовой странице','Start page search engine'),
-    L('Используется в поиске на стартовой странице Singularity.','Used in the Singularity start page search bar.'),
+    '',
     [['yandex',L('Яндекс','Yandex')],['google','Google'],['ddg','DuckDuckGo']],
     curEng,
     v=>{
-     if(engSel){engSel.value=v;engSel.dispatchEvent(new Event('change'))}
+     if(!engSel || !engineIds.includes(v))return
+     engSel.selectedIndex=engineIds.indexOf(v)
+     engSel.dispatchEvent(new Event('change'))
      try{localStorage.setItem('kr-engine',v)}catch{}
      setStatus(L('✓ Поисковик обновлён','✓ Search engine updated'))
     }
@@ -760,7 +763,14 @@
      savePref({smartLayout:v})
     }
    )
-   selectRow(c1,
+   buttonRow(c1,
+    L('Поисковые системы адресной строки','Omnibox search engines'),
+    L('Управление поисковиками и быстрыми ключевыми словами в адресной строке.','Manage address bar search engines and shortcuts.'),
+    L('Управление поисковиками','Manage Search Engines'),
+    ()=>openUrl('chrome://settings/searchEngines')
+   )
+   const trCard=card(wrap,L('Перевод','Translation'))
+   selectRow(trCard,
     L('Перевод выделенного текста','Selected text translator'),
     L('Всплывающая кнопка «Перевести» при выделении текста на странице. Случайные клики по кнопкам и 1 букве игнорируются.','Floating "Translate" button when selecting text on pages. Accidental clicks on buttons and single letters are ignored.'),
     [
@@ -771,29 +781,23 @@
     state.selectionTranslate||'smart',
     v=>savePref({selectionTranslate:v})
    )
-   toggleRow(c1,
+   toggleRow(trCard,
     L('Встроенный перевод страниц','Offer page translation'),
     L('Автоматически предлагать перевод иностранных сайтов.','Offer translating pages written in other languages.'),
     state.translate,
     v=>savePref({translate:v})
    )
-   toggleRow(c1,
+   toggleRow(trCard,
     L('Резервный перевод выделения через MyMemory','Fallback selected-text translation via MyMemory'),
     L('Используется при недоступности Google Translate. Длинный текст разбивается безопасно по UTF-8 без обрезки.','Used when Google Translate is unavailable. Long text is chunked safely in UTF-8 without truncation.'),
     state.translateFallback!==false,
     v=>savePref({translateFallback:v})
    )
-   buttonRow(c1,
-    L('KR Live Translate — локальные субтитры','KR Live Translate — Local Subtitles'),
-    L('100% локальный перевод видео и прямых трансляций (YouTube, Twitch Live, HTML5) в русские субтитры через TinyASR AVX2 + OPUS-MT INT8. Без облака, без Яндекса и без озвучки.','100% local real-time Russian subtitles for videos and live streams (YouTube, Twitch Live, HTML5) via TinyASR AVX2 + OPUS-MT INT8. No cloud, no Yandex, no voice-over.'),
-    L('CC Настроить субтитры','CC Configure Subtitles'),
+   buttonRow(trCard,
+    L('KR Live Translate · Перевод видео','KR Live Translate · Video translation'),
+    L('Нажмите на волну для локальных субтитров или на стрелку для выбора режима. Для озвучки браузер отправит ссылку на видео в Яндекс.','Use the wave for on-device captions or the arrow to choose a mode. Voiceover sends the video link to Yandex.'),
+    L('Настроить субтитры','Caption settings'),
     ()=>triggerNativeDialog('krVotOpen')
-   )
-   buttonRow(c1,
-    L('Поисковые системы адресной строки','Omnibox search engines'),
-    L('Управление поисковиками и быстрыми ключевыми словами в адресной строке.','Manage address bar search engines and shortcuts.'),
-    L('Управление поисковиками','Manage Search Engines'),
-    ()=>openUrl('chrome://settings/searchEngines')
    )
   }
 
@@ -1070,13 +1074,13 @@
    const c2=card(wrap,L('Независимость от сервисов Google и лицензии','Google Independence & Open-Source Licenses'))
    const audit=makeEl('div',c2,'kr-cc-audit')
    const items=[
-    [L('Удалено / скрыто из интерфейса:','Removed / hidden from UI:'),L('«Я и Google», «ИИ в Chrome» (Glic), промо синхронизации Google, кнопка AI Mode в адресной строке, страница первого запуска Chrome.','You & Google, Chrome AI (Glic), Google sync promos, Omnibox AI button, Chrome first-run welcome.')],
-    [L('Отключено по умолчанию:','Disabled by default:'),L('телеметрия и отчёты об ошибках в Google, встроенный вход в аккаунт Chrome (signin.allowed=false), Link Doctor при ошибках URL, отправка URL-статистики MSBB, сохранение CVC карт, фоновый режим после закрытия.','Google telemetry/crash reporting, browser sign-in, Link Doctor error pings, MSBB URL stats, card CVC storage, background mode.')],
-    [L('Сохранено ради безопасности и совместимости:','Retained for safety & compatibility:'),L('Safe Browsing, проверка TLS-сертификатов (включая НУЦ Минцифры), песочница Chromium, совместимость с Chrome Web Store, свободный доступ к YouTube, Google, Gmail и Gemini.','Safe Browsing, TLS/CA checks, Chromium sandbox, Chrome Web Store compatibility, full access to YouTube, Google, Gmail and Gemini.')]
+    [L('Скрыто в интерфейсе','Hidden in the browser'),L('«Я и Google», «ИИ в Chrome» (Glic), промо синхронизации Google, кнопка AI Mode в адресной строке, страница первого запуска Chrome.','You & Google, Chrome AI (Glic), Google sync promos, Omnibox AI button, Chrome first-run welcome.')],
+    [L('Отключено по умолчанию','Off by default'),L('Телеметрия и отчёты об ошибках в Google, встроенный вход в аккаунт Chrome (signin.allowed=false), Link Doctor при ошибках URL, отправка URL-статистики MSBB, сохранение CVC карт, фоновый режим после закрытия.','Google telemetry/crash reporting, browser sign-in, Link Doctor error pings, MSBB URL stats, card CVC storage, background mode.')],
+    [L('Безопасность и совместимость','Security and compatibility'),L('Safe Browsing, проверка TLS-сертификатов (включая НУЦ Минцифры), песочница Chromium, совместимость с Chrome Web Store, свободный доступ к YouTube, Google, Gmail и Gemini.','Safe Browsing, TLS/CA checks, Chromium sandbox, Chrome Web Store compatibility, full access to YouTube, Google, Gmail and Gemini.')]
    ]
    for(const [k,v] of items){
     const d=makeEl('div',audit)
-    makeEl('strong',d,'',k+' ')
+    makeEl('strong',d,'',k)
     d.appendChild(document.createTextNode(v))
    }
    const acts=makeEl('div',c2,'kr-cc-actions')

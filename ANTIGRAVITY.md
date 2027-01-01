@@ -1,4 +1,21 @@
-﻿# KRbrowser 4.4.0 · KR Live Translate (Subtitles Edition) · Актуальный релиз на `main` (31 декабря 2026)
+﻿# KRbrowser 4.5.0 · KR Translate (Subtitles + Voiceover) & UI Polish · Актуальный релиз на `main` (1 января 2027)
+
+- **Ветка `feat/kr-translate-voice` (коммиты Codex до `3092c12` + релизная сборка `4.5.0`) объединена с `main`:**
+  - **KR Translate (`native/kr_voice.h`, `native/kr_voice.inc`, `native/kr_voice.js`, `native/vot.cjs`, `native/vot.h`, `native/vot_page.js`, `native/vot_ui.js`, `native/vot_ui.css`):** единая нативная капсула с волной в тулбаре (левая половина — 100% локальные субтитры / стоп, правая со стрелкой — меню **«Субтитры / Озвучка / Вместе»** в 1 клик с выбором языка до старта), привязка к выбранному встроенному плееру (`WeakDocumentPtr`), расширенный фильтр из 49 доменных записей (фильтр распознавания, без гарантий по всем 49 доменам; фактически подтверждены YouTube и Rutube).
+  - **Локальная конфигурация озвучки:** `work/kr-voice/config.json` проверена (непустые `client` + `version`, не отслеживается Git), применена через `node native/assemble.cjs --apply --test` (`TB_HAS_PLACEHOLDER=false`) и встроена в собранный `chrome.dll`. В исходниках Git только плейсхолдеры; условия использования внешнего неофициального сервиса честно описаны в `README.md` и `native/TRANSLATION.md`.
+  - **Финальная полировка интерфейса (`native/control_center.js`, `native/liquid.css`, `native/vot_ui.css`, `native/auto_import.js`):** обновлённое окно настроек субтитров с живым предпросмотром, исправлен выбор поисковика в Центре управления и восстановление при индексе `-1`, обновлены разделы поиска, сведений о браузере и плашка импорта.
+- **Скриншоты GitHub (`docs/screenshots/`):** добавлены `16-kr-translate-menu.png`, `17-kr-translate-subtitles.png`, `18-kr-translate-settings.png`, обновлены `05-tabs-frame.png` и `08-control-center.png`.
+- **Пройденные проверки на финальной сборке `4.5.0`:**
+  - `native/voice-links-test.cjs` (74/74), `native/voice-test.cjs --both` (YouTube + Trusted Types CSP + HTTP 206 + субтитры), `native/voice-test.cjs --embed` (iframe), `native/voice-test.cjs --live` (реальный **Rutube** HTTP 206), `native/live-translate-test.cjs` (10/10, `0` фоновых процессов).
+  - Полный 9-шаговый предрелизный прогон (`assemble.cjs --test` 161 файл / `0` расхождений, `verify-versions.ps1` `VERSION=4.5.0` / `ECDSA=PASS`, `smoke.cjs`, `liquid-test.cjs`, `notes-storage-test.cjs`, `dock-integration-test.cjs`, `split-fullscreen-test.cjs`, `live-translate-test.cjs`, `upgrade-test.cjs` `4.4.0 → 4.5.0` с сохранением `Data`), MSI audit (`291` файл).
+- **Релизные артефакты `v4.5.0` (`Latest`):**
+  - `dist/KRbrowser-Setup-4.5.0-x64.exe` (`272.0 MiB`, `FileVersion 4.5.0.0`, `SHA-256: E5DFBD581D3AE6F8CAE6D7D229ACED7BFA10A05E2DB142C940A1D86B95702354`)
+  - `dist/KRbrowser-Portable-4.5.0-x64.zip` (`328.3 MiB`, `KRbrowser.exe 4.5.0.0`, `SHA-256: 3EFA8D900E2786275E8A9024576FA8F018607A3622CE1E66D183F663BD51F1DF`)
+  - `dist/SHA256.txt` и `dist/update-manifest.json` (`KRUPDATE1=true`, `KRSETUP1=true`, `VERSION_PARITY_OK`).
+
+---
+
+# KRbrowser 4.4.0 · KR Live Translate (Subtitles Edition) · Предыдущий релиз на `main` (31 декабря 2026)
 
 - **Удалён старый переводчик видео (Яндекс / MyMemory / VOT / SAPI)** из тулбара и Центра управления.
 - **Интегрирован KR Live Translate (Subtitles Edition)** (`native/vot.h`, `native/vot.cjs`, `native/vot_page.js`, `native/vot_ui.js`, `native/control_center.js`, `native/cryo_board.js`, `native/data_ext.cjs`, `native/package.ps1`, `native/setup_live_translate_runtime.ps1`, `native/TRANSLATION.md`, `native/live-translate-test.cjs`):
@@ -222,3 +239,16 @@
 
 ## KR4 · продолжение 28.12, визуальная полировка
 Последняя отдельная копия: `release/KR4-Polish-Preview/KRbrowser.exe`. Всё ещё 3.2.13 внутри; не обновлять из стабильного канала. Изменения в native/liquid.css. Движок совпадает с предыдущим Preview; преобразованы только ресурсы после `node native/assemble.cjs --stage`. Тесты RU/EN и широкого/узкого/плотного табло пройдены, скриншоты в Preview. Не переносить пользовательский профиль и не публиковать. Следующий этап: DPI 125/150%, закреплённые вкладки, пользовательский фон и обычный запуск новой копии; проверить полоски у горизонта Земли как отдельный визуальный дефект.
+
+## KR Translate Preview
+
+Работа в feat/kr-translate-voice. См. native/TRANSLATION.md, TESTS.md и PROGRESS.md. Не затирать локальный перевод, не добавлять локальный синтез. Проверять выбор озвучки на записи через правую половину кнопки. Сборка в release/KRbrowser-4.4.0-Translate-Preview. Реальный Rutube прошёл, YouTube требует повторной проверки в авторизованном профиле. На Vimeo есть отказ сервиса. Другие маршруты требуют отдельных проверок. Проверить влияние loopback на качество текста в режиме «Вместе».
+
+Параметры из присланного пользователем клиента лежат вне Git в work/kr-voice/config.json. Не коммитить их или сгенерированные исходники. Для пересборки см. native/import-voice.ps1. Без конфигурации клиент озвучки отключён. Перед публичным релизом проверить условия распространения, обработку отказов внешнего сервиса, VPN/Kill Switch, затем провести стандартную полную проверку пакета. Релиз не опубликован.
+
+### KR Translate · обновление интерфейса
+
+Одна команда «Озвучка» или «Вместе» запускает запрос только для выбранного видео. Не возвращать лишнюю кнопку и не отправлять ссылки при открытии меню, навигации или запуске субтитров. Не подменять адрес сайта. Для встроенных плееров используется адрес выбранного документа. Список из 49 доменных записей включает алиасы, не обещать озвучку на 49 сервисах. При изменениях запустить также node native/voice-test.cjs --embed.
+
+### Передача Антигравити · финальная правка интерфейса KR Translate
+Ветка feat/kr-translate-voice, база 4.4.0, VERSION ещё не поднят. Обновлена локальная release/KRbrowser-4.4.0-Translate-Preview (chrome.dll, resources.pak, SHA256SUMS, без изменения Data). Пересобрать релиз из этой ветки по штатной схеме, обновив версию до свободной. Не публиковать Preview, профиль, marketing, work или ключи. Не пропустить native/vot_ui.css и локальную конфигурацию из native/TRANSLATION.md. Без неё озвучка отключена. Проверить возможность распространения клиента до публичного релиза, параметры клиента встроены в DLL. Обновить README и скриншоты. Реальные ограничения площадок указаны в TESTS.md.

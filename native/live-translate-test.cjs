@@ -9,7 +9,7 @@ const util = require('node:util');
 const execFile = util.promisify(require('node:child_process').execFile);
 
 const ROOT = path.resolve(__dirname, '..');
-const exe = path.join(ROOT, 'native/src/out/KR/chrome.exe');
+const exe = process.env.KR_VOICE_EXE || path.join(ROOT, 'native/src/out/KR/chrome.exe');
 const tmp = fs.mkdtempSync(path.join(ROOT, 'work/lt-test-'));
 const profile = fs.mkdtempSync(path.join(ROOT, 'work/lt-prof-'));
 
@@ -188,6 +188,8 @@ let context;
   await tab.goto(base + '/html5-video');
   await tab.waitForTimeout(900);
   const clickedStart = await clickToolbarButton(profile, 'KR-LT-HTML5', '^CC');
+  await tab.waitForSelector('[data-kr-translate]');
+  await tab.keyboard.press('Enter');
   results.toolbarButtonFound = clickedStart;
   console.log('2. Clicked toolbar button to START:', clickedStart);
 
@@ -229,6 +231,8 @@ let context;
   await tab.goto(base + '/html5-video');
   await tab.waitForTimeout(600);
   const clickedStop = await clickToolbarButton(profile, 'KR-LT-HTML5', '^CC');
+  await tab.waitForSelector('[data-kr-translate]');
+  await tab.keyboard.press('Enter');
   console.log('6. Clicked toolbar button to STOP:', clickedStop);
   await tab.waitForTimeout(2600);
   const afterCount = countLiveTranslateServices();

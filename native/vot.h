@@ -1,4 +1,5 @@
 #include "base/base64.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "base/command_line.h"
 #include "base/environment.h"
 #include "base/files/file_path.h"
@@ -330,10 +331,12 @@ class KrLiveTranslateHost final {
   }
 
  private:
+  friend class KrVideoTranslate;
   friend class base::NoDestructor<KrLiveTranslateHost>;
   KrLiveTranslateHost() = default;
   ~KrLiveTranslateHost() { StopInternal(false); }
 
+  static constexpr char kVoiceScript[] = R"KRVOICE(KR_VOICE_JS)KRVOICE";
   static constexpr char kPageScript[] = R"KRVOT(KR_VOT_SCRIPT)KRVOT";
 
   static PrefService* PrefsForTab(content::WebContents* tab) {
@@ -345,16 +348,20 @@ class KrLiveTranslateHost final {
   static void RunOnTab(content::WebContents* tab,
                        const std::string& action,
                        base::DictValue payload,
-                       content::RenderFrameHost::JavaScriptResultCallback cb) {
+                       content::RenderFrameHost::JavaScriptResultCallback cb,
+                       content::RenderFrameHost* target = nullptr) {
     if (!tab) return;
-    auto* frame = tab->GetPrimaryMainFrame();
+    auto* frame = target ? target : tab->GetPrimaryMainFrame();
     if (!frame) return;
     const GURL& u = frame->GetLastCommittedURL();
     if (!u.SchemeIsHTTPOrHTTPS() && !u.SchemeIsFile()) return;
     auto arg = base::WriteJson(payload);
     if (!arg) return;
+    const bool control = action=="menu" || action=="watch" || action=="voice" || action=="halt";
+    const char* script = control ? kVoiceScript : kPageScript;
+    if (action=="watch") script="(a,p)=>globalThis.__krVoicePanel?.(a,p)||{cancel:true}";
     frame->ExecuteJavaScriptInIsolatedWorld(
-        base::UTF8ToUTF16(base::StrCat({"(", kPageScript, ")('", action, "',", *arg, ")"})),
+        base::UTF8ToUTF16(base::StrCat({"(", script, ")('", action, "',", *arg, ")"})),
         std::move(cb), ISOLATED_WORLD_ID_CHROME_INTERNAL);
   }
 
@@ -592,6 +599,7 @@ class KrVideoTranslate final : public content::WebContentsObserver,
   }
 
   void PrimaryPageChanged(content::Page&) override {
+    ResetVoice();
     callbacks_.Notify();
     if (KrLiveTranslateHost::GetInstance()->is_running() && can_translate_page()) {
       KrLiveTranslateHost::GetInstance()->SetActiveTab(web_contents());
@@ -599,12 +607,14 @@ class KrVideoTranslate final : public content::WebContentsObserver,
   }
 
   void WebContentsDestroyed() override {
+    ResetVoice();
     KrLiveTranslateHost::GetInstance()->OnTabDestroyed(web_contents());
   }
 
- private:
+KR_VOICE_METHODS
   void OnHostChanged() { callbacks_.Notify(); }
 
   base::CallbackListSubscription host_sub_;
   base::RepeatingClosureList callbacks_;
+  base::WeakPtrFactory<KrVideoTranslate> weak_voice_{this};
 };

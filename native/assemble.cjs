@@ -49,6 +49,8 @@ function generate(original){
    if(f.isFile()&&/\.(?:cjs|js|cc|h|inc|json|css|patch)$/.test(f.name))fs.copyFileSync(path.join(__dirname,f.name),path.join(tmp,'native',f.name))
   }
   fs.mkdirSync(path.join(tmp,'work','filters'),{recursive:true})
+  const voiceConfig=path.join(project,'work','kr-voice','config.json')
+  if(fs.existsSync(voiceConfig))fs.copyFileSync(voiceConfig,path.join(tmp,'native','voice.local.json'))
   git(stage,['init','-q'])
   git(stage,['-c','core.autocrlf=false','apply','../matte.patch'])
   for(const cmd of ['baseline','session','brand','webui','controls','media','pin','network','filters/overlay','payments','downloads','nuc','audio','split','capture','sites','translate','rate','portable','dns','privacy','privacy_shield','history','center','polish','vot','data_ext','updater','media_dlp','auto_import','cryo','singularity','independence','perf_opt','dock']){

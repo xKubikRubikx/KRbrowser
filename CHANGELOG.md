@@ -615,3 +615,31 @@
   - `KRbrowser-Setup-4.4.0-x64.exe` (272.0 MiB, `FileVersion 4.4.0.0`, SHA-256 `DFF93609CF66CA257F60F99DFB78E4795DE06EC1921B2562194F468088D67C66`)
   - `KRbrowser-Portable-4.4.0-x64.zip` (328.3 MiB, `FileVersion 4.4.0.0`, SHA-256 `60388354543982898D1ACC809A58B8E50CC98A635B240A88C689E4F7D6BE297C`)
   - `kr-live-translate-opus-en-ru-ct2-int8.zip` (67.0 MiB, on-demand MT model package, SHA-256 `CCEE163CF5C24D50A25CAF904EED917175D61FCCAFB808E8FB47F6944CA3E0C6`)
+
+
+# 4.5.0 — KR Translate (Subtitles + 1-Click Voiceover) & UI Polish / KR Translate (субтитры + озвучка в 1 клик) и полировка интерфейса
+
+### English
+- **KR Translate — Unified Video Subtitles & Opt-In Voiceover (`native/kr_voice.h`, `native/kr_voice.inc`, `native/kr_voice.js`, `native/vot.cjs`, `native/vot.h`, `native/vot_page.js`, `native/vot_ui.js`, `native/vot_ui.css`):**
+  - Replaced the plain `CC` badge with a refined dual-zone **wave toolbar capsule**: clicking the left half (wave) toggles **100% local real-time subtitles** (`TinyASR AVX2 + Silero VAD + OPUS-MT INT8`) or stops active voiceover; clicking the right half (arrow) opens the Dark Liquid Matte translation menu (**Subtitles / Voice / Both**).
+  - **1-Click Opt-In Cloud Voiceover:** Selecting **Voice** or **Both** launches voiceover immediately without a second confirmation step, with language selection available upfront. Sends only the canonical public video URL, duration, and selected languages to the external Yandex voiceover endpoint (no cookies, page tokens, or system audio uploaded; disabled in Incognito).
+  - **Embedded Player Binding (`WeakDocumentPtr`):** Clicking a recognized embedded player (`YouTube`, `Rutube`, `VK`, `Vimeo`, `Dailymotion`, `OK`) binds translation directly to that document's URL without leaking the parent page URL.
+  - **URL Recognition & Honest Boundaries:** Expanded URL canonicalization and route filter to 49 domain entries (including aliases and clip/shorts formats). This is a route recognition filter, not a guarantee of translation on all 49 domains — live voiceover is verified on **YouTube** and **Rutube**, while availability on other platforms depends on the external service.
+- **UI & Control Center Polish (`native/control_center.js`, `native/liquid.css`, `native/vot_ui.css`, `native/vot_ui.js`, `native/auto_import.js`):**
+  - Redesigned Subtitle Settings dialog with a live preview card, responsive layout (`375 / 650 / 1280 px`), and polished toolbar/player controls.
+  - Fixed search engine selection persistence in Control Center and safe recovery when stored index is `-1`.
+  - Refined Search & Translation, About KRbrowser, and Auto-Import banner sections.
+- **Fresh GitHub Screenshots (`docs/screenshots/`):** Added `16-kr-translate-menu.png`, `17-kr-translate-subtitles.png`, `18-kr-translate-settings.png`, and refreshed `05-tabs-frame.png` and `08-control-center.png`.
+
+### Русский
+- **KR Translate — единый переводчик видео: локальные субтитры + озвучка в 1 клик (`native/kr_voice.h`, `native/kr_voice.inc`, `native/kr_voice.js`, `native/vot.cjs`, `native/vot.h`, `native/vot_page.js`, `native/vot_ui.js`, `native/vot_ui.css`):**
+  - Вместо текстовой кнопки `CC` добавлена полированная нативная **капсула с волной**: левая половина в 1 клик включает/выключает **100% локальные русские субтитры** (`TinyASR AVX2 + Silero VAD + OPUS-MT INT8`) или останавливает озвучку; правая половина со стрелкой открывает меню **«Субтитры / Озвучка / Вместе»**.
+  - **Запуск озвучки в 1 клик:** выбор «Озвучка» или «Вместе» запускает перевод сразу без лишнего повторного подтверждения, выбор языка вынесен до старта. Во внешний неофициальный сервис Яндекса передаются только каноническая публичная ссылка, длительность и языки (без cookies, токенов и звука ПК; в Инкогнито отключено).
+  - **Встроенные плееры (`WeakDocumentPtr`):** клик по распознанному встроенному плееру (`YouTube`, `Rutube`, `VK`, `Vimeo`, `Dailymotion`, `OK`) привязывает перевод строго к выбранному фрейму без отправки родительского URL.
+  - **Честные границы поддержки:** расширен фильтр распознавания до 49 доменных записей (с алиасами и форматами клипов/shorts) — это фильтр маршрутов, а не гарантия озвучки на каждом из 49 доменов; фактически подтверждена работа на **YouTube** и **Rutube**, а наличие дорожки на остальных площадках зависит от внешнего сервиса.
+- **Финальная полировка интерфейса (`native/control_center.js`, `native/liquid.css`, `native/vot_ui.css`, `native/vot_ui.js`, `native/auto_import.js`):**
+  - Переработано окно настроек субтитров с живым предпросмотром, обновлены иконки, меню и панель в плеере.
+  - Исправлено сохранение поисковика в Центре управления и восстановление при индексе `-1`, обновлены разделы «Поиск и перевод», «О KRbrowser» и плашка автоимпорта.
+- **Релизные артефакты (`dist/`):**
+  - `KRbrowser-Setup-4.5.0-x64.exe` (272.0 MiB, `FileVersion 4.5.0.0`, SHA-256 `E5DFBD581D3AE6F8CAE6D7D229ACED7BFA10A05E2DB142C940A1D86B95702354`)
+  - `KRbrowser-Portable-4.5.0-x64.zip` (328.3 MiB, `FileVersion 4.5.0.0`, SHA-256 `3EFA8D900E2786275E8A9024576FA8F018607A3622CE1E66D183F663BD51F1DF`)
