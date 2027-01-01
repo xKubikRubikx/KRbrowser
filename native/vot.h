@@ -30,35 +30,52 @@ class KrLiveTranslateHost final {
   const std::string& state() const { return state_; }
   int download_pct() const { return download_pct_; }
   const std::u16string& status_text() const { return status_text_; }
+  content::WebContents* active_tab() const { return active_tab_.get(); }
   bool is_running() const {
     return state_ == "starting" || state_ == "downloading" ||
            state_ == "listening" || state_ == "translating";
   }
 
-  void SetActiveTab(content::WebContents* tab) {
-    if (active_tab_ == tab) return;
+  void SetActiveTab(content::WebContents* tab, bool is_dock = false, bool force = false) {
+    if (!force && !is_dock && pinned_to_dock_ && active_tab_) {
+      return;
+    }
+    if (active_tab_ == tab) {
+      if (force) {
+        pinned_to_dock_ = is_dock;
+        if (active_tab_ && is_running()) PushCurrentToActiveTab();
+      }
+      return;
+    }
     if (active_tab_ && is_running()) {
       RunOnTab(active_tab_, "stop", base::DictValue(), base::DoNothing());
     }
     active_tab_ = tab;
+    pinned_to_dock_ = is_dock;
     if (active_tab_ && is_running()) {
       PushCurrentToActiveTab();
+      callbacks_.Notify();
     }
   }
 
   void OnTabDestroyed(content::WebContents* tab) {
     if (active_tab_ == tab) {
       active_tab_ = nullptr;
+      pinned_to_dock_ = false;
     }
   }
 
-  void ToggleForTab(content::WebContents* tab) {
+  void ToggleForTab(content::WebContents* tab, bool is_dock = false) {
     if (!tab) return;
     if (is_running()) {
-      Stop(tab);
+      if (active_tab_ == tab) {
+        Stop(tab);
+      } else {
+        SetActiveTab(tab, is_dock, /*force=*/true);
+      }
       return;
     }
-    Start(tab);
+    Start(tab, is_dock);
   }
 
   void OpenOverlaySettings(content::WebContents* tab) {
@@ -66,11 +83,12 @@ class KrLiveTranslateHost final {
     RunOnTab(tab, "open-settings", base::DictValue(), base::DoNothing());
   }
 
-  void Start(content::WebContents* tab) {
+  void Start(content::WebContents* tab, bool is_dock = false) {
     if (!tab) return;
     const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
     StopInternal(false);
     active_tab_ = tab;
+    pinned_to_dock_ = is_dock;
     state_ = "starting";
     download_pct_ = 0;
     status_text_ = ru ? u"Запуск KR Live Translate…" : u"Starting KR Live Translate…";
@@ -426,6 +444,7 @@ class KrLiveTranslateHost final {
     port_ = 0;
     port_file_.clear();
     token_.clear();
+    pinned_to_dock_ = false;
     state_ = "off";
     download_pct_ = 0;
     status_text_.clear();
@@ -538,6 +557,7 @@ class KrLiveTranslateHost final {
 
   base::RepeatingClosureList callbacks_;
   raw_ptr<content::WebContents> active_tab_ = nullptr;
+  bool pinned_to_dock_ = false;
   base::Process proc_;
   base::FilePath port_file_;
   int port_ = 0;
@@ -575,13 +595,23 @@ class KrVideoTranslate final : public content::WebContentsObserver,
     return u.is_valid() && (u.SchemeIsHTTPOrHTTPS() || u.SchemeIsFile());
   }
 
+  void SetIsDock(bool v) { is_dock_ = v; }
+  bool is_dock() const { return is_dock_; }
   bool active() const { return KrLiveTranslateHost::GetInstance()->is_running(); }
+  bool active_on_this_tab() const {
+    auto* h = KrLiveTranslateHost::GetInstance();
+    return h->is_running() && h->active_tab() == web_contents();
+  }
+  std::string tab_state() const {
+    auto* h = KrLiveTranslateHost::GetInstance();
+    return h->active_tab() == web_contents() ? h->state() : std::string("off");
+  }
   const std::string& state() const { return KrLiveTranslateHost::GetInstance()->state(); }
   int download_pct() const { return KrLiveTranslateHost::GetInstance()->download_pct(); }
   const std::u16string& status() const { return KrLiveTranslateHost::GetInstance()->status_text(); }
 
   void Toggle() {
-    KrLiveTranslateHost::GetInstance()->ToggleForTab(web_contents());
+    KrLiveTranslateHost::GetInstance()->ToggleForTab(web_contents(), is_dock_);
   }
 
   void StopTranslation() {
@@ -594,15 +624,16 @@ class KrVideoTranslate final : public content::WebContentsObserver,
 
   void NotifyActivated() {
     if (can_translate_page()) {
-      KrLiveTranslateHost::GetInstance()->SetActiveTab(web_contents());
+      KrLiveTranslateHost::GetInstance()->SetActiveTab(web_contents(), is_dock_, /*force=*/false);
     }
   }
 
   void PrimaryPageChanged(content::Page&) override {
     ResetVoice();
     callbacks_.Notify();
-    if (KrLiveTranslateHost::GetInstance()->is_running() && can_translate_page()) {
-      KrLiveTranslateHost::GetInstance()->SetActiveTab(web_contents());
+    auto* h = KrLiveTranslateHost::GetInstance();
+    if (h->is_running() && h->active_tab() == web_contents() && can_translate_page()) {
+      h->SetActiveTab(web_contents(), is_dock_, /*force=*/true);
     }
   }
 
@@ -614,6 +645,7 @@ class KrVideoTranslate final : public content::WebContentsObserver,
 KR_VOICE_METHODS
   void OnHostChanged() { callbacks_.Notify(); }
 
+  bool is_dock_ = false;
   base::CallbackListSubscription host_sub_;
   base::RepeatingClosureList callbacks_;
   base::WeakPtrFactory<KrVideoTranslate> weak_voice_{this};

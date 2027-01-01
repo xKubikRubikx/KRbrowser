@@ -356,6 +356,44 @@ void AttachKrTabHelpers(content::WebContents* wc) {
   KrTranslate::CreateForWebContents(wc);
   KrMedia::GetOrCreateForWebContents(wc);
   KrDlp::GetOrCreateForWebContents(wc);
+  KrVideoTranslate::GetOrCreateForWebContents(wc)->SetIsDock(true);
+}
+
+base::CallbackListSubscription SubscribeDockTranslate(
+    content::WebContents* wc,
+    base::RepeatingClosure cb) {
+  if (!wc) return {};
+  auto* lt = KrVideoTranslate::GetOrCreateForWebContents(wc);
+  lt->SetIsDock(true);
+  return lt->Subscribe(std::move(cb));
+}
+
+DockTranslateState GetDockTranslateState(content::WebContents* wc) {
+  DockTranslateState out;
+  auto* lt = wc ? KrVideoTranslate::FromWebContents(wc) : nullptr;
+  if (!lt) return out;
+  out.can_translate = lt->can_translate_page();
+  out.active = lt->active_on_this_tab();
+  out.voice_active = lt->voice_active();
+  out.state = lt->tab_state();
+  out.download_pct = lt->download_pct();
+  out.status = lt->status();
+  return out;
+}
+
+void TriggerDockTranslate(content::WebContents* wc, bool quick_toggle) {
+  auto* lt = wc ? KrVideoTranslate::FromWebContents(wc) : nullptr;
+  if (!lt || !lt->can_translate_page()) return;
+  if (quick_toggle && !lt->voice_active()) {
+    lt->Toggle();
+  } else {
+    lt->ShowTranslateMenu(quick_toggle);
+  }
+}
+
+ui::ImageModel MakeDockTranslateIcon(SkColor fg) {
+  return ui::ImageModel::FromImageSkia(
+      gfx::CanvasImageSource::MakeImageSkia<KrVoiceGlyph>(fg));
 }
 }  // namespace kr_dock
 

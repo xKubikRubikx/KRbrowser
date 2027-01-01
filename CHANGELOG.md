@@ -643,3 +643,25 @@
 - **Релизные артефакты (`dist/`):**
   - `KRbrowser-Setup-4.5.0-x64.exe` (272.0 MiB, `FileVersion 4.5.0.0`, SHA-256 `E5DFBD581D3AE6F8CAE6D7D229ACED7BFA10A05E2DB142C940A1D86B95702354`)
   - `KRbrowser-Portable-4.5.0-x64.zip` (328.3 MiB, `FileVersion 4.5.0.0`, SHA-256 `3EFA8D900E2786275E8A9024576FA8F018607A3622CE1E66D183F663BD51F1DF`)
+
+
+# 4.5.1 — KR Translate in KR Dock & Media Hunter Chat Input Fix / KR Translate в боковой панели KR Dock и фикс Media Hunter в чатах
+
+### English
+- **KR Translate inside KR Dock Sidebar (`native/kr_dock.inc`, `native/kr_dock_layout.h`, `native/dock.cjs`, `native/vot.h`, `native/vot.cjs`, `native/kr_voice.inc`, `native/vot_page.js`):**
+  - Added a compact dual-zone **KR Translate wave button** right in the KR Dock app header (left half toggles 100% local real-time subtitles inside the sidebar app; right half opens the **Subtitles / Voice / Both** panel).
+  - Subtitles pinned to KR Dock stay active in the sidebar when switching or navigating regular tabs, and instantly transfer if explicitly toggled from the main toolbar (single shared local service, `0` background processes when off).
+  - Soft narrow-pane adaptation (`<= 560 px`) keeps both the subtitle overlay and translation menu readable inside the sidebar width.
+- **Media Hunter Audio Pill Overlap Fix (`native/media_overlay.js`):**
+  - Prevented the floating `♪ Audio` button from attaching to chat input / composer containers (`input`, `textarea`, `contenteditable`, `role="textbox"`) and disabled the bottom-window player bar heuristic on messenger hosts (`web.telegram.org`, `web.whatsapp.com`, `discord.com`), so emoji and voice-record buttons are never covered while genuine track cards keep working.
+
+### Русский
+- **KR Translate (субтитры + озвучка) прямо в боковой панели KR Dock (`native/kr_dock.inc`, `native/kr_dock_layout.h`, `native/dock.cjs`, `native/vot.h`, `native/vot.cjs`, `native/kr_voice.inc`, `native/vot_page.js`):**
+  - В шапке открытого приложения KR Dock добавлена компактная **капсула с волной KR Translate**: левая половина в 1 клик включает/выключает 100% локальные субтитры прямо в окне боковой панели, правая открывает меню **«Субтитры / Озвучка / Вместе»**.
+  - Обычные вкладки больше не перехватывают субтитры у боковой панели при переключении; при явном нажатии на главном тулбаре оверлей переносится без запуска второго сервиса (`0` фоновых процессов в покое).
+  - Мягкая адаптация оверлея субтитров под узкую ширину боковой панели (`<= 560 px`).
+- **Исправление перекрытия кнопок в чатах кнопкой `♪ Аудио` Media Hunter (`native/media_overlay.js`):**
+  - Запрещено привязывать плавающую кнопку `♪ Аудио` к контейнерам с полем ввода (`input`, `textarea`, `contenteditable`, `role="textbox"`) и отключена эвристика «нижней полосы плеера» в мессенджерах (`web.telegram.org`, `web.whatsapp.com`, `discord.com`) — кнопка больше не перекрывает смайлы и запись голосовых в Telegram, сохраняя работу на реальных аудио-карточках.
+- **Релизные артефакты (`dist/`):**
+  - `KRbrowser-Setup-4.5.1-x64.exe` (272.0 MiB, `FileVersion 4.5.1.0`, SHA-256 `3F8F34C4D1FF185F001857C199C424CF7AFDCECAB15838A8DA0F5E7D7CEC14BB`)
+  - `KRbrowser-Portable-4.5.1-x64.zip` (328.3 MiB, `FileVersion 4.5.1.0`, SHA-256 `934828F91E4D6AACC7584486AAB74E812E6A87C4668F9E622E6CF43B62C07CF7`)

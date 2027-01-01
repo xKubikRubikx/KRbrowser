@@ -6,7 +6,7 @@
 
 **Your Internet. Your Rules.** · **Твой интернет. Твои правила.**
 
-[![Version](https://img.shields.io/badge/Version-4.5.0-D8A95A?style=for-the-badge)](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
+[![Version](https://img.shields.io/badge/Version-4.5.1-D8A95A?style=for-the-badge)](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
 [![Edition](https://img.shields.io/badge/KR%20Translate-Subtitles%20%2B%20Voice-3AAFA1?style=for-the-badge)](#-english)
 [![Design](https://img.shields.io/badge/Design-Dark%20Liquid%20Matte-1A1D24?style=for-the-badge)](#-english)
 [![Chromium](https://img.shields.io/badge/Chromium-159.0.8154.107-232730?style=for-the-badge)](https://www.chromium.org/)
@@ -14,7 +14,7 @@
 [![Languages](https://img.shields.io/badge/Languages-EN%20%7C%20RU%20%2B%2050%2B-6E7AF2?style=for-the-badge)](#-english)
 [![License](https://img.shields.io/badge/License-MIT-3AAFA1?style=for-the-badge)](LICENSE)
 
-[**🇬🇧 English**](#-english) · [**🇷🇺 Русский**](#-русский) · [**⚡ Benchmarks**](#-performance-400--450) · [**⬇ Download / Скачать v4.5.0**](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
+[**🇬🇧 English**](#-english) · [**🇷🇺 Русский**](#-русский) · [**⚡ Benchmarks**](#-performance-400--450) · [**⬇ Download / Скачать v4.5.1**](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
 
 <br />
 
@@ -32,14 +32,14 @@ Zero Google telemetry, no forced browser accounts, no ads, and no AI clutter in 
 
 ### ⬇ Quick Download
 
-Head to [**Releases → v4.5.0**](https://github.com/xKubikRubikx/KRbrowser/releases/latest) and choose your package:
-- **`KRbrowser-Setup-4.5.0-x64.exe`** *(recommended)* — single-file Windows x64 installer in Dark Liquid Matte style:
+Head to [**Releases → v4.5.1**](https://github.com/xKubikRubikx/KRbrowser/releases/latest) and choose your package:
+- **`KRbrowser-Setup-4.5.1-x64.exe`** *(recommended)* — single-file Windows x64 installer in Dark Liquid Matte style:
   - automatically adapts to your Windows language (Russian on Russian Windows, English on English and all other Windows locales);
   - requires no administrator rights;
   - seamlessly upgrades from `4.4.0` / `4.3.x` / `4.2.0` / `4.1.x` / `4.0.0` / `3.2.x` while preserving your `Data` profile, passwords, history, bookmarks, speed dial, extensions, and VPN;
   - never hijacks your default browser without permission;
   - supports custom install paths and clean Windows uninstall.
-- **`KRbrowser-Portable-4.5.0-x64.zip`** — portable build with a self-contained `Data` folder next to `KRbrowser.exe`.
+- **`KRbrowser-Portable-4.5.1-x64.zip`** — portable build with a self-contained `Data` folder next to `KRbrowser.exe`.
 
 > [!NOTE]
 > Binaries are not signed with a commercial Authenticode EV certificate (self-signed certificates are intentionally never installed into Windows), so Windows SmartScreen may show an "Unknown publisher" prompt on first launch. Click **More info → Run anyway**. Always verify downloads against [SHA256.txt](https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/SHA256.txt).
@@ -206,7 +206,7 @@ KRbrowser checks the signed GitHub Releases manifest quietly on startup and ever
    ```powershell
    pwsh -NoProfile -ExecutionPolicy Bypass -File native\update-apply.ps1 `
      -InstallDir "C:\Path\To\KRbrowser" `
-     -ZipPath "KRbrowser-Portable-4.5.0-x64.zip" `
+     -ZipPath "KRbrowser-Portable-4.5.1-x64.zip" `
      -ManifestPath "update-manifest.json"
    ```
 
@@ -220,14 +220,14 @@ KRbrowser checks the signed GitHub Releases manifest quietly on startup and ever
 
 ### ⬇ Быстрая установка
 
-Перейди в [**Releases → v4.5.0**](https://github.com/xKubikRubikx/KRbrowser/releases/latest) и выбери нужный вариант:
-- **`KRbrowser-Setup-4.5.0-x64.exe`** *(рекомендуется)* — однофайловый установщик Windows x64 в стиле Dark Liquid Matte:
+Перейди в [**Releases → v4.5.1**](https://github.com/xKubikRubikx/KRbrowser/releases/latest) и выбери нужный вариант:
+- **`KRbrowser-Setup-4.5.1-x64.exe`** *(рекомендуется)* — однофайловый установщик Windows x64 в стиле Dark Liquid Matte:
   - автоматически подстраивается под язык Windows (русский для русскоязычной Windows, английский для английской и остальных языков);
   - не требует прав администратора;
   - обновляет версию `4.4.0` / `4.3.x` / `4.2.0` / `4.1.x` / `4.0.0` / `3.2.x` поверх с полным сохранением профиля `Data`, паролей, истории, закладок, табло, расширений и VPN;
   - не меняет браузер по умолчанию без твоего согласия;
   - поддерживает выбор папки и чистое удаление через Windows.
-- **`KRbrowser-Portable-4.5.0-x64.zip`** — портативная версия (профиль хранится рядом в папке `Data`).
+- **`KRbrowser-Portable-4.5.1-x64.zip`** — портативная версия (профиль хранится рядом в папке `Data`).
 
 > [!NOTE]
 > При первом запуске Windows SmartScreen может показать «Неизвестный издатель», так как сборка не подписана платным коммерческим EV-сертификатом Windows (самоподписанные сертификаты в систему намеренно не ставятся). Нажми **«Подробнее» → «Выполнить в любом случае»**. Проверить подлинность файлов всегда можно по [SHA256.txt](https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/SHA256.txt).

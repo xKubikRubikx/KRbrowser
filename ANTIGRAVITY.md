@@ -1,4 +1,19 @@
-﻿# KRbrowser 4.5.0 · KR Translate (Subtitles + Voiceover) & UI Polish · Актуальный релиз на `main` (1 января 2027)
+﻿# KRbrowser 4.5.1 · KR Translate в KR Dock и фикс Media Hunter в чатах · Актуальный релиз на `main` (1 января 2027)
+
+- **KR Translate в боковой панели KR Dock (`native/kr_dock.inc`, `native/kr_dock_layout.h`, `native/dock.cjs`, `native/vot.h`, `native/vot.cjs`, `native/kr_voice.inc`, `native/vot_page.js`):**
+  - В шапке открытого приложения KR Dock добавлена компактная кнопка волны KR Translate (левая половина — локальные субтитры / стоп, правая — меню **«Субтитры / Озвучка / Вместе»**).
+  - В `KrLiveTranslateHost` добавлена привязка `pinned_to_dock_`, чтобы обычные вкладки не перехватывали субтитры у боковой панели; оверлей адаптируется под узкую ширину (`<= 560 px`).
+- **Фикс Media Hunter в мессенджерах (`native/media_overlay.js`):**
+  - Исключены контейнеры с полем ввода (`input`, `textarea`, `contenteditable`, `role="textbox"`) и отключена эвристика нижней полосы плеера на `web.telegram.org`, `web.whatsapp.com`, `discord.com` — кнопка `♪ Аудио` больше не перекрывает смайлы и запись голосовых.
+- **Проверки и артефакты `v4.5.1` (`Latest`):**
+  - Пройдены живой тест обоих фиксов (4/4), `dock-integration-test.cjs` (5/5), `voice-links-test.cjs` (74/74), `smoke.cjs` на упакованном `4.5.1`, `assemble.cjs --test` (`161` файл), MSI audit (`291` файл), `verify-versions.ps1` (`VERSION=4.5.1`, `ECDSA=PASS`).
+  - `dist/KRbrowser-Setup-4.5.1-x64.exe` (`272.0 MiB`, `FileVersion 4.5.1.0`, `SHA-256: 3F8F34C4D1FF185F001857C199C424CF7AFDCECAB15838A8DA0F5E7D7CEC14BB`)
+  - `dist/KRbrowser-Portable-4.5.1-x64.zip` (`328.3 MiB`, `KRbrowser.exe 4.5.1.0`, `SHA-256: 934828F91E4D6AACC7584486AAB74E812E6A87C4668F9E622E6CF43B62C07CF7`)
+  - `dist/SHA256.txt` и `dist/update-manifest.json` (`KRUPDATE1=true`, `KRSETUP1=true`, `VERSION_PARITY_OK`).
+
+---
+
+# KRbrowser 4.5.0 · KR Translate (Subtitles + Voiceover) & UI Polish · Предыдущий релиз на `main` (1 января 2027)
 
 - **Ветка `feat/kr-translate-voice` (коммиты Codex до `3092c12` + релизная сборка `4.5.0`) объединена с `main`:**
   - **KR Translate (`native/kr_voice.h`, `native/kr_voice.inc`, `native/kr_voice.js`, `native/vot.cjs`, `native/vot.h`, `native/vot_page.js`, `native/vot_ui.js`, `native/vot_ui.css`):** единая нативная капсула с волной в тулбаре (левая половина — 100% локальные субтитры / стоп, правая со стрелкой — меню **«Субтитры / Озвучка / Вместе»** в 1 клик с выбором языка до старта), привязка к выбранному встроенному плееру (`WeakDocumentPtr`), расширенный фильтр из 49 доменных записей (фильтр распознавания, без гарантий по всем 49 доменам; фактически подтверждены YouTube и Rutube).

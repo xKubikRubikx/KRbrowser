@@ -5,7 +5,11 @@
 
 #include <string>
 
+#include "base/callback_list.h"
+#include "base/functional/callback_forward.h"
 #include "base/values.h"
+#include "third_party/skia/include/core/SkColor.h"
+#include "ui/base/models/image_model.h"
 
 class BrowserWindowInterface;
 class Profile;
@@ -46,9 +50,25 @@ void ApplyNotificationSetting(Profile* profile,
                               const std::string& setting);
 base::ListValue GetRuntimeStatus(Profile* profile);
 
-// Attach KRbrowser tab helpers (Smart Layout, Selection Translate, Media Hunter)
-// to a KR Dock WebContents (implemented in toolbar_view.cc).
+// Attach KRbrowser tab helpers (Smart Layout, Selection Translate, Media Hunter,
+// KR Translate) to a KR Dock WebContents (implemented in toolbar_view.cc).
 void AttachKrTabHelpers(content::WebContents* web_contents);
+
+struct DockTranslateState {
+  bool can_translate = false;
+  bool active = false;
+  bool voice_active = false;
+  std::string state = "off";
+  int download_pct = 0;
+  std::u16string status;
+};
+
+base::CallbackListSubscription SubscribeDockTranslate(
+    content::WebContents* web_contents,
+    base::RepeatingClosure callback);
+DockTranslateState GetDockTranslateState(content::WebContents* web_contents);
+void TriggerDockTranslate(content::WebContents* web_contents, bool quick_toggle);
+ui::ImageModel MakeDockTranslateIcon(SkColor fg);
 
 }  // namespace kr_dock
 

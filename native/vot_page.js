@@ -395,10 +395,12 @@
       box.style.background = `rgba(${r},${g},${b},${alpha})`;
       box.style.borderColor = p.bgOpacity < 10 ? 'transparent' : 'rgba(176, 214, 232, 0.24)';
       box.style.backdropFilter = p.bgOpacity < 10 ? 'none' : 'blur(14px) saturate(1.15)';
+      const narrow = window.innerWidth > 0 && window.innerWidth <= 560;
+      const effFont = narrow ? Math.min(p.fontSize, 17) : p.fontSize;
       ruEl.style.color = p.textColor;
-      ruEl.style.fontSize = p.fontSize + 'px';
-      origEl.style.fontSize = Math.max(11, Math.round(p.fontSize * 0.66)) + 'px';
-      wrap.style.width = `min(${p.widthPct}vw, 1280px)`;
+      ruEl.style.fontSize = effFont + 'px';
+      origEl.style.fontSize = Math.max(11, Math.round(effFont * 0.66)) + 'px';
+      wrap.style.width = narrow ? 'min(94vw, 520px)' : `min(${p.widthPct}vw, 1280px)`;
       wrap.classList.toggle('draggable', !!p.draggable);
       wrap.classList.toggle('locked', !p.draggable);
 

@@ -41,7 +41,7 @@ void ToolbarView::RefreshKrVot() {
   if (!show) return;
   lt->NotifyActivated();
   const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
-  const std::string& st = lt->state();
+  const std::string st = lt->tab_state();
   std::u16string label = u"CC";
   SkColor bg = SkColorSetRGB(36, 44, 54);
   SkColor fg = SkColorSetRGB(205, 224, 238);

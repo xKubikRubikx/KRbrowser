@@ -468,3 +468,17 @@ KR4. Изолированные прогоны work/kr4-final.cjs и work/kr4qa.
   - `[8/9]` `node native/live-translate-test.cjs`: 10/10 под строгим Trusted Types CSP (`0` фоновых процессов до/после, HTML5, `file://`, YouTube, Twitch) — PASS.
   - `[9/9]` `node native/upgrade-test.cjs`: изолированное подписанное обновление `4.4.0 → 4.5.0` (`KRbrowser.exe=4.5.0.0`, `Setup.exe=4.5.0.0`, `Data` сохранён) — PASS.
 - Упаковка и скриншоты: MSI audit (`291` файл, user-scope, 2 ярлыка) — PASS; визуальная проверка 5 новых/обновлённых скриншотов в `docs/screenshots/` — PASS.
+
+## 4.5.1 · KR Translate в KR Dock и фикс Media Hunter в чатах (01.01.2027)
+
+- Живой тест обоих фиксов на свежесобранном `chrome.exe` (4/4 PASS):
+  - `[1/4]` Наведение на кнопки смайла и микрофона в нижней строке ввода чата с активным аудио (`96 КБ WAV`) в KR Dock → плавающая кнопка Media Hunter `♪ Аудио` не появляется — PASS.
+  - `[2/4]` Наведение на реальную аудио-карточку `.audio_row` выше → `♪ Аудио` появляется штатно — PASS.
+  - `[3/4]` Правый клик UIA по кнопке волны KR Translate в шапке KR Dock → панель «Перевод видео» открывается и умещается в ширине `420 px` (`358×257`) — PASS.
+  - `[4/4]` Левый клик запускает локальные субтитры (`CC · слушаю`) в KR Dock, переход на обычной вкладке их не перехватывает, повторный клик чисто останавливает (`0` фоновых процессов `krlive`) — PASS.
+- Регрессия и целостность:
+  - `node native/dock-integration-test.cjs`: 5/5 PASS (счётчики `17`, Умная раскладка, fullscreen `420 → 1920×1080 → 420`, память `-102.9 МБ`, Media Studio + Crash Recovery).
+  - `node native/voice-links-test.cjs`: 74/74 PASS.
+  - `node native/smoke.cjs` на упакованном `release/KRbrowser-4.5.1-dev/Application/chrome.exe` — PASS.
+  - `node native/assemble.cjs --test` (`161` файл, `changes required: 0`) — PASS.
+  - MSI audit (`291` файл, user-scope, 2 ярлыка) и `native/verify-versions.ps1` (`VERSION=4.5.1`, `Launcher=4.5.1.0`, `Setup=4.5.1.0`, `Manifest=4.5.1`, `KRUPDATE1=true`, `KRSETUP1=true`) — PASS.

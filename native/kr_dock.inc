@@ -1240,6 +1240,8 @@ class KrDockView final : public views::View,
   void RebuildRail();
   void RefreshTileVisuals();
   void UpdateHeader();
+  void RefreshTranslateButton();
+  void OnTranslateButtonPressed(const ui::Event& event);
   void ToggleApp(const std::string& app_id);
   void ToggleMobileForApp(const std::string& app_id);
   void AdjustZoomForApp(const std::string& app_id, int delta_or_reset);
@@ -1282,6 +1284,7 @@ class KrDockView final : public views::View,
   raw_ptr<views::Label> pane_title_ = nullptr;
   raw_ptr<KrDockIconButton> btn_back_ = nullptr;
   raw_ptr<KrDockIconButton> btn_reload_ = nullptr;
+  raw_ptr<views::LabelButton> btn_translate_ = nullptr;
   raw_ptr<KrDockIconButton> btn_mobile_ = nullptr;
   raw_ptr<KrDockIconButton> btn_popout_ = nullptr;
   raw_ptr<KrDockIconButton> btn_overlay_ = nullptr;
@@ -1295,6 +1298,7 @@ class KrDockView final : public views::View,
   std::unique_ptr<views::Widget> add_popover_widget_;
   views::ViewTracker add_popover_tracker_;
 
+  base::CallbackListSubscription dock_translate_sub_;
   gfx::SlideAnimation slide_anim_{this};
   base::WeakPtrFactory<KrDockView> weak_{this};
 };
@@ -1400,6 +1404,21 @@ KrDockView::KrDockView(BrowserView* browser_view)
   pane_title_->SetProperty(views::kMarginsKey, gfx::Insets::VH(0, 6));
   hdr_layout->SetFlexForView(pane_title_, 1);
 
+  btn_translate_ = pane_header_->AddChildView(std::make_unique<views::LabelButton>(
+      base::BindRepeating(&KrDockView::OnTranslateButtonPressed,
+                          weak_.GetWeakPtr()),
+      std::u16string()));
+  btn_translate_->SetMinSize(gfx::Size(46, 28));
+  btn_translate_->SetMaxSize(gfx::Size(46, 28));
+  btn_translate_->SetHorizontalAlignment(gfx::ALIGN_CENTER);
+  btn_translate_->SetEnabledTextColors(SkColorSetRGB(205, 224, 238));
+  btn_translate_->SetBackground(
+      views::CreateRoundedRectBackground(SkColorSetRGB(36, 44, 54), 14));
+  btn_translate_->SetTooltipText(
+      ru ? u"Волна — субтитры или стоп · Стрелка — выбор озвучки"
+         : u"Wave — captions or stop · Arrow — voice options");
+  btn_translate_->SetVisible(false);
+
   btn_mobile_ = pane_header_->AddChildView(mk_hdr_btn(
       &kDesktopWindowsIcon,
       ru ? u"Переключить мобильный / десктопный вид"
@@ -1454,6 +1473,7 @@ KrDockView::KrDockView(BrowserView* browser_view)
 }
 
 KrDockView::~KrDockView() {
+  dock_translate_sub_ = {};
   if (auto* pv = add_popover_tracker_.view(); pv && pv->GetWidget()) {
     pv->GetWidget()->CloseNow();
   }
@@ -1506,6 +1526,7 @@ void KrDockView::OnPrefsChanged() {
     auto found = by_id.find(it->first);
     if (found == by_id.end()) {
       if (active_app_id_ == it->first) {
+        dock_translate_sub_ = {};
         if (web_view_) web_view_->SetWebContents(nullptr);
         active_app_id_.clear();
         slide_anim_.Reset(0.0);
@@ -1620,6 +1641,79 @@ void KrDockView::UpdateHeader() {
   if (btn_side_) {
     btn_side_->SetIcon(right_side_ ? &kDockToLeftIcon : &kDockToRightIcon);
   }
+  RefreshTranslateButton();
+}
+
+void KrDockView::RefreshTranslateButton() {
+  if (!btn_translate_) return;
+  content::WebContents* wc = nullptr;
+  if (auto it = hosts_.find(active_app_id_); it != hosts_.end()) {
+    wc = it->second->web_contents();
+  }
+  const DockTranslateState st = GetDockTranslateState(wc);
+  btn_translate_->SetVisible(st.can_translate);
+  if (!st.can_translate) return;
+
+  const bool ru = IsRuLocale();
+  std::u16string label = u"CC";
+  SkColor bg = SkColorSetRGB(36, 44, 54);
+  SkColor fg = SkColorSetRGB(205, 224, 238);
+  std::u16string tip =
+      ru ? u"Волна — субтитры или стоп · Стрелка — выбор озвучки"
+         : u"Wave — captions or stop · Arrow — voice options";
+  if (st.state == "starting") {
+    label = ru ? u"CC · запуск" : u"CC · start";
+    bg = SkColorSetRGB(64, 56, 36);
+    fg = SkColorSetRGB(246, 214, 148);
+    tip = ru ? u"KR Live Translate: запуск локального сервиса…"
+             : u"KR Live Translate: starting local service…";
+  } else if (st.state == "downloading") {
+    label = u"CC · " + base::NumberToString16(st.download_pct) + u"%";
+    bg = SkColorSetRGB(64, 56, 36);
+    fg = SkColorSetRGB(246, 214, 148);
+    tip = st.status.empty()
+              ? (ru ? u"Загрузка языковых моделей…"
+                    : u"Downloading language models…")
+              : st.status;
+  } else if (st.state == "listening") {
+    label = ru ? u"CC · слушаю" : u"CC · listen";
+    bg = SkColorSetRGB(30, 82, 92);
+    fg = SkColorSetRGB(218, 246, 252);
+  } else if (st.state == "translating") {
+    label = ru ? u"CC · перевод" : u"CC · live";
+    bg = SkColorSetRGB(38, 108, 134);
+    fg = SK_ColorWHITE;
+  } else if (st.state == "error") {
+    label = ru ? u"CC · ошибка" : u"CC · error";
+    bg = SkColorSetRGB(88, 40, 44);
+    fg = SkColorSetRGB(255, 198, 192);
+    tip = st.status.empty() ? (ru ? u"Ошибка KR Live Translate"
+                                  : u"KR Live Translate error")
+                            : st.status;
+  }
+  if (st.voice_active) {
+    bg = SkColorSetRGB(34, 99, 125);
+    fg = SkColorSetRGB(208, 242, 255);
+    tip += ru ? u" · Озвучка" : u" · Voice";
+  }
+  btn_translate_->GetViewAccessibility().SetName(label + u" · " + tip);
+  btn_translate_->SetImageModel(views::Button::STATE_NORMAL,
+                                MakeDockTranslateIcon(fg));
+  btn_translate_->SetEnabledTextColors(fg);
+  btn_translate_->SetBackground(views::CreateRoundedRectBackground(bg, 14));
+  btn_translate_->SetTooltipText(tip);
+}
+
+void KrDockView::OnTranslateButtonPressed(const ui::Event& event) {
+  auto it = hosts_.find(active_app_id_);
+  if (it == hosts_.end()) return;
+  content::WebContents* wc = it->second->web_contents();
+  if (!wc) return;
+  const bool quick =
+      event.IsMouseEvent() && btn_translate_ &&
+      event.AsMouseEvent()->x() < btn_translate_->width() / 2;
+  TriggerDockTranslate(wc, quick);
+  RefreshTranslateButton();
 }
 
 void KrDockView::ToggleApp(const std::string& app_id) {
@@ -1671,8 +1765,12 @@ void KrDockView::OpenApp(const std::string& app_id) {
   active_app_id_ = app_id;
   current_pane_width_ = it->second->config().width;
   content::WebContents* wc = it->second->EnsureLoaded();
+  dock_translate_sub_ = {};
   if (web_view_ && wc) {
     web_view_->SetWebContents(wc);
+    dock_translate_sub_ = SubscribeDockTranslate(
+        wc, base::BindRepeating(&KrDockView::RefreshTranslateButton,
+                                weak_.GetWeakPtr()));
     it->second->OnBecameVisible();
   }
   pane_->SetVisible(true);
@@ -1684,6 +1782,7 @@ void KrDockView::OpenApp(const std::string& app_id) {
 
 void KrDockView::CloseApp() {
   if (active_app_id_.empty()) return;
+  dock_translate_sub_ = {};
   if (auto it = hosts_.find(active_app_id_); it != hosts_.end()) {
     if (web_view_) web_view_->SetWebContents(nullptr);
     it->second->OnBecameHidden();
@@ -1696,6 +1795,7 @@ void KrDockView::CloseApp() {
 
 void KrDockView::UnloadApp(const std::string& app_id) {
   if (active_app_id_ == app_id) {
+    dock_translate_sub_ = {};
     if (web_view_) web_view_->SetWebContents(nullptr);
     active_app_id_.clear();
     slide_anim_.Hide();

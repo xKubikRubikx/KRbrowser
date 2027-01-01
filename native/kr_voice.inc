@@ -38,7 +38,7 @@
       return;
     }
     auto* p=Profile::FromBrowserContext(web_contents()->GetBrowserContext());
-    payload.Set("local",active());
+    payload.Set("local",active_on_this_tab());
     payload.Set("cloud",p && !p->IsOffTheRecord() && !KrVoiceTransport::kClient.empty());
     payload.Set("ru",base::i18n::GetConfiguredLocale().starts_with("ru"));
     KrLiveTranslateHost::RunOnTab(web_contents(),action,std::move(payload),
@@ -52,7 +52,7 @@
       callbacks_.Notify();
       return;
     }
-    if(auto local=d->FindBool("local");local && *local!=active()) Toggle();
+    if(auto local=d->FindBool("local");local && *local!=active_on_this_tab()) Toggle();
     if(d->FindBool("settings").value_or(false)) OpenOverlaySettings();
     if(d->FindBool("cancel").value_or(false)) {
       voice_.Cancel();

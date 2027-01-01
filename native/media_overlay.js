@@ -448,8 +448,30 @@
     return best;
   }
 
+  const isMessengerHost = /(^|\.)(web\.telegram\.org|web\.whatsapp\.com|discord\.com)$/i.test(location.hostname);
+
+  function hasTextInput(el) {
+    if (!el || !el.querySelector) return false;
+    return !!el.querySelector(
+      'input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="button"]):not([type="submit"]),' +
+      'textarea,[contenteditable="true"],[contenteditable=""],[role="textbox"]'
+    );
+  }
+
+  function isInsideChatComposer(el) {
+    if (!el || !el.closest) return false;
+    let p = el;
+    for (let i = 0; i < 8 && p && p !== document.body && p !== document.documentElement; i++, p = p.parentElement) {
+      const r = p.getBoundingClientRect();
+      if (r.height > 260) break;
+      if (hasTextInput(p)) return true;
+    }
+    return false;
+  }
+
   function isAudioLikeCard(el) {
     if (!el || el === document.body || el === document.documentElement) return false;
+    if (hasTextInput(el)) return false;
     const r = el.getBoundingClientRect();
     if (r.width < 220 || r.height < 38 || r.height > 230) return false;
     if (r.width > window.innerWidth * 0.98 && r.height > 180) return false;
@@ -464,7 +486,7 @@
     const hasImg = !!el.querySelector('img[src]');
     const hasBtn = !!el.querySelector('button,[role="button"]');
     if (hasImg && hasBtn && r.width >= 280 && r.height <= 160) return true;
-    if (r.bottom >= window.innerHeight - 16 && r.height <= 130 && r.width >= 320 && hasBtn) return true;
+    if (!isMessengerHost && r.bottom >= window.innerHeight - 16 && r.height <= 130 && r.width >= 320 && hasBtn) return true;
     return false;
   }
 
@@ -533,6 +555,7 @@
     if (!isSuno && !audioCandidates.length && !playState.httpSrc) return null;
     const start = document.elementFromPoint(x, y);
     if (!start || start === host) return null;
+    if (isInsideChatComposer(start)) return null;
     const msInfo = getMediaSessionInfo();
     let cur = start;
     let playerFallback = null;
@@ -575,7 +598,7 @@
       // 3. Dedicated top/bottom audio player bar while a verified audio candidate is active
       const cls = (typeof cur.className === 'string' ? cur.className : '').toLowerCase();
       const isPlayerBar = cls.includes('audio_page_player') || cls.includes('top_audio_player') ||
-        cls.includes('player') || (r.bottom >= window.innerHeight - 20 && r.height <= 130);
+        cls.includes('player') || (!isMessengerHost && r.bottom >= window.innerHeight - 20 && r.height <= 130);
       if (!playerFallback && isPlayerBar) {
         if (playState.httpSrc) {
           const title = (msInfo && msInfo.combined) || getCardTitle(cur) || niceFileLabel(playState.httpSrc, L('Текущий трек', 'Now playing'));
