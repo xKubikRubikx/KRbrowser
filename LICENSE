@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 Kubik Rubik (KRbrowser)
+Copyright (c) 2026-2027 Kubik Rubik (KRbrowser)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -19,24 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-## Third-Party Components & Attribution
-
-KRbrowser builds upon and bundles the following open-source software and datasets,
-each governed by its own license:
-
-- **Chromium** (engine, `159.0.8154.107`) — BSD-3-Clause and third-party notices
-  (see `chrome://credits` and `LICENSE-Chromium.txt` in releases).
-- **sing-box** (`1.14.9`, bundled in `Application/KRNet/`) — GNU GPLv3
-  (`https://github.com/SagerNet/sing-box/tree/v1.14.9`, license included in `Application/KRNet/LICENSE`).
-- **EasyList & EasyPrivacy** (derived native filter lists in `native/filters/`) —
-  GPLv3 / CC BY-SA 3.0 (attribution in `native/filters/data/attribution.json`).
-- **FFmpeg** (bundled in `Application/Media/`) — LGPL / GPL
-  (license included in `Application/Media/LICENSE-ffmpeg.txt`).
-- **yt-dlp** (bundled in `Application/Media/`) — Unlicense (`https://github.com/yt-dlp/yt-dlp`).
-- **2K Planetary Textures** (`app/kr/textures/`) — Solar System Scope 2K Textures
-  (derived from NASA Visible Earth / Viking / MOLA / Cassini / SDO), licensed under
-  Creative Commons Attribution 4.0 International (CC BY 4.0), `https://www.solarsystemscope.com/textures/`,
-  and NASA Visible Earth / three.js Earth specular map (Public Domain / MIT).

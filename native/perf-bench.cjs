@@ -17,7 +17,12 @@ const label = getArg('--label', 'run');
 const exe = path.resolve(getArg('--exe', 'release/KRbrowser-4.0.0-dev/Application/chrome.exe'));
 const isKr = args.includes('--kr');
 const runPlanets = args.includes('--planets');
-const ffmpeg = path.join(root, 'release/KRbrowser-4.0.0-dev/Application/Media/ffmpeg.exe');
+const ffmpegCandidates = [
+  path.join(path.dirname(exe), 'Media', 'ffmpeg.exe'),
+  path.join(root, 'native/src/out/KR/Media/ffmpeg.exe'),
+  path.join(root, 'release/KRbrowser-4.5.0-dev/Application/Media/ffmpeg.exe'),
+];
+const ffmpeg = ffmpegCandidates.find(p => fs.existsSync(p)) || ffmpegCandidates[0];
 const mediaCacheDir = path.join(root, 'work/perf-media');
 fs.mkdirSync(mediaCacheDir, { recursive: true });
 

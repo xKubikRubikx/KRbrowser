@@ -14,7 +14,7 @@
 [![Languages](https://img.shields.io/badge/Languages-EN%20%7C%20RU%20%2B%2050%2B-6E7AF2?style=for-the-badge)](#-english)
 [![License](https://img.shields.io/badge/License-MIT-3AAFA1?style=for-the-badge)](LICENSE)
 
-[**🇬🇧 English**](#-english) · [**🇷🇺 Русский**](#-русский) · [**⚡ Benchmarks**](#-performance-400--410) · [**⬇ Download / Скачать v4.5.0**](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
+[**🇬🇧 English**](#-english) · [**🇷🇺 Русский**](#-русский) · [**⚡ Benchmarks**](#-performance-400--450) · [**⬇ Download / Скачать v4.5.0**](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
 
 <br />
 
@@ -26,7 +26,7 @@
 
 ## 🇬🇧 English
 
-**KRbrowser 4.5** is an independent desktop web browser for Windows x64 by **Kubik Rubik**, built directly on **Chromium 159** (`proprietary_codecs = true`, H.264/AAC/VP9/AV1/Opus) with the native **Dark Liquid Matte** interface, **KR Translate — unified toolbar wave capsule for 100% local real-time subtitles (`TinyASR AVX2 + OPUS-MT INT8`) and 1-click opt-in cloud voiceover (verified on YouTube & Rutube)**, **KR Dock universal sidebar for web apps** (Telegram, WhatsApp, VK, Discord, ChatGPT, Gemini, Gmail, Yandex Mail & any site on real `WebContents`), adaptive world-matched capsule chrome, 2K NASA planetary worlds, built-in VPN (`KRNet`), Zero-RAM native ad blocking (`KRShield`), native anti-fingerprinting, Media Hunter video & audio downloader, **tactile Paper Notebook side panel with local media attachments**, **local offline KR Media Studio (audio/video trimmer & converter)**, Quick Extensions Toggle, adaptive EN/RU localization, and instant 1-click text translation.
+**KRbrowser 4.5** is an independent desktop web browser for Windows x64 by **Kubik Rubik**, built directly on **Chromium 159** (`proprietary_codecs = true`, H.264/AAC/VP9/AV1/Opus) with the native **Dark Liquid Matte** interface, **KR Translate — unified toolbar wave capsule for 100% local real-time subtitles (`TinyASR AVX2 + OPUS-MT INT8`) and 1-click opt-in cloud voiceover (verified on YouTube & Rutube)**, **KR Dock universal sidebar for web apps** (Telegram, WhatsApp, VK, Discord, ChatGPT, Gemini, Gmail, Yandex Mail & any site on real `WebContents`), adaptive world-matched capsule chrome, 2K NASA planetary worlds, **built-in VPN client (`KRNet`, requires your own server or subscription)**, Zero-RAM native ad blocking (`KRShield`), native anti-fingerprinting, Media Hunter video & audio downloader, **tactile Paper Notebook side panel with local media attachments**, **local offline KR Media Studio (audio/video trimmer & converter)**, Quick Extensions Toggle, adaptive EN/RU localization, and instant 1-click text translation.
 
 Zero Google telemetry, no forced browser accounts, no ads, and no AI clutter in the omnibox — engineered to match and outperform stock Google Chrome on multi-tab memory efficiency, closed-tab memory release, and video CPU usage while keeping 100% of the approved Dark Liquid Matte visuals and security.
 
@@ -46,27 +46,27 @@ Head to [**Releases → v4.5.0**](https://github.com/xKubikRubikx/KRbrowser/rele
 
 ---
 
-### ⚡ Performance (`4.0.0 → 4.1.0`)
+### ⚡ Performance (`4.0.0 → 4.5.0`)
 
-Real-world benchmarks measured on Windows x64 (Xeon E5-2667 v4, 32 GB RAM, RTX 5060 Ti, 100 Hz) using `native/perf-bench.cjs` with full hardware acceleration, sandbox, Site Isolation, KRShield, and Dark Liquid Matte enabled (no `EmptyWorkingSet` tricks). Full methodology & per-process breakdown: [**PERFORMANCE_REPORT.md**](PERFORMANCE_REPORT.md).
+Real-world benchmarks measured on Windows x64 (Xeon E5-2667 v4, 32 GB RAM, RTX 5060 Ti, 100 Hz) using `native/perf-bench.cjs` with full hardware acceleration, sandbox, Site Isolation, KRShield, KR Translate, KR Dock, Notebook, and Dark Liquid Matte enabled (no `EmptyWorkingSet` tricks). Full methodology & per-process breakdown: [**PERFORMANCE_REPORT.md**](PERFORMANCE_REPORT.md).
 
-| Metric | KRbrowser 4.0.0 | **KRbrowser 4.1.0** | Google Chrome 159 | Change (`4.1.0` vs `4.0.0`) |
-|---|---:|---:|---:|---:|
-| **Cold start (`chrome.exe`, median)** | `6035 ms` | **`1491 ms`** | `530 ms` | **`-75.3%`** (`4×` faster) |
-| **Warm start (`chrome.exe`, median)** | `891 ms` | **`554 ms`** | `454 ms` | **`-37.8%`** |
-| **10 tabs — Private RAM** | `893.3 MB` | **`757.0 MB`** | `711.4 MB` | **`-15.3%`** (`-136.3 MB`) |
-| **30 tabs — Private RAM** | `1690.1 MB` | **`1364.0 MB`** | `1353.8 MB` | **`-19.3%`** (`-326.1 MB`) |
-| **50 tabs (burst) — Private RAM** | `2455.7 MB` | **`1984.7 MB`** | `1915.5 MB` | **`-19.2%`** (`-471.0 MB`) |
-| **50 tabs (settled 10 s) — Private RAM** | — | **`1724.2 MB`** | `1922.7 MB` | **`-10.3%` lighter than Chrome** |
-| **After closing 40 tabs — Private RAM (procs)** | `1306.1 MB (32)` | **`745.7 MB (19)`** | `762.6 MB (23)` | **`-42.9%`** (`-560.4 MB`, lighter than Chrome) |
-| **1080p video — Private RAM / CPU** | `653.2 MB / 10.35%` | **`461.7 MB / 1.17%`** | `489.6 MB / 0.31%` | **`-29.3% RAM` / `-88.7% CPU`** |
-| **4K video — Private RAM / CPU / dropped** | `729.5 MB / 1.48% / 0` | **`581.6 MB / 0.58% / 0`** | `642.9 MB / 2.03% / 0` | **`-20.3% RAM` / `-60.8% CPU`** |
-| **Audio + Media Hunter hover — RAM / CPU** | `537.9 MB / 2.57%` | **`392.8 MB / 0.49%`** | `473.0 MB / 0.97%` | **`-27.0% RAM` / `-80.9% CPU`** |
-| **Personalization open — RAM / CPU** | `692.0 MB / 5.21%` | **`535.4 MB / 0.68%`** | — | **`-22.6% RAM` / `-86.9% CPU`** |
-| **15-tab session restore (no CDP) — RAM / renderers** | `543.8 MB / 14` | **`389.6 MB / 7`** | — | **`-28.4% RAM` / `-50%` renderers** |
-| **Fresh profile disk growth (12 s idle)** | `71.10 MB` | **`14.14 MB`** | `15.28 MB` | **`-80.1%`** (smaller than Chrome) |
+| Metric | KRbrowser 4.0.0 | KRbrowser 4.1.0 | **KRbrowser 4.5.0** | Google Chrome 159 | Change (`4.5.0` vs `4.0.0`) |
+|---|---:|---:|---:|---:|---:|
+| **Cold start (`chrome.exe`, median)** | `6035 ms` | `1491 ms` | **`584 ms`** | `530 ms` | **`-90.3%`** (`10×` faster) |
+| **Warm start (`chrome.exe`, median)** | `891 ms` | `554 ms` | **`580 ms`** | `454 ms` | **`-34.9%`** |
+| **1 tab NTP — Private RAM (procs)** | `685.2 MB (15)` | `557.4 MB (11)` | **`420.9 MB (9)`** | `439.2 MB (14)` | **`-38.6%`** (lighter than Chrome) |
+| **10 tabs — Private RAM** | `893.3 MB` | `757.0 MB` | **`730.4 MB`** | `711.4 MB` | **`-18.2%`** (`-162.9 MB`) |
+| **30 tabs — Private RAM** | `1690.1 MB` | `1364.0 MB` | **`1280.9 MB`** | `1353.8 MB` | **`-24.2%`** (`-72.9 MB` vs Chrome) |
+| **50 tabs (burst) — Private RAM** | `2455.7 MB` | `1984.7 MB` | **`1900.7 MB`** | `1915.5 MB` | **`-22.6%`** (lighter than Chrome) |
+| **After closing 40 tabs — Private RAM (procs)** | `1306.1 MB (32)` | `745.7 MB (19)` | **`709.7 MB (20)`** | `762.6 MB (23)` | **`-45.7%`** (`-52.9 MB` vs Chrome) |
+| **Minimized browser — Private RAM** | `659.2 MB` | `497.7 MB` | **`365.1 MB`** | `431.1 MB` | **`-44.6%`** (`-66.0 MB` vs Chrome) |
+| **1080p video — Private RAM / CPU** | `653.2 MB / 10.35%` | `461.7 MB / 1.17%` | **`437.7 MB / 1.48%`** | `489.6 MB / 0.31%` | **`-33.0% RAM` / `-85.7% CPU`** |
+| **4K video — Private RAM / CPU / dropped** | `729.5 MB / 1.48% / 0` | `581.6 MB / 0.58% / 0` | **`565.1 MB / 0.78% / 0`** | `642.9 MB / 2.03% / 0` | **`-22.5% RAM` / `-47.3% CPU`** |
+| **Audio + Media Hunter hover — RAM / CPU** | `537.9 MB / 2.57%` | `392.8 MB / 0.49%` | **`386.7 MB / 0.68%`** | `473.0 MB / 0.97%` | **`-28.1% RAM` / `-73.5% CPU`** |
+| **Fresh profile disk growth (12 s idle)** | `71.10 MB` | `14.14 MB` | **`14.16 MB`** | `15.28 MB` | **`-80.1%`** (smaller than Chrome) |
+| **Leftover processes after clean exit** | `0` | `0` | **`0`** | `0` | `0` leaks |
 
-**What powers 4.1.0:** Zero-RAM Blink-native `.rodata` cosmetic filter (0 heap bytes per tab for all 12,805 selectors), production Chromium variations handling (eliminates 10 zombie keep-alive renderers), Adaptive Memory Saver enabled by default + lazy session restore, per-world lazy WebGL shaders with timer-paced VSync and full hidden-tab GPU disposal, cached Views `cc::PaintShader` gradients, event-driven `KrVideoTranslate` & Smart Layout, lazy `KRNet.exe`, and zero-allocation Media Hunter subresource filtering.
+**What powers 4.5.0:** Zero-RAM Blink-native `.rodata` cosmetic filter (0 heap bytes per tab for all 12,805 selectors), production Chromium variations handling (eliminates 10 zombie keep-alive renderers), Adaptive Memory Saver + lazy session restore, lazy KR Dock & KR Translate (`0` background processes when off), per-world lazy WebGL shaders with timer-paced VSync and full hidden-tab GPU disposal, cached Views `cc::PaintShader` gradients, lazy `KRNet.exe`, and zero-allocation Media Hunter subresource filtering.
 
 ---
 
@@ -169,7 +169,8 @@ Real-world benchmarks measured on Windows x64 (Xeon E5-2667 v4, 32 GB RAM, RTX 5
 - **Unified across every component:** Start Page, 15-section Control Center, KR Dock, Notebook, Media Studio, VPN panel, Media Hunter, 1-click translator, native menus, notifications, `Setup.exe`, silent auto-updater, and launcher share one extensible localization system.
 - **Manual switching & 50+ Chromium locales:** Switch between **Automatic (Windows language)**, **Russian**, and **English** in `kr://settings` → **Languages** with a 1-click restart button, while keeping all 50+ native Chromium `.pak` locales in `chrome://settings/languages`.
 
-#### 3. Built-in VPN `KRNet` (`sing-box 1.14.9`)
+#### 3. Built-in VPN Client `KRNet` (`sing-box 1.14.9`)
+- **Bring your own server or subscription:** `KRNet` is a built-in VPN **client** — no free or bundled proxy servers are included; connect your own VPN server link or subscription.
 - **Self-contained single-file engine:** No `.NET Runtime` required; applies strictly inside KRbrowser without touching Windows network settings.
 - **Subscriptions & Protocols:** V2Ray/Base64, Sing-box JSON & Clash/Mihomo YAML subscriptions; **VLESS Reality**, **Hysteria2** (including `mport`), **Trojan**, **Shadowsocks**, **VMess**, SOCKS5/HTTP.
 - **Leak Protection:** Tunnel ping, 1-click country switching, domain split-routing, **Fail-Closed Kill Switch**, encrypted DoH DNS, WebRTC leak protection (`disable_non_proxied_udp`), and Windows DPAPI encrypted key storage.
@@ -213,7 +214,7 @@ KRbrowser checks the signed GitHub Releases manifest quietly on startup and ever
 
 ## 🇷🇺 Русский
 
-**KRbrowser 4.5** — самостоятельный настольный браузер для Windows x64 от **Kubik Rubik**, собранный на базе **Chromium 159** (`proprietary_codecs = true`, H.264/AAC/VP9/AV1/Opus) с нативным дизайном **Dark Liquid Matte**, **единым переводчиком видео KR Translate** (нативная капсула с волной: 100% локальные субтитры в реальном времени на CPU + облачная озвучка по явному выбору, проверенная на YouTube и Rutube), **нативной боковой панелью веб-приложений KR Dock** (Telegram, WhatsApp, ВКонтакте, Discord, ChatGPT, Gemini, Gmail, Яндекс Почта и любые сайты на полноценных `WebContents`), адаптивными вкладками-капсулами, 2K-планетами NASA, встроенным VPN (`KRNet`), Zero-RAM нативным блокировщиком рекламы (`KRShield`), защитой от трекинга, загрузчиком видео и аудио Media Hunter, **тактильным бумажным Блокнотом с локальными медиа-вложениями**, **встроенной оффлайн KR Медиа-студией (обрезка и конвертация видео/аудио)**, быстрыми тумблерами расширений, адаптивной локализацией (RU/EN) и мгновенным переводом текста.
+**KRbrowser 4.5** — самостоятельный настольный браузер для Windows x64 от **Kubik Rubik**, собранный на базе **Chromium 159** (`proprietary_codecs = true`, H.264/AAC/VP9/AV1/Opus) с нативным дизайном **Dark Liquid Matte**, **единым переводчиком видео KR Translate** (нативная капсула с волной: 100% локальные субтитры в реальном времени на CPU + облачная озвучка по явному выбору, проверенная на YouTube и Rutube), **нативной боковой панелью веб-приложений KR Dock** (Telegram, WhatsApp, ВКонтакте, Discord, ChatGPT, Gemini, Gmail, Яндекс Почта и любые сайты на полноценных `WebContents`), адаптивными вкладками-капсулами, 2K-планетами NASA, **встроенным VPN-клиентом (`KRNet`, требует собственного сервера или подписки)**, Zero-RAM нативным блокировщиком рекламы (`KRShield`), защитой от трекинга, загрузчиком видео и аудио Media Hunter, **тактильным бумажным Блокнотом с локальными медиа-вложениями**, **встроенной оффлайн KR Медиа-студией (обрезка и конвертация видео/аудио)**, быстрыми тумблерами расширений, адаптивной локализацией (RU/EN) и мгновенным переводом текста.
 
 Никакой телеметрии Google, навязанных аккаунтов, рекламы и «ИИ-помощников» в адресной строке — браузер оптимизирован по памяти, запуску, CPU/GPU и диску, догнав и во многих сценариях обогнав обычный Google Chrome при полном сохранении дизайна Dark Liquid Matte и всех функций.
 
@@ -233,27 +234,27 @@ KRbrowser checks the signed GitHub Releases manifest quietly on startup and ever
 
 ---
 
-### ⚡ Реальные результаты оптимизации (`4.0.0 → 4.1.0`)
+### ⚡ Реальные результаты производительности (`4.0.0 → 4.5.0`)
 
-Замеры на реальном ПК (Windows x64, Xeon E5-2667 v4, 32 ГБ RAM, RTX 5060 Ti, 100 Гц) стендом `native/perf-bench.cjs` при включённом аппаратном ускорении, песочнице, Site Isolation, KRShield и полном дизайне Dark Liquid Matte (без `EmptyWorkingSet` и урезания графики). Подробный отчёт и по-процессный аудит: [**PERFORMANCE_REPORT.md**](PERFORMANCE_REPORT.md).
+Замеры на реальном ПК (Windows x64, Xeon E5-2667 v4, 32 ГБ RAM, RTX 5060 Ti, 100 Гц) стендом `native/perf-bench.cjs` при включённом аппаратном ускорении, песочнице, Site Isolation, KRShield, KR Translate, KR Dock, Блокноте и полном дизайне Dark Liquid Matte (без `EmptyWorkingSet` и урезания графики). Подробный отчёт и по-процессный аудит: [**PERFORMANCE_REPORT.md**](PERFORMANCE_REPORT.md).
 
-| Показатель | KRbrowser 4.0.0 | **KRbrowser 4.1.0** | Google Chrome 159 | Изменение (`4.1.0` vs `4.0.0`) |
-|---|---:|---:|---:|---:|
-| **Холодный старт (`chrome.exe`, медиана)** | `6035 мс` | **`1491 мс`** | `530 мс` | **`-75.3%`** (`4×` быстрее) |
-| **Повторный старт (`chrome.exe`, медиана)** | `891 мс` | **`554 мс`** | `454 мс` | **`-37.8%`** |
-| **10 вкладок — Private RAM** | `893.3 МБ` | **`757.0 МБ`** | `711.4 МБ` | **`-15.3%`** (`-136.3 МБ`) |
-| **30 вкладок — Private RAM** | `1690.1 МБ` | **`1364.0 МБ`** | `1353.8 МБ` | **`-19.3%`** (`-326.1 МБ`) |
-| **50 вкладок (залп) — Private RAM** | `2455.7 МБ` | **`1984.7 МБ`** | `1915.5 МБ` | **`-19.2%`** (`-471.0 МБ`) |
-| **50 вкладок (установивш., 10 с) — Private RAM** | — | **`1724.2 МБ`** | `1922.7 МБ` | **на `10.3%` легче Chrome** |
-| **После закрытия 40 вкладок — RAM (проц.)** | `1306.1 МБ (32)` | **`745.7 МБ (19)`** | `762.6 МБ (23)` | **`-42.9%`** (`-560.4 МБ`, легче Chrome) |
-| **Видео 1080p — Private RAM / CPU** | `653.2 МБ / 10.35%` | **`461.7 МБ / 1.17%`** | `489.6 МБ / 0.31%` | **`-29.3% RAM` / `-88.7% CPU`** |
-| **Видео 4K — Private RAM / CPU / пропуски** | `729.5 МБ / 1.48% / 0` | **`581.6 МБ / 0.58% / 0`** | `642.9 МБ / 2.03% / 0` | **`-20.3% RAM` / `-60.8% CPU`** |
-| **Аудио + Media Hunter hover — RAM / CPU** | `537.9 МБ / 2.57%` | **`392.8 МБ / 0.49%`** | `473.0 МБ / 0.97%` | **`-27.0% RAM` / `-80.9% CPU`** |
-| **Персонализация открыта — RAM / CPU** | `692.0 МБ / 5.21%` | **`535.4 МБ / 0.68%`** | — | **`-22.6% RAM` / `-86.9% CPU`** |
-| **Восстановление 15 вкладок (без CDP) — RAM / ренд.** | `543.8 МБ / 14` | **`389.6 МБ / 7`** | — | **`-28.4% RAM` / `-50%` рендереров** |
-| **Рост чистого профиля на диске (12 с idle)** | `71.10 МБ` | **`14.14 МБ`** | `15.28 МБ` | **`-80.1%`** (меньше Chrome) |
+| Показатель | KRbrowser 4.0.0 | KRbrowser 4.1.0 | **KRbrowser 4.5.0** | Google Chrome 159 | Изменение (`4.5.0` vs `4.0.0`) |
+|---|---:|---:|---:|---:|---:|
+| **Холодный старт (`chrome.exe`, медиана)** | `6035 мс` | `1491 мс` | **`584 мс`** | `530 мс` | **`-90.3%`** (`10×` быстрее) |
+| **Повторный старт (`chrome.exe`, медиана)** | `891 мс` | `554 мс` | **`580 мс`** | `454 мс` | **`-34.9%`** |
+| **1 вкладка NTP — Private RAM (проц.)** | `685.2 МБ (15)` | `557.4 МБ (11)` | **`420.9 МБ (9)`** | `439.2 МБ (14)` | **`-38.6%`** (легче Chrome) |
+| **10 вкладок — Private RAM** | `893.3 МБ` | `757.0 МБ` | **`730.4 МБ`** | `711.4 МБ` | **`-18.2%`** (`-162.9 МБ`) |
+| **30 вкладок — Private RAM** | `1690.1 МБ` | `1364.0 МБ` | **`1280.9 МБ`** | `1353.8 МБ` | **`-24.2%`** (на `72.9 МБ` легче Chrome) |
+| **50 вкладок (залп) — Private RAM** | `2455.7 МБ` | `1984.7 МБ` | **`1900.7 МБ`** | `1915.5 МБ` | **`-22.6%`** (легче Chrome) |
+| **После закрытия 40 вкладок — RAM (проц.)** | `1306.1 МБ (32)` | `745.7 МБ (19)` | **`709.7 МБ (20)`** | `762.6 МБ (23)` | **`-45.7%`** (на `52.9 МБ` легче Chrome) |
+| **Свёрнутый браузер — Private RAM** | `659.2 МБ` | `497.7 МБ` | **`365.1 МБ`** | `431.1 МБ` | **`-44.6%`** (на `66.0 МБ` легче Chrome) |
+| **Видео 1080p — Private RAM / CPU** | `653.2 МБ / 10.35%` | `461.7 МБ / 1.17%` | **`437.7 МБ / 1.48%`** | `489.6 МБ / 0.31%` | **`-33.0% RAM` / `-85.7% CPU`** |
+| **Видео 4K — Private RAM / CPU / пропуски** | `729.5 МБ / 1.48% / 0` | `581.6 МБ / 0.58% / 0` | **`565.1 МБ / 0.78% / 0`** | `642.9 МБ / 2.03% / 0` | **`-22.5% RAM` / `-47.3% CPU`** |
+| **Аудио + Media Hunter hover — RAM / CPU** | `537.9 МБ / 2.57%` | `392.8 МБ / 0.49%` | **`386.7 МБ / 0.68%`** | `473.0 МБ / 0.97%` | **`-28.1% RAM` / `-73.5% CPU`** |
+| **Рост чистого профиля на диске (12 с idle)** | `71.10 МБ` | `14.14 МБ` | **`14.16 МБ`** | `15.28 МБ` | **`-80.1%`** (меньше Chrome) |
+| **Остаточные процессы после закрытия** | `0` | `0` | **`0`** | `0` | `0` утечек |
 
-**За счёт чего ускорился 4.1.0:** Zero-RAM косметический фильтр KRShield на `.rodata`-таблицах в Blink (`0 байт` кучи на вкладку для 12 805 селекторов), отключение тестовых canary-экспериментов Chromium (убрало 10 зависающих рендереров после закрытия вкладок), адаптивный Memory Saver по умолчанию + ленивое восстановление сессий, попланетные ленивые WebGL-шейдеры с timer-paced VSync и полным освобождением WebGL на скрытых вкладках, кэширование градиентов `cc::PaintShader` в нативной оболочке Views, событийный видеопереводчик и Smart Layout, ленивый `KRNet.exe` и zero-alloc фильтрация в Media Hunter.
+**За счёт чего 4.5.0 остаётся таким лёгким:** Zero-RAM косметический фильтр KRShield на `.rodata`-таблицах в Blink (`0 байт` кучи на вкладку для 12 805 селекторов), отключение тестовых canary-экспериментов Chromium, адаптивный Memory Saver + ленивое восстановление сессий, ленивые KR Dock и KR Translate (`0` фоновых процессов в покое), попланетные ленивые WebGL-шейдеры с timer-paced VSync, кэширование градиентов `cc::PaintShader`, ленивый `KRNet.exe` и zero-alloc фильтрация в Media Hunter.
 
 ---
 
@@ -268,7 +269,8 @@ KRbrowser checks the signed GitHub Releases manifest quietly on startup and ever
 - **Автоопределение языка Windows при первом запуске:** на русскоязычной Windows сразу включается русский интерфейс, на англоязычной и любых других неподдерживаемых языках — чистый английский без смешения языков.
 - **Единый язык всех компонентов и ручной выбор:** Стартовая страница, Центр управления (15 разделов), KR Dock, Блокнот, Медиа-студия, VPN, Media Hunter, переводчик, меню, уведомления, установщик `Setup.exe` и автообновлятор переключаются в `kr://settings` → **«Языки»** (**Автоматически / Русский / English**) с кнопкой быстрого перезапуска и сохранением всех 50+ языков Chromium.
 
-#### 3. Встроенный VPN `KRNet` (`sing-box 1.14.9`)
+#### 3. Встроенный VPN-клиент `KRNet` (`sing-box 1.14.9`)
+- **Требует собственного сервера или подписки:** `KRNet` — это встроенный VPN-**клиент** (бесплатные/готовые серверы в браузер не вшиты — подключай свой сервер или подписку).
 - Автономный single-file модуль (без `.NET Runtime`), работает строго внутри KRbrowser, не ломая сеть Windows.
 - Подписки V2Ray/Base64, Sing-box JSON, Clash/Mihomo YAML; протоколы **VLESS Reality**, **Hysteria2** (`mport`), **Trojan**, **Shadowsocks**, **VMess**, SOCKS5/HTTP; туннельный пинг, раздельная маршрутизация, **Fail-Closed Kill Switch**, DoH DNS, защита WebRTC и хранение ключей в Windows DPAPI.
 
@@ -315,4 +317,4 @@ This repository contains the deterministic overlay generator and all KRbrowser s
    pwsh -NoProfile -File installer/build-setup.ps1
    ```
 
-Documentation: [KR_LIVE_TRANSLATE_SUBTITLES_REPORT.md](KR_LIVE_TRANSLATE_SUBTITLES_REPORT.md) · [KR_DOCK_REPORT.md](KR_DOCK_REPORT.md) · [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md) · [CHANGELOG.md](CHANGELOG.md) · [KNOWN_ISSUES.md](KNOWN_ISSUES.md) · [TESTS.md](TESTS.md) · [SPEC.md](SPEC.md) · [LICENSE](LICENSE)
+Documentation: [KR_LIVE_TRANSLATE_SUBTITLES_REPORT.md](KR_LIVE_TRANSLATE_SUBTITLES_REPORT.md) · [KR_DOCK_REPORT.md](KR_DOCK_REPORT.md) · [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md) · [CHANGELOG.md](CHANGELOG.md) · [KNOWN_ISSUES.md](KNOWN_ISSUES.md) · [SECURITY.md](SECURITY.md) · [TESTS.md](TESTS.md) · [SPEC.md](SPEC.md) · [LICENSE](LICENSE) · [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
