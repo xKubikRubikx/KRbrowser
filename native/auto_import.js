@@ -124,8 +124,8 @@
    const b=el('div',document.body);b.id='krAutoImportBanner'
    const names=r.browsers.map(x=>tr(x.nameRu,x.nameEn)).join(' · ')
    const txt=el('div',b)
-   el('strong',txt,tr('Перенести Табло, закладки и историю в 1 клик','Import tiles, bookmarks & history in 1 click'))
-   el('small',txt,' — '+names)
+   el('strong',txt,tr('Перенести табло, закладки и историю','Import tiles, bookmarks and history'))
+   el('small',txt,names)
    const actions=el('div',b);actions.className='kr-banner-actions'
    const act=el('button',actions,tr('Выбрать и перенести','Choose & Import'))
    act.type='button';act.className='primary';act.onclick=()=>impBtn.click()

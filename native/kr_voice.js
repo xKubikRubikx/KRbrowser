@@ -92,12 +92,45 @@
   function add(tag,parent,text='',cls=''){
     const e=document.createElement(tag);e.textContent=text;e.className=cls;parent.append(e);return e;
   }
-  add('style',root,[
-    '*{box-sizing:border-box} [hidden]{display:none!important}',
-    'section{width:min(350px,calc(100vw - 28px));max-height:calc(100vh - 30px);overflow:auto;color:#f2f7ff;background:linear-gradient(150deg,#223143f7,#0c131ef7 77%);box-shadow:0 20px 60px #0007,inset 0 1px #ffffff19;border:1px solid #d2edff30;border-radius:23px;padding:18px;font:14px/1.45 "Segoe UI",sans-serif;backdrop-filter:blur(26px);color-scheme:dark}',
-    'header,.line,.modes{display:flex;align-items:center;justify-content:space-between;gap:4px}header{font-size:18px;font-weight:600}button,select{font:inherit;background:transparent;color:inherit;cursor:pointer;border:none;padding:8px;border-radius:20px}button:hover,select:hover{background:#ffffff15}button:focus-visible{outline:2px solid #aee6ff}button:disabled{opacity:.4;cursor:default}',
-    '.modes{background:#03091480;padding:4px;margin:14px 0 9px;border-radius:21px}.modes button{font-size:13px;flex:1;padding:8px 3px;font-weight:600}.primary,[aria-pressed=true]{background:#a9e0fa!important;color:#0e2739;font-weight:600}.primary{width:100%;padding:10px;margin-top:10px}.line{border-bottom:1px solid #ffffff16;padding:2px 0 9px}.line span{color:#b2d9ef}p{margin:10px 0;color:#b6c7d9;overflow-wrap:anywhere}output{float:right;color:#aeddf9}input{display:block;width:100%;accent-color:#ade3fc;margin:9px 0 15px;height:6px}select{max-width:170px;background:#1a2938}.secondary{color:#b6e2ff;width:100%;margin-top:5px}header button{padding:1px 8px}'
-  ].join(''));
+  add('style',root,`
+    *{box-sizing:border-box} [hidden]{display:none!important}
+    section{--ice:#b1e5ff;width:min(358px,calc(100vw - 28px));max-height:calc(100dvh - 28px);overflow:auto;
+      overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffffff32 transparent;color:#f2f7ff;
+      background:radial-gradient(ellipse at 8% 0%,#31516a66,transparent 67%),linear-gradient(150deg,#171e29f7,#0e1118fa);
+      box-shadow:0 18px 52px #0008,inset 0 1px #ffffff1f;border:1px solid #d2edff30;border-radius:22px;
+      padding:17px 18px;font:14px/1.45 "Segoe UI",sans-serif;backdrop-filter:blur(24px);color-scheme:dark}
+    header,.line,.modes{display:flex;align-items:center;justify-content:space-between;gap:6px}
+    header{font-size:17px;font-weight:600;letter-spacing:-.25px}
+    button,select{font:inherit;background:transparent;color:inherit;cursor:pointer;border:0;padding:8px;border-radius:14px}
+    button:enabled:hover,select:enabled:hover{background:#ffffff14}
+    :is(button,select,input):focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+    button:disabled{opacity:.42;cursor:default}
+    header button{background:#ffffff09;border:1px solid #ffffff17;border-radius:50%;height:28px;width:28px;display:grid;place-items:center;padding:0}
+    .modes{margin:15px 0 13px}
+    .modes button{flex:1;display:flex;flex-direction:column;min-width:0;align-items:center;gap:6px;font-size:13px;
+      padding:12px 1px 10px;font-weight:500;background:#ffffff08;border:1px solid #ffffff17;box-shadow:inset 0 1px #ffffff06}
+    svg{display:block;flex:none;pointer-events:none}
+    .modes svg{order:-1;color:var(--ice)}
+    .modes [aria-pressed=true]{background:linear-gradient(145deg,#74cdf82b,#609ccc19);color:#c4eaff;border-color:#9ddaff73}
+    .line{padding:4px;border:1px solid #ffffff14;border-radius:15px;background:#070a106b}
+    .line span{flex:1;text-align:center;color:#d6e2ed}
+    .line svg{opacity:.6}
+    p{margin:12px 1px 0;color:#b7c6d6;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+    p.error{color:#ffbfab}
+    label{display:block;margin-top:13px;font-size:13px}
+    output{float:right;font-variant-numeric:tabular-nums;color:var(--ice)}
+    input{display:block;width:100%;accent-color:var(--ice);margin:8px 0 10px;height:6px}
+    select{flex:1;min-width:0;max-width:46%;font-size:13px;border-radius:11px;background:#ffffff0d}
+    select:disabled{opacity:1;color:#d6e2ed;appearance:none;text-align:center}
+    option{background:#171e29;color:white}.secondary{color:var(--ice);width:100%;margin-top:10px;background:#ffffff0a;border:1px solid #ffffff14}
+    .stop{color:#ffb8ad;background:#ef897809;border-color:#ef897829}
+    @media(max-width:360px){section{padding:12px}.modes{gap:4px}.modes button,select{font-size:12px}}
+  `);
+  function icon(parent,path,size=20){
+    const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),line=document.createElementNS(ns,'path');
+    for(const [k,v] of Object.entries({width:size,height:size,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':1.7,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':true}))svg.setAttribute(k,v);
+    line.setAttribute('d',path);svg.append(line);parent.append(svg);
+  }
   const box=add('section',root);box.setAttribute('role','dialog');
   const title=add('header',box,L('Перевод видео','Video translation'));
   const button=(parent,text,fn,cls='')=>{
@@ -105,14 +138,20 @@
     b.onclick=e=>{if(e.isTrusted)fn()};return b;
   };
   const close=()=>{open=false;host.remove()};
-  button(title,'×',close).setAttribute('aria-label',L('Закрыть','Close'));
+  const dismiss=button(title,'',close);
+  dismiss.setAttribute('aria-label',L('Закрыть','Close'));
+  icon(dismiss,'M6 6l12 12M18 6L6 18',15);
+  box.setAttribute('aria-label',L('Перевод видео','Video translation'));
   const tabs=add('div',box,'','modes');
   const modes=[L('Субтитры','Captions'),L('Озвучка','Voice'),L('Вместе','Both')].map((name,i)=>button(tabs,name,()=>{mode=i;error='';start()}));
+  icon(modes[0],'M5 4h14q3 0 3 3v10q0 3-3 3H5q-3 0-3-3V7q0-3 3-3ZM6 11h2m4 0h6M6 15h6m4 0h2');
+  icon(modes[1],'M3 10v4M7.5 6v12M12 3v18M16.5 7v10M21 10v4');
+  icon(modes[2],'M3 9v4m4-8v12m4-14v14m4-10v4m4-3v2M15 16h6M6 21h5m4 0h6');
   const lang=add('div',box,'','line');
   const from=add('select',lang);from.setAttribute('aria-label',L('Язык видео','Source language'));
   for(const [id,ru,en] of [['en','Английский','English'],['de','Немецкий','German'],['fr','Французский','French'],['es','Испанский','Spanish'],['it','Итальянский','Italian'],['zh','Китайский','Chinese'],['ja','Японский','Japanese'],['ko','Корейский','Korean']])
     add('option',from,L(ru,en)).value=id;
-  add('span',lang,'→');add('span',lang,L('Русский','Russian'));
+  icon(lang,'M4 12h16m-6-6 6 6-6 6',16);add('span',lang,L('Русский','Russian'));
   from.onchange=draw;
   const info=add('p',box);info.setAttribute('aria-live','polite');
   const mixer=add('div',box);
@@ -123,7 +162,7 @@
   const gain=slider(L('Голос','Voice'),95,()=>{if(audio)audio.volume=gain.value/100});
   const duck=slider(L('Оригинал','Original'),15,()=>{if(audio&&!audio.paused)mix()});
   const settings=button(box,L('Настроить субтитры','Caption settings'),()=>{pending.settings=true;close()},'secondary');
-  const stop=button(box,L('Остановить перевод','Stop translation'),()=>{halt();pending.local=false;close()},'secondary');
+  const stop=button(box,L('Остановить перевод','Stop translation'),()=>{halt();pending.local=false;close()},'secondary stop');
   function draw(){
     const ok=available(choose());
     if(!ok && !busy && !audio)mode=0;
@@ -135,9 +174,10 @@
     mixer.hidden=!mode;
     settings.hidden=!local;
     stop.hidden=!(audio||busy||local);
+    info.className=error?'error':'';
     info.textContent=error || (busy?L('Яндекс готовит озвучку…','Waiting for Yandex…'):
       audio?L('Озвучка Яндекса активна.','Yandex voiceover is active.'):
-      ok?L('Субтитры работают локально. «Озвучка» и «Вместе» сразу отправят ссылку на ролик в Яндекс.',
+      ok?L('Субтитры работают на устройстве. Для озвучки браузер отправит ссылку в Яндекс.',
            'Captions run locally. Voice and Both send this video link to Yandex immediately.'):
       L('Доступны локальные субтитры. Для озвучки нужна поддерживаемая запись.','Local captions available. Voice requires a supported recording.'));
   }

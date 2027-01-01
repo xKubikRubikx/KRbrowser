@@ -103,6 +103,34 @@ async function inspect(lang) {
         assert(overflow<=2,lang+' '+title+' overflow '+overflow+' at '+width)
       }
     }
+    // Control Center uses named keys while the new tab page stores a numeric index.
+    await page.evaluate(()=>krOpenControlCenter('search'))
+    const engine=page.locator('#krControlCenter .kr-cc-main select').first()
+    for(const [index,id] of ['google','yandex','ddg'].entries()){
+      await engine.selectOption(id)
+      await page.waitForFunction(async i=>(await boardStore.get('engine')).engine===i && document.getElementById('engine').selectedIndex===i,index)
+    }
+    await page.evaluate(()=>document.getElementById('krVotOpen').click())
+    await page.waitForSelector('#krVotDlg[open]')
+    const off=await page.locator('#krLtShowOrig').evaluate(e=>getComputedStyle(e).backgroundColor)
+    await page.locator('#krLtShowOrig').check()
+    await page.fill('#krLtFontSize','36')
+    for(const [width,height] of [[375,560],[650,590],[1280,800]]){
+      await page.setViewportSize({width,height})
+      const ok=await page.evaluate(off=>{
+        const box=document.querySelector('#krVotDlg .lt-body')
+        const footer=document.querySelector('#krVotDlg footer').getBoundingClientRect()
+        const toggle=document.getElementById('krLtShowOrig')
+        return box.scrollWidth<=box.clientWidth+1 && footer.bottom<=innerHeight &&
+          footer.top>=box.getBoundingClientRect().bottom-1 &&
+          getComputedStyle(toggle).backgroundColor!==off
+      },off)
+      assert(ok,lang+' caption layout at '+width)
+    }
+    await page.keyboard.press('Escape')
+    await page.evaluate(()=>boardStore.set({engine:-1}))
+    await page.reload()
+    await page.waitForFunction(()=>document.getElementById('engine')?.selectedIndex===2)
     assert.deepEqual(errors,[])
     console.log(lang, '15 sections at 1280 and 425, menu, worlds and accents OK')
   } finally {

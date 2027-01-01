@@ -8,15 +8,19 @@ class KrVoiceGlyph final : public gfx::CanvasImageSource {
  public:
   explicit KrVoiceGlyph(SkColor ink) : CanvasImageSource(gfx::Size(39,20)), ink_(ink) {}
   void Draw(gfx::Canvas* c) override {
-    int x=1;
-    for(int h : {6,12,18,10,6}) {
-      c->FillRect(gfx::Rect(x,10-h/2,2,h),ink_);
+    cc::PaintFlags pen;
+    pen.setColor(ink_);
+    pen.setAntiAlias(true);
+    pen.setStrokeCap(cc::PaintFlags::kRound_Cap);
+    pen.setStrokeWidth(1.85f);
+    float x=1.5f;
+    for(int h : {4,10,15,8,4}) {
+      c->DrawLine(gfx::PointF(x,10-h*.5f),gfx::PointF(x,10+h*.5f),pen);
       x+=4;
     }
-    for(int i=0;i<4;++i) {
-      c->FillRect(gfx::Rect(27+i,8+i,2,2),ink_);
-      c->FillRect(gfx::Rect(33-i,8+i,2,2),ink_);
-    }
+    pen.setStrokeWidth(1.55f);
+    c->DrawLine(gfx::PointF(27,8.5f),gfx::PointF(30.5f,12),pen);
+    c->DrawLine(gfx::PointF(30.5f,12),gfx::PointF(34,8.5f),pen);
   }
  private:
   SkColor ink_;

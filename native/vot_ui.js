@@ -1,62 +1,75 @@
  {
   const dlg=el('dialog',document.body);dlg.id='krVotDlg'
   const form=el('form',dlg);form.method='dialog'
-  el('h2',form,tr('KR Live Translate — локальные субтитры','KR Live Translate — Local Subtitles'))
-  el('p',form,tr(
-   '100% локальный перевод видео и прямых трансляций (YouTube, Twitch Live, HTML5, локальные файлы) в русские субтитры через TinyASR AVX2 + OPUS-MT INT8. Без облачных API, без Яндекс-переводчика и без голосовой озвучки. Модели загружаются один раз по требованию и полностью выгружаются при выключении.',
-   '100% local real-time Russian subtitles for videos and live streams (YouTube, Twitch Live, HTML5, local files) powered by TinyASR AVX2 + OPUS-MT INT8. No cloud APIs, no Yandex translator, no voice-over. Models download once on demand and unload completely when stopped.'
-  ))
+  const head=el('div',form);head.className='lt-head'
+  const title=el('h2',head,tr('Субтитры','Captions'));title.id='krLtTitle'
+  dlg.setAttribute('aria-labelledby',title.id)
+  el('span',head,tr('На устройстве','On device'))
+  const body=el('div',form);body.className='lt-body'
+  const sky=el('div',body);sky.className='lt-sky'
+  const prevBox=el('div',sky);prevBox.id='krLtPreview'
+  const prevOrig=el('div',prevBox,'A new day begins.')
+  const prevRu=el('div',prevBox,tr('Начинается новый день.','A new day begins.'))
+  const fields=el('div',body);fields.className='lt-fields'
 
-  // Live Dark Liquid Matte preview inside settings dialog
-  const prevBox=el('div',form);prevBox.id='krLtPreview'
-  prevBox.style.cssText='border-radius:14px;padding:12px 16px;text-align:center;border:1px solid rgba(176,214,232,0.24);margin:6px 0 12px;transition:all 0.15s ease;'
-  const prevOrig=el('div',prevBox,'How do I set up a local translator?')
-  prevOrig.style.cssText='color:rgba(196,220,238,0.84);margin-bottom:4px;text-shadow:0 1px 4px rgba(0,0,0,0.9);'
-  const prevRu=el('div',prevBox,tr('Как настроить локальный переводчик?','How to set up a local translator?'))
-  prevRu.style.cssText='font-weight:600;text-shadow:0 2px 6px rgba(0,0,0,0.95);'
-
-  const lFont=el('label',form,tr('Размер шрифта (14–36 px)','Font size (14–36 px)'))
+  const lFont=el('label',fields,tr('Размер шрифта, px','Font size, px'))
   const iFont=el('input',lFont);iFont.id='krLtFontSize';iFont.type='number';iFont.min=14;iFont.max=36;iFont.value=22
 
-  const lColor=el('label',form,tr('Цвет текста субтитров','Subtitle text color'))
+  const lColor=el('label',fields,tr('Цвет текста','Text color'))
   const iColor=el('input',lColor);iColor.id='krLtTextColor';iColor.type='color';iColor.value='#eef6fb';iColor.style.height='38px'
 
-  const lBg=el('label',form,tr('Цвет фона подложки','Background color'))
+  const lBg=el('label',fields,tr('Цвет фона','Background color'))
   const iBg=el('input',lBg);iBg.id='krLtBgColor';iBg.type='color';iBg.value='#0d1219';iBg.style.height='38px'
 
-  const lOp=el('label',form,tr('Прозрачность фона (0–95%)','Background opacity (0–95%)'))
+  const lOp=el('label',fields,tr('Плотность фона, %','Background opacity, %'))
   const iOp=el('input',lOp);iOp.id='krLtBgOpacity';iOp.type='number';iOp.min=0;iOp.max=95;iOp.value=78
 
-  const lPos=el('label',form,tr('Положение субтитров','Subtitle position'))
+  const lPos=el('label',fields,tr('Положение','Position'))
   const sPos=el('select',lPos);sPos.id='krLtPosition'
   for(const [v,ru,en] of [
-   ['bottom','Снизу над плеером (по умолчанию)','Bottom above player (default)'],
-   ['top','Сверху экрана','Top of screen'],
+   ['bottom','Снизу','Bottom'],
+   ['top','Сверху','Top of screen'],
    ['center','По центру','Center'],
-   ['custom','Своя позиция (перетаскивание мышью)','Custom position (mouse drag)']
+   ['custom','Своё положение','Custom position']
   ]){const o=el('option',sPos,tr(ru,en));o.value=v}
 
-  const lW=el('label',form,tr('Ширина текстового блока (40–95%)','Text block width (40–95%)'))
+  const lW=el('label',fields,tr('Ширина блока, %','Block width, %'))
   const iW=el('input',lW);iW.id='krLtWidthPct';iW.type='number';iW.min=40;iW.max=95;iW.value=72
 
-  const lLines=el('label',form,tr('Количество отображаемых строк (1–4)','Visible lines (1–4)'))
+  const lLines=el('label',fields,tr('Строк на экране','Visible lines'))
   const sLines=el('select',lLines);sLines.id='krLtMaxLines'
   for(const n of [1,2,3,4]){const o=el('option',sLines,String(n));o.value=String(n)}
   sLines.value='2'
 
-  const lHide=el('label',form,tr('Автоматическое скрытие при тишине (сек, 0 = выкл)','Auto-hide on silence (sec, 0 = off)'))
+  const lHide=el('label',fields,tr('Скрывать через, с','Hide after, sec'))
   const iHide=el('input',lHide);iHide.id='krLtAutoHide';iHide.type='number';iHide.min=0;iHide.max=60;iHide.value=8
 
-  const lThr=el('label',form,tr('Потоки CPU (1–8)','CPU threads (1–8)'))
+  const lThr=el('label',fields,tr('Потоки процессора','CPU threads'))
   const iThr=el('input',lThr);iThr.id='krLtThreads';iThr.type='number';iThr.min=1;iThr.max=8;iThr.value=4
 
-  const lOrig=el('label',form,tr('Показывать оригинал (EN) над переводом','Show original (EN) above translation'))
+  const lOrig=el('label',fields,tr('Оригинал над переводом','Show original above translation'))
   const cOrig=el('input',lOrig);cOrig.id='krLtShowOrig';cOrig.type='checkbox';cOrig.checked=false
 
-  const lDrag=el('label',form,tr('Разрешить перетаскивание мышью','Allow dragging subtitles with mouse'))
+  const lDrag=el('label',fields,tr('Перетаскивание мышью','Drag captions with the mouse'))
   const cDrag=el('input',lDrag);cDrag.id='krLtDraggable';cDrag.type='checkbox';cDrag.checked=true
 
+  fields.append(lFont,lLines,lColor,lBg,lOp,lW,lPos,lHide)
+  const toggles=el('div',body);toggles.className='lt-toggles'
+  toggles.append(lOrig,lDrag)
+  const advanced=el('details',body)
+  el('summary',advanced,tr('Производительность','Performance'))
+  advanced.append(lThr)
+  el('small',advanced,tr('От 1 до 8 потоков. Больше потоков увеличивают нагрузку на процессор.','Choose 1–8 threads. More threads increase CPU use.'))
+  for(const i of [iThr,iW,iFont,iHide,iOp])i.required=true
+  for(const a of [iColor,iBg]){
+    const swatch=el('span',a.parentNode);swatch.className='lt-swatch'
+    swatch.append(a);el('output',swatch)
+  }
   const updatePreview=()=>{
+   for(const a of [iColor,iBg])a.nextSibling.textContent=a.value.toUpperCase()
+   sky.dataset.pos=sPos.value
+   prevBox.style.width=Math.max(40,Math.min(95,+iW.value||72))+'%'
+
    const hex=String(iBg.value||'#0d1219').replace('#','')
    const n=parseInt(hex.length===6?hex:'0d1219',16)
    const a=(Math.max(0,Math.min(95,+iOp.value||0))/100).toFixed(2)
@@ -67,15 +80,17 @@
    prevOrig.style.fontSize=Math.max(11,Math.round(fs*0.66))+'px'
    prevOrig.style.display=cOrig.checked?'block':'none'
   }
-  for(const inp of [iFont,iColor,iBg,iOp,cOrig])inp.addEventListener('input',updatePreview)
+  for(const inp of [iFont,iColor,iBg,iOp,cOrig,iW,sPos])inp.addEventListener('input',updatePreview)
 
-  const err=el('small',form);err.id='krVotErr';err.style.color='#ffbbab'
+  el('small',body,tr('Автоскрытие срабатывает в тишине. Укажите 0, чтобы оставить текст на экране.','Captions hide during silence. Set the delay to 0 to keep them visible.'))
+  const err=el('small',form);err.id='krVotErr';err.setAttribute('role','alert');err.style.color='#ffbbab'
   const foot=el('footer',form);foot.className='row'
-  const cls=el('button',foot,tr('Закрыть','Close'));cls.type='button';cls.onclick=()=>dlg.close()
+  const cls=el('button',foot,tr('Отмена','Cancel'));cls.type='button';cls.onclick=()=>dlg.close()
+  iThr.oninvalid=()=>{advanced.open=true}
   const sv=el('button',foot,tr('Сохранить','Save'));sv.className='primary';sv.type='submit'
 
   async function openVot(){
-   err.textContent='';dlg.showModal()
+   err.textContent='';advanced.open=false;dlg.showModal();body.scrollTop=0
    const r=await call({op:'vot-read'}).catch(()=>null)
    if(!r||!r.ok){err.textContent=tr('Не удалось загрузить настройки','Failed to load settings');return}
    iFont.value=String(r.fontSize??22)
@@ -95,7 +110,7 @@
   const prevSettings=$('#settings').onclick
   $('#settings').onclick=()=>{
    prevSettings()
-   const b=el('button',$('#fields'),tr('KR Live Translate (субтитры)','KR Live Translate (Subtitles)'))
+   const b=el('button',$('#fields'),tr('Настроить субтитры','Caption settings'))
    b.type='button';b.onclick=()=>{dialog.close();openVot()}
   }
   form.onsubmit=async e=>{

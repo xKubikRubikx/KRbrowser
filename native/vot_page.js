@@ -195,7 +195,33 @@
         pointer-events: auto;
         text-align: left;
       }
-      .panel.open { display: block; }
+      .panel.open {
+        display:block;position:fixed;inset:14px 14px auto auto;margin:0;
+        width:min(358px,calc(100vw - 28px));max-height:calc(100dvh - 28px);
+        overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffffff32 transparent;
+        background:radial-gradient(ellipse at 8% 0%,#31516a66,transparent 67%),#10151df7;
+        padding:17px 18px;border:1px solid #ffffff26;border-radius:22px;color-scheme:dark;
+        box-shadow:0 18px 52px #0008,inset 0 1px #ffffff1f
+      }
+      .panel.open h4 {font-size:16px;margin:0 0 15px}
+      .panel.open .grid {gap:13px 14px}
+      .panel.open .field {min-width:0}
+      .panel.open .field label {font-size:12px;color:#c0cedd}
+      .panel.open .field label b {font-weight:500;color:#abe1ff}
+      .panel.open input,.panel.open select {min-width:0;margin:0}
+      .panel.open select,.panel.open input[type=color] {height:33px;width:100%;border-radius:11px}
+      .panel.open .field.chk-row {flex-direction:row;align-items:center}
+      .panel.open .chk-row input {width:17px;height:17px}
+      .panel.open .panel-foot {margin-top:15px;border-top:1px solid #ffffff19;padding-top:13px}
+      .panel.open .panel-foot button {border-radius:22px;font-size:13px;padding:7px 13px}
+      .panel.open .panel-foot button:last-child {background:#abe1ff;color:#092031;font-weight:600}
+      .panel.open input[type=color]::-webkit-color-swatch {border:none;border-radius:6px}
+      .panel.open .field input[type=range] {height:16px}
+      .bar:focus-within {opacity:1}
+      .bar .btn,.panel.open h4 button {width:27px;height:27px;padding:0;display:grid;place-items:center;border-radius:50%}
+      .bar .btn svg {pointer-events:none}
+      @media(max-width:370px){.panel.open .field:not(.chk-row){grid-column:1/-1}}
+      @media(prefers-reduced-motion:reduce){.wrap,.box,.bar{transition:none}}
       .panel h4 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: #f2f8fc; display: flex; justify-content: space-between; align-items: center; }
       .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
       .field { display: flex; flex-direction: column; gap: 4px; }
@@ -232,12 +258,17 @@
     const btnCfg = document.createElement('button');
     btnCfg.className = 'btn';
     btnCfg.type = 'button';
-    btnCfg.textContent = '⚙';
+    const mark = (b,d) => {
+      const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
+      for(const [k,v] of Object.entries({width:15,height:15,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':1.8,'stroke-linecap':'round','aria-hidden':true}))svg.setAttribute(k,v);
+      path.setAttribute('d',d);svg.append(path);b.append(svg);
+    };
+    mark(btnCfg,'M3 7h4m5 0h9M3 17h9m5 0h4M7 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M12 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0');
     btnCfg.title = isRu ? 'Настройки субтитров' : 'Subtitle settings';
     const btnStop = document.createElement('button');
     btnStop.className = 'btn stop';
     btnStop.type = 'button';
-    btnStop.textContent = '✕';
+    mark(btnStop,'M6 6l12 12M18 6L6 18');
     btnStop.title = isRu ? 'Остановить перевод' : 'Stop translation';
     acts.append(btnCfg, btnStop);
     bar.append(statusPill, acts);
@@ -277,27 +308,27 @@
       const f = mk('div', grid, { class: 'field' });
       const lb = mk('label', f, null, lblText + ' ');
       mk('b', lb, { 'data-v': k });
-      mk('input', f, { type: 'range', min: String(min), max: String(max), 'data-k': k });
+      mk('input', f, { 'aria-label':lblText, type: 'range', min: String(min), max: String(max), 'data-k': k });
     };
     const addColor = (lblText, k) => {
       const f = mk('div', grid, { class: 'field' });
       mk('label', f, null, lblText);
-      mk('input', f, { type: 'color', 'data-k': k });
+      mk('input', f, { 'aria-label':lblText, type: 'color', 'data-k': k });
     };
     const addSelect = (lblText, k, opts) => {
       const f = mk('div', grid, { class: 'field' });
       mk('label', f, null, lblText);
-      const sel = mk('select', f, { 'data-k': k });
+      const sel = mk('select', f, { 'aria-label':lblText, 'data-k': k });
       for (const [val, txt] of opts) mk('option', sel, { value: val }, txt);
     };
     const addCheck = (lblText, k) => {
       const f = mk('div', grid, { class: 'field full chk-row' });
       mk('label', f, null, lblText);
-      mk('input', f, { type: 'checkbox', 'data-k': k });
+      mk('input', f, { 'aria-label':lblText, type: 'checkbox', 'data-k': k });
     };
 
     addRange(L('Размер шрифта', 'Font size'), 'fontSize', 14, 36);
-    addRange(L('Прозрачность фона', 'BG opacity'), 'bgOpacity', 0, 95);
+    addRange(L('Плотность фона', 'BG opacity'), 'bgOpacity', 0, 95);
     addColor(L('Цвет текста', 'Text color'), 'textColor');
     addColor(L('Цвет фона', 'BG color'), 'bgColor');
     addRange(L('Ширина блока', 'Block width'), 'widthPct', 40, 95);
@@ -321,8 +352,8 @@
     mk('button', foot, { type: 'button', class: 'btn', 'data-act': 'reset-pos' }, L('Сбросить позицию', 'Reset position'));
     mk('button', foot, { type: 'button', class: 'btn', 'data-act': 'close-panel' }, L('Готово', 'Done'));
 
-    wrap.append(box, panel);
-    shadow.appendChild(wrap);
+    wrap.append(box);
+    shadow.append(wrap, panel);
 
     const mount = () => {
       const target = document.fullscreenElement || document.documentElement || document.body;
@@ -344,7 +375,12 @@
       for (const el of panel.querySelectorAll('[data-k]')) {
         const k = el.getAttribute('data-k');
         if (el.type === 'checkbox') el.checked = !!p[k];
-        else el.value = String(p[k]);
+        else {
+          if (k==='autoHideSec' && ![...el.options].some(o=>o.value===String(p[k]))) {
+            mk('option',el,{value:String(p[k])},p[k]+L(' сек',' s'));
+          }
+          el.value = String(p[k]);
+        }
       }
       const setV = (k, t) => { const n = panel.querySelector(`[data-v="${k}"]`); if (n) n.textContent = t; };
       setV('fontSize', p.fontSize + 'px');
@@ -398,6 +434,10 @@
     btnStop.addEventListener('click', (e) => {
       e.stopPropagation();
       st.stopRequested = true;
+    });
+    panel.addEventListener('keydown',e=>{
+      e.stopPropagation();
+      if(e.key==='Escape'){panel.classList.remove('open');btnCfg.focus({preventScroll:true})}
     });
     panel.addEventListener('click', (e) => {
       e.stopPropagation();

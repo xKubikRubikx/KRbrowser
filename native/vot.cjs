@@ -194,12 +194,4 @@ edit('chrome/browser/resources/kr/home.js',[
   "const id=new Map([[1,'krVpn'],[2,'krShieldOpen'],[3,'krColorsOpen'],[4,'krPerfOpen'],[5,'krVotOpen']]).get(panel)"]
 ])
 
-fs.appendFileSync(path.join(root,'chrome/browser/resources/kr/ui.css'),`
-/* KR_VOT */
-#krVotDlg{width:min(520px,96%);max-height:92vh;overflow:auto}
-#krVotDlg p{color:#a7b6c4;font-size:13px;line-height:1.45;margin:8px 0 12px}
-#krVotDlg label{display:block;margin-top:12px}
-#krVotDlg input[type=checkbox]{float:right;width:auto;accent-color:var(--ice)}
-#krVotDlg input:not([type=checkbox]),#krVotDlg select{display:block;width:100%;margin-top:6px;background:#10151b;color:#d9e6ef;border:1px solid #ffffff16;border-radius:12px;padding:8px 11px;font:inherit}
-#krVotDlg footer{position:sticky;bottom:-26px;background:#1b2028;padding:12px 0;margin-top:14px}
-`)
+fs.appendFileSync(path.join(root,'chrome/browser/resources/kr/ui.css'),'\n'+read('vot_ui.css')+'\n')
