@@ -81,7 +81,7 @@
 
 ---
 
-# KRbrowser 4.3.2 · Startup Crash Fix, KR Dock Native Vector Icons & Working Zoom · Текущий релиз на GitHub (29 декабря 2026)
+# KRbrowser 4.3.2 · Startup Crash Fix, KR Dock Native Vector Icons & Working Zoom · Предыдущий релиз (29 декабря 2026)
 
 - **Критическое исправление запуска после обновления (`native/dock.cjs` → `chrome/browser/ui/views/frame/app_menu_button.cc`, `native/files.json` = 160 файлов):** устранён `CHECK(element)` краш в `AppMenuButton::GetAnchor()` при появлении `SessionCrashedBubble` до показа окна (после тихого обновления/аварийного выхода). Проверено на изолированной копии `Preferences` с `exit_type: "Crashed"` (`RUNNING_OK`).
 - **KR Dock (`native/kr_dock.inc`, `native/kr_network.cc`):**
@@ -107,7 +107,7 @@
 
 ---
 
-# KRbrowser 4.3.0 · KR Dock · Актуальный релиз на `main` (29 декабря 2026)
+# KRbrowser 4.3.0 · KR Dock · Предыдущий релиз (29 декабря 2026)
 
 - **Ветка `feature/kr-dock` объединена в `main`, опубликован GitHub Release `v4.3.0` (`Latest`) в `xKubikRubikx/KRbrowser` с 4 файлами:**
   - `dist/KRbrowser-Setup-4.3.0-x64.exe` (271.4 MiB, `SHA-256: 021F6FA3E2E3F924902667DF2628E1A51DAE47B67FBA9152B720FE1B30F7BA01`)
@@ -121,7 +121,7 @@
 
 ---
 
-# KRbrowser 4.2.0 · Tactile Paper Notebook & Built-in KR Media Studio · Актуальный релиз на `main` (29 декабря 2026)
+# KRbrowser 4.2.0 · Tactile Paper Notebook & Built-in KR Media Studio · Предыдущий релиз (29 декабря 2026)
 
 - **Тактильный бумажный Блокнот (`native/kr_notes.js`, `native/kr_notes.css`, `native/cryo.cjs`, `native/kr_network.cc`):** кнопка `kNotesIcon` слева на тулбаре после `← → ↻` открывает нативный `SidePanel` (`SidePanelEntryId::kFeed`, без заголовка, слева по умолчанию через `kSidePanelAlignmentOverrides["kFeed"] = false`, ходит по всем вкладкам, `0 МБ` ОЗУ когда закрыт). Тёмная бумага Moleskine + тёплая кремовая бумага, 4 разлиновки, цветные листы-закладки, чеклисты, `📎 Ссылка вкладки` (`notes-tab` / `notes-open`), Drag & Drop, перекидывание влево/вправо (`notes-flip`), поиск (`Ctrl+F`), экспорт `.md`.
 - **Встроенная локальная KR Медиа-студия (`native/kr_studio.h`, `native/kr_studio.js`, `native/kr_studio.css`, `native/cryo_board.js`, `native/independence.cjs`, `native/network.cjs`, `native/webui.cjs`):** кнопка `✂ Медиа` справа от шестерёнки на главной (`🪐 Миры | ⚙ | ✂ Медиа`) и пункт `✂ Медиа-студия` в меню `⋮ KR`. 100% локальная обрезка и конвертация видео/аудио на базе встроенного `Media\ffmpeg.exe` (`+0 МБ` к установщику) с нативным потоковым `WebUIDataSource::SetRequestFilter` (`/kr-studio-media/<token>.<ext>`, `0` открытых локальных TCP-портов, нативный HTTP Range), COM STA `IFileOpenDialog` (`CreateCOMSTATaskRunner`), 200-полосной волной, пресетами `15/30/60s/Full`, быстрым MP4 (`-c copy`), точным MP4, MP3 320k / M4A / WAV, GIF, Fade In/Out, Mute, сжатием для Telegram и `Показать в папке`.
@@ -250,5 +250,5 @@
 
 Одна команда «Озвучка» или «Вместе» запускает запрос только для выбранного видео. Не возвращать лишнюю кнопку и не отправлять ссылки при открытии меню, навигации или запуске субтитров. Не подменять адрес сайта. Для встроенных плееров используется адрес выбранного документа. Список из 49 доменных записей включает алиасы, не обещать озвучку на 49 сервисах. При изменениях запустить также node native/voice-test.cjs --embed.
 
-### Передача Антигравити · финальная правка интерфейса KR Translate
+### Передача Антигравити · финальная правка интерфейса KR Translate *(выполнено и опубликовано в релизе 4.5.0)*
 Ветка feat/kr-translate-voice, база 4.4.0, VERSION ещё не поднят. Обновлена локальная release/KRbrowser-4.4.0-Translate-Preview (chrome.dll, resources.pak, SHA256SUMS, без изменения Data). Пересобрать релиз из этой ветки по штатной схеме, обновив версию до свободной. Не публиковать Preview, профиль, marketing, work или ключи. Не пропустить native/vot_ui.css и локальную конфигурацию из native/TRANSLATION.md. Без неё озвучка отключена. Проверить возможность распространения клиента до публичного релиза, параметры клиента встроены в DLL. Обновить README и скриншоты. Реальные ограничения площадок указаны в TESTS.md.
