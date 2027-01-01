@@ -9,8 +9,15 @@ function edit(name,changes){
  }
  fs.writeFileSync(file,data)
 }
-const [headers,klass]=fs.readFileSync(path.join(__dirname,'vot.h'),'utf8').split('// KR_VOT_CLASS')
-const pageJs=fs.readFileSync(path.join(__dirname,'vot_page.js'),'utf8')
+const [localHeaders,localClass]=fs.readFileSync(path.join(__dirname,'vot.h'),'utf8').split('// KR_VOT_CLASS')
+const read=name=>fs.readFileSync(path.join(__dirname,name),'utf8')
+const config=fs.existsSync(path.join(__dirname,'voice.local.json'))?JSON.parse(read('voice.local.json')):{client:'',version:''}
+if(config.client && (!/^[a-zA-Z0-9]{32}$/.test(config.client)||!/^\d[\d.]{4,23}$/.test(config.version)))throw Error('Invalid voice config')
+const [vh,vc]=read('kr_voice.h').split('// KR_VOICE_CLASS')
+const headers=localHeaders+vh
+const klass=vc.replace('KR_VOICE_CLIENT',config.client).replace('KR_VOICE_VERSION',config.client?config.version:'')+
+  localClass.replace('KR_VOICE_METHODS',()=>read('kr_voice.inc')).replace('KR_VOICE_JS',()=>read('kr_voice.js'))
+const pageJs=read('vot_page.js')
 
 edit('chrome/browser/net/profile_network_context_service.cc',[
  ['  registry->RegisterBooleanPref("kr.reduced_motion", false);',
@@ -21,7 +28,7 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.h',[
  ['  raw_ptr<views::LabelButton> kr_media_ = nullptr;',
   '  raw_ptr<views::LabelButton> kr_media_ = nullptr;\n  raw_ptr<views::LabelButton> kr_vot_ = nullptr;\n  base::CallbackListSubscription kr_vot_subscription_;'],
  ['  void BindKrMedia(content::WebContents* tab);',
-  '  void BindKrMedia(content::WebContents* tab);\n  void RefreshKrVot();\n  void ToggleKrVot();']
+  '  void BindKrMedia(content::WebContents* tab);\n  void RefreshKrVot();\n  void ToggleKrVot(const ui::Event& event);']
 ])
 
 const votToolbarMethods=`
@@ -66,20 +73,35 @@ void ToolbarView::RefreshKrVot() {
     fg = SkColorSetRGB(255, 198, 192);
     tip = lt->status().empty() ? (ru ? u"Ошибка KR Live Translate" : u"KR Live Translate error") : lt->status();
   }
-  kr_vot_->SetText(label);
+  if (lt->voice_active()) {
+    bg = SkColorSetRGB(34,99,125);
+    fg = SkColorSetRGB(208,242,255);
+  }
+  if (st == "off" || st == "listening" || st == "translating")
+    tip = ru ? u"Волна — субтитры или стоп · Стрелка — выбор озвучки" : u"Wave — captions or stop · Arrow — voice options";
+  if (lt->voice_active()) tip += ru ? u" · Озвучка" : u" · Voice";
+  kr_vot_->GetViewAccessibility().SetName(label + u" · " + tip);
+  kr_vot_->SetImageModel(views::Button::STATE_NORMAL,
+      ui::ImageModel::FromImageSkia(gfx::CanvasImageSource::MakeImageSkia<KrVoiceGlyph>(fg)));
   kr_vot_->SetEnabledTextColors(fg);
   kr_vot_->SetBackground(views::CreateRoundedRectBackground(bg, 15));
   kr_vot_->SetTooltipText(tip);
 }
 
-void ToolbarView::ToggleKrVot() {
+void ToolbarView::ToggleKrVot(const ui::Event& event) {
   if (kr_widget_) {
     kr_widget_->Close();
   }
   auto* tab = GetWebContents();
   auto* lt = tab ? KrVideoTranslate::FromWebContents(tab) : nullptr;
   if (!lt) return;
-  lt->Toggle();
+  const bool quick = event.IsMouseEvent() &&
+      event.AsMouseEvent()->x() < kr_vot_->width() / 2;
+  if (quick && !lt->voice_active()) {
+    lt->Toggle();
+  } else {
+    lt->ShowTranslateMenu(quick);
+  }
   RefreshKrVot();
 }
 `
@@ -94,9 +116,10 @@ edit('chrome/browser/ui/views/toolbar/toolbar_view.cc',[
  ['  kr_media_subscription_ = {};', '  kr_media_subscription_ = {};\n  kr_vot_subscription_ = {};'],
  ['  BindKrMedia(GetWebContents());',
   `  kr_vot_ = AddChildView(std::make_unique<views::LabelButton>(
-      base::BindRepeating(&ToolbarView::ToggleKrVot, kr_weak_.GetWeakPtr()), u"CC"));
+      base::BindRepeating(&ToolbarView::ToggleKrVot, kr_weak_.GetWeakPtr()), std::u16string()));
   kr_vot_->SetTooltipText(base::i18n::GetConfiguredLocale().starts_with("ru") ? u"KR Live Translate · Локальные субтитры" : u"KR Live Translate · Local subtitles");
-  kr_vot_->SetMinSize(gfx::Size(40, 30));
+  kr_vot_->SetMinSize(gfx::Size(54, 30));
+  kr_vot_->SetMaxSize(gfx::Size(54, 30));
   kr_vot_->SetHorizontalAlignment(gfx::ALIGN_CENTER);
   kr_vot_->SetEnabledTextColors(SkColorSetRGB(205, 224, 238));
   kr_vot_->SetBackground(views::CreateRoundedRectBackground(SkColorSetRGB(36, 44, 54), 15));
