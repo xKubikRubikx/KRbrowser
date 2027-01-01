@@ -1,0 +1,1 @@
+"""KRLiveTranslate core package."""

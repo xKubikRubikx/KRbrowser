@@ -794,8 +794,8 @@
     v=>savePref({translateFallback:v})
    )
    buttonRow(trCard,
-    L('KR Live Translate · Перевод видео','KR Live Translate · Video translation'),
-    L('Нажмите на волну для локальных субтитров или на стрелку для выбора режима. Для озвучки браузер отправит ссылку на видео в Яндекс.','Use the wave for on-device captions or the arrow to choose a mode. Voiceover sends the video link to Yandex.'),
+    L('KR Translate · Субтитры и озвучка видео','KR Translate · Video captions & voiceover'),
+    L('Нажмите на волну для локальных субтитров или на стрелку для озвучки (авто, облако Яндекса или локально на устройстве).','Use the wave for local captions or the arrow for voiceover (auto, Yandex cloud, or on-device).'),
     L('Настроить субтитры','Caption settings'),
     ()=>triggerNativeDialog('krVotOpen')
    )

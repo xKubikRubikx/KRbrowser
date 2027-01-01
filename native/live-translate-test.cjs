@@ -148,7 +148,7 @@ let context;
   await tab.waitForTimeout(500);
   const ccText = await tab.evaluate(() => document.body.innerText);
   assert.ok(!ccText.includes('VOT / Яндекс'), 'Old Yandex VOT text must be removed');
-  assert.ok(ccText.includes('KR Live Translate'), 'New KR Live Translate entry must exist in Control Center');
+  assert.ok(ccText.includes('KR Translate') || ccText.includes('KR Live Translate'), 'New KR Translate entry must exist in Control Center');
   results.yandexRemoved = true;
 
   await tab.evaluate(() => document.getElementById('krVotOpen').click());

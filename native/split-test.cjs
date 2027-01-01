@@ -33,7 +33,7 @@ async function act(p,cmd){
  // clicking its heading, then verify the tab before issuing any command.
  await p.locator('h1').click({timeout:5000})
  await assertActive(p)
- const {stdout}=await run('pwsh.exe',['-NoProfile','-NonInteractive','-File',path.resolve('native/panel-uia.ps1'),'-Action','split','-Profile',profile,'-Marker',['join','next'].includes(cmd)?await p.title():'KR-split-','-Adjust',cmd],{timeout:26000,windowsHide:true})
+ const {stdout}=await run('powershell.exe',['-NoProfile','-NonInteractive','-File',path.resolve('native/panel-uia.ps1'),'-Action','split','-Profile',profile,'-Marker',['join','next'].includes(cmd)?await p.title():'KR-split-','-Adjust',cmd],{timeout:26000,windowsHide:true})
  await pause(750)
  console.log(cmd,stdout.trim())
 }
@@ -42,7 +42,8 @@ async function check(a,b,orientation,ratio){
  let left,right
  for(let i=0;i<28;i++){
   left=await measure(a);right=await measure(b)
-  if(left[2]==='visible'&&right[2]==='visible'&&(orientation==='stack'?left[0]>left[1]:left[0]<left[1]))break
+  const k0=orientation==='stack'?1:0
+  if(left[2]==='visible'&&right[2]==='visible'&&(orientation==='stack'?left[0]>left[1]:left[0]<left[1])&&Math.abs(left[k0]/(left[k0]+right[k0])-ratio)<0.08)break
   await pause(150)
  }
  console.log(orientation,ratio,left,right)

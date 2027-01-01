@@ -485,3 +485,27 @@ KR4. Изолированные прогоны work/kr4-final.cjs и work/kr4qa.
 
 ## Support & Dock Preview
 На отдельных профилях прошли native/support-dock-test.cjs (RU, EN, --route и --services), native/liquid-test.cjs и native/dock-integration-test.cjs. Включая URL DonationAlerts/VK и обе ссылки Blook через перехват без оплаты, Telegram Web #123 → #456 без входа, произвольный сайт, совпадение пути и порта, похожий домен, POST, iframe, redirect, OAuth popup, download, Ctrl/средняя, target blank, три режима, скрытая панель и сохранение переключателя. Отдельный --native дошёл до DonationAlerts, сравнение URL исправлено после попадания URL подресурса, повтор не выполнен. Проверить кнопки нативного меню и отдельный VPN popup вручную. Dock fullscreen и выгрузка прошли, процессов 10 → 10, private memory +94.5 MB за 5 циклов. Отсутствие утечек не доказано. Split-test прошёл переключения до перезапуска, затем сбой Unexpected pane ratio для 30/70. Не установлено, связан ли он с изменениями. До релиза проверить повторно вместе с KR Translate, внешними приложениями, реальными входами, адаптерами и нагрузкой. Фильтрация авторизации эвристическая.
+
+## 4.6.0 · KR Translate Local Neural Voiceover (GigaEdge TTS), KR Dock Link Routing & Voluntary Support (01.01.2027)
+
+- Инкрементальная сборка Chromium (`toolbar_view.obj`, `browser_view.obj`, `kr_network.obj`, `chrome_content_browser_client.obj`, `profile_network_context_service.obj`, `browser_resources.pak`, `resources.pak`, `chrome.dll` с `work/kr-voice/config.json`) — PASS.
+- Полный живой прогон 15/15 на финальном `out/KR/chrome.exe`:
+  - `node native/voice-links-test.cjs`: 74/74 PASS.
+  - `node native/smoke.cjs`: нативный запуск и сохранение табло — PASS.
+  - `node native/local-voice-test.cjs`: 5/5 PASS (произвольный HTML5-сайт с Trusted Types CSP, `0` технического жаргона в UI, строгое соблюдение режима «Облако», Путь A `<track>` WebVTT + GigaEdge Vulkan F16, чистая остановка `0 krlive / 0 audiocpp` + возврат громкости, сохранение настроек после перезапуска, локальный `file://` видеофайл, защита согласия «Скачать и включить (~240 МБ)»).
+  - `node native/voice-test.cjs --both`: YouTube + Trusted Types CSP, HTTP 206, одновременный локальный оверлей, пауза/перемотка 45 с 1.5×/стоп — PASS.
+  - `node native/voice-test.cjs --embed`: сторонний origin + iframe YouTube, HTTP 206, отцепление при удалении iframe — PASS.
+  - `node native/live-translate-test.cjs`: 10/10 PASS (`0` фоновых процессов до/после).
+  - `node native/support-dock-test.cjs --native`: нативное меню KR («Поддержать» / «Группа VK»), VPN popup `#krPartner`, маршрутизация ссылок KR Dock (active/eco/unload/hidden/OAuth/redirect/forms/iframe/Ctrl/средняя/`_blank`/рестарт) — PASS.
+  - `node native/support-dock-test.cjs --en --ui` и `--services`: Telegram Web `#123 → #456`, отклонение похожего домена, OAuth popup, явная загрузка, совпадение пути — PASS.
+  - `node native/split-test.cjs`: все раскладки + точное сохранение пропорции `30/70` (`1190×211 / 1190×506`) после перезапуска, перестановка, замена, отсоединение — PASS.
+  - `node native/split-fullscreen-test.cjs`: обе половины в FS + реальный Windows `Esc` + `0` перезагрузок — PASS.
+  - `node native/dock-integration-test.cjs`: 5/5 PASS (XFO:DENY + unread `17`, Умная раскладка, полноэкранное видео, 5× цикл памяти `-53.7 МБ`, Media Studio + Crash Recovery).
+  - `node native/liquid-test.cjs`: RU + EN, 15 разделов, 1280 & 425 px — PASS.
+  - `node native/notes-storage-test.cjs`: 4/4 PASS.
+- Упаковка, целостность и апгрейд:
+  - `node native/assemble.cjs --test`: `161` файл, `changes required: 0` — PASS.
+  - MSI audit (`installer/build.ps1`): `303` файла, user-scope, 2 ярлыка — PASS; визуальная проверка `work/setup-ui-4.6.0.png` — PASS.
+  - `native/verify-versions.ps1`: `VERSION=4.6.0`, `Launcher=4.6.0.0`, `Setup=4.6.0.0`, `Manifest=4.6.0`, `ECDSA=PASS` (`KRUPDATE1=true`, `KRSETUP1=true`) — PASS.
+  - `node native/smoke.cjs` на упакованном `release/KRbrowser-4.6.0-dev/Application/chrome.exe` — PASS.
+  - `node native/upgrade-test.cjs`: изолированное подписанное обновление `4.5.1 → 4.6.0` с сохранением профиля `Data` — PASS.

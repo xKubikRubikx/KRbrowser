@@ -28,12 +28,79 @@ class KrLiveTranslateHost final {
   }
 
   const std::string& state() const { return state_; }
+  const std::string& mode() const { return mode_; }
+  const std::string& voice_path() const { return voice_path_; }
+  bool voice_speaking() const { return voice_speaking_; }
+  bool voice_engine_active() const {
+    return is_running() && (mode_ == "voice" || mode_ == "both");
+  }
   int download_pct() const { return download_pct_; }
   const std::u16string& status_text() const { return status_text_; }
   content::WebContents* active_tab() const { return active_tab_.get(); }
   bool is_running() const {
     return state_ == "starting" || state_ == "downloading" ||
            state_ == "listening" || state_ == "translating";
+  }
+
+  // Fast, zero-process disk check so KR Translate menu knows whether local GigaEdge
+  // voiceover is ready immediately or needs one-time user download consent.
+  static bool AreLocalVoiceModelsReady() {
+    auto env = base::Environment::Create();
+    std::string local_app = env->GetVar("LOCALAPPDATA").value_or("");
+    std::string custom_bin = env->GetVar("KR_LIVE_VOICE_BIN_DIR").value_or("");
+    std::string custom_mod = env->GetVar("KR_LIVE_VOICE_MODELS_DIR").value_or("");
+    base::FilePath exe_dir;
+    base::PathService::Get(base::DIR_EXE, &exe_dir);
+
+    auto has_bin = [](const base::FilePath& d) {
+      return !d.empty() &&
+             base::PathExists(d.AppendASCII("audiocpp_server.exe")) &&
+             base::PathExists(d.AppendASCII("ggml.dll"));
+    };
+    auto has_model = [](const base::FilePath& d) {
+      if (d.empty()) return false;
+      auto f16 = d.AppendASCII("gigaedge-tts-f16.gguf");
+      auto f32 = d.AppendASCII("gigaedge-tts-f32.gguf");
+      std::optional<int64_t> sz;
+      if (base::PathExists(f16)) {
+        sz = base::GetFileSize(f16);
+        if (sz && *sz > 180000000) return true;
+      }
+      if (base::PathExists(f32)) {
+        sz = base::GetFileSize(f32);
+        if (sz && *sz > 270000000) return true;
+      }
+      return false;
+    };
+
+    bool bin_ok = false;
+    if (!custom_bin.empty()) {
+      bin_ok = has_bin(base::FilePath::FromUTF8Unsafe(custom_bin));
+    } else {
+      if (!local_app.empty() &&
+          has_bin(base::FilePath::FromUTF8Unsafe(local_app)
+                      .AppendASCII("KRbrowser").AppendASCII("LiveTranslate").AppendASCII("voice_bin")))
+        bin_ok = true;
+      if (!bin_ok && has_bin(exe_dir.AppendASCII("LiveTranslate").AppendASCII("voice_bin")))
+        bin_ok = true;
+      if (!bin_ok && has_bin(base::FilePath(FILE_PATH_LITERAL("D:\\Project\\KRLiveVoice\\bin\\vulkan"))))
+        bin_ok = true;
+    }
+    if (!bin_ok) return false;
+
+    if (!custom_mod.empty()) {
+      return has_model(base::FilePath::FromUTF8Unsafe(custom_mod));
+    }
+    if (!local_app.empty() &&
+        has_model(base::FilePath::FromUTF8Unsafe(local_app)
+                      .AppendASCII("KRbrowser").AppendASCII("LiveTranslate")
+                      .AppendASCII("models").AppendASCII("GigaEdge-TTS-GGUF")))
+      return true;
+    if (has_model(exe_dir.AppendASCII("LiveTranslate").AppendASCII("models").AppendASCII("GigaEdge-TTS-GGUF")))
+      return true;
+    if (has_model(base::FilePath(FILE_PATH_LITERAL("D:\\Project\\KRLiveVoice\\models\\GigaEdge-TTS-GGUF"))))
+      return true;
+    return false;
   }
 
   void SetActiveTab(content::WebContents* tab, bool is_dock = false, bool force = false) {
@@ -60,8 +127,13 @@ class KrLiveTranslateHost final {
 
   void OnTabDestroyed(content::WebContents* tab) {
     if (active_tab_ == tab) {
-      active_tab_ = nullptr;
-      pinned_to_dock_ = false;
+      if (voice_engine_active()) {
+        active_tab_ = nullptr;
+        StopInternal(true);
+      } else {
+        active_tab_ = nullptr;
+        pinned_to_dock_ = false;
+      }
     }
   }
 
@@ -84,23 +156,71 @@ class KrLiveTranslateHost final {
   }
 
   void Start(content::WebContents* tab, bool is_dock = false) {
+    StartWithOptions(tab, is_dock, "subtitles", "male", 1.0, 0.15, false, true, false);
+  }
+
+  void StartWithOptions(content::WebContents* tab,
+                        bool is_dock,
+                        const std::string& mode,
+                        const std::string& voice_gender,
+                        double voice_vol,
+                        double duck_vol,
+                        bool use_system_duck,
+                        bool allow_download,
+                        bool has_subtitles) {
     if (!tab) return;
+    const std::string clean_mode =
+        (mode == "voice" || mode == "both") ? mode : "subtitles";
+    const std::string clean_gender =
+        (voice_gender == "female") ? "female" : "male";
+    const double clean_vvol = std::clamp(voice_vol, 0.0, 1.5);
+    const double clean_dvol = std::clamp(duck_vol, 0.0, 1.0);
+
+    // If service is already running on this tab and reachable, hot-switch mode/config!
+    if (is_running() && active_tab_ == tab && port_ > 0) {
+      const bool old_subs = (mode_ == "subtitles" || mode_ == "both");
+      const bool new_subs = (clean_mode == "subtitles" || clean_mode == "both");
+      mode_ = clean_mode;
+      voice_gender_ = clean_gender;
+      base::DictValue cfg;
+      cfg.Set("mode", mode_);
+      cfg.Set("voiceGender", voice_gender_);
+      cfg.Set("voiceVol", clean_vvol);
+      cfg.Set("duckVol", clean_dvol);
+      cfg.Set("useSystemDuck", use_system_duck);
+      cfg.Set("allowDownload", allow_download);
+      PostLocalJson("/config", std::move(cfg));
+      if (old_subs && !new_subs) {
+        RunOnTab(tab, "stop", base::DictValue(), base::DoNothing());
+      } else if (new_subs) {
+        PushCurrentToActiveTab();
+      }
+      callbacks_.Notify();
+      return;
+    }
+
     const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
     StopInternal(false);
     active_tab_ = tab;
     pinned_to_dock_ = is_dock;
+    mode_ = clean_mode;
+    voice_gender_ = clean_gender;
+    voice_path_ = "idle";
+    voice_speaking_ = false;
     state_ = "starting";
     download_pct_ = 0;
-    status_text_ = ru ? u"Запуск KR Live Translate…" : u"Starting KR Live Translate…";
+    status_text_ = (mode_ == "subtitles")
+        ? (ru ? u"Запуск локальных субтитров…" : u"Starting local captions…")
+        : (ru ? u"Запуск локальной озвучки…" : u"Starting local voiceover…");
     error_text_.clear();
     last_payload_ = base::DictValue();
     last_payload_.Set("state", state_);
+    last_payload_.Set("mode", mode_);
     last_payload_.Set("statusText", base::UTF16ToUTF8(status_text_));
     last_payload_.Set("downloadPct", 0);
     callbacks_.Notify();
-    PushCurrentToActiveTab();
+    if (mode_ != "voice") PushCurrentToActiveTab();
 
-    // Generate per-session random auth token
     uint8_t rnd[16];
     base::RandBytes(rnd);
     token_ = base::HexEncode(rnd);
@@ -124,7 +244,9 @@ class KrLiveTranslateHost final {
 
     base::ThreadPool::PostTaskAndReplyWithResult(
         FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
-        base::BindOnce([](std::string tok, uint32_t ppid, int thr, bool is_ru) -> LaunchResult {
+        base::BindOnce([](std::string tok, uint32_t ppid, int thr, bool is_ru,
+                          std::string m, std::string vg, double vv, double dv,
+                          bool sduck, bool allow_dl, bool has_subs) -> LaunchResult {
           LaunchResult res;
           base::FilePath exe_dir;
           base::PathService::Get(base::DIR_EXE, &exe_dir);
@@ -133,7 +255,6 @@ class KrLiveTranslateHost final {
           res.port_file = temp_dir.AppendASCII("kr_live_translate_" + tok.substr(0, 12) + ".json");
           base::DeleteFile(res.port_file);
 
-          // Resolve local runtime (packaged LiveTranslate or local user/dev installation)
           base::FilePath exe_path;
           base::FilePath work_dir;
           bool is_standalone_exe = false;
@@ -175,8 +296,7 @@ class KrLiveTranslateHost final {
             }
           }
 
-          // On clean user machines without Python, run one-time on-demand embeddable runtime setup
-          if (exe_path.empty() && !local_app.empty()) {
+          if (exe_path.empty() && !local_app.empty() && allow_dl) {
             base::FilePath setup_ps1 = exe_dir.AppendASCII("LiveTranslate").AppendASCII("setup_runtime.ps1");
             if (base::PathExists(setup_ps1)) {
               base::FilePath target_py_dir = base::FilePath::FromUTF8Unsafe(local_app)
@@ -207,8 +327,8 @@ class KrLiveTranslateHost final {
 
           if (exe_path.empty()) {
             res.error = is_ru
-                ? "Не удалось подготовить локальный движок KR Live Translate (нужен интернет при первом запуске)."
-                : "Failed to prepare KR Live Translate runtime (internet required on first launch).";
+                ? "Не удалось подготовить локальный движок KR Translate (нужен интернет при первом запуске)."
+                : "Failed to prepare KR Translate local runtime (internet required on first launch).";
             return res;
           }
 
@@ -229,14 +349,27 @@ class KrLiveTranslateHost final {
           cmd.AppendArg("en");
           cmd.AppendArg("--threads");
           cmd.AppendArg(base::NumberToString(thr));
+          cmd.AppendArg("--mode");
+          cmd.AppendArg(m);
+          cmd.AppendArg("--voice-gender");
+          cmd.AppendArg(vg);
+          cmd.AppendArg("--voice-vol");
+          cmd.AppendArg(base::NumberToString(vv));
+          cmd.AppendArg("--duck-vol");
+          cmd.AppendArg(base::NumberToString(dv));
+          if (sduck) cmd.AppendArg("--system-duck");
+          if (!allow_dl) cmd.AppendArg("--no-download");
+          if (has_subs) cmd.AppendArg("--has-subtitles");
           cmd.AppendArg("--autostart");
 
           base::LaunchOptions opts;
           opts.start_hidden = true;
-          opts.current_directory = work_dir;
           base::FilePath pkg_lt = exe_dir.AppendASCII("LiveTranslate");
           if (base::PathExists(pkg_lt.AppendASCII("krlive"))) {
+            opts.current_directory = pkg_lt;
             opts.environment[FILE_PATH_LITERAL("PYTHONPATH")] = pkg_lt.value();
+          } else {
+            opts.current_directory = work_dir;
           }
           if (base::PathExists(pkg_lt.AppendASCII("bin").AppendASCII("tinyasr.dll"))) {
             opts.environment[FILE_PATH_LITERAL("KR_LIVE_BIN_DIR")] =
@@ -245,12 +378,11 @@ class KrLiveTranslateHost final {
 
           res.proc = base::LaunchProcess(cmd, opts);
           if (!res.proc.IsValid()) {
-            res.error = is_ru ? "Не удалось запустить локальный сервис субтитров."
-                              : "Failed to launch local subtitles service.";
+            res.error = is_ru ? "Не удалось запустить локальный сервис перевода."
+                              : "Failed to launch local translation service.";
             return res;
           }
 
-          // Wait up to 8s for service to bind localhost port and write port_file
           for (int i = 0; i < 80; ++i) {
             std::string raw;
             if (base::ReadFileToString(res.port_file, &raw) && !raw.empty()) {
@@ -264,17 +396,18 @@ class KrLiveTranslateHost final {
               }
             }
             if (!res.proc.IsRunning()) {
-              res.error = is_ru ? "Сервис KR Live Translate завершился при запуске."
-                                : "KR Live Translate service exited during startup.";
+              res.error = is_ru ? "Локальный сервис KR Translate завершился при запуске."
+                                : "KR Translate local service exited during startup.";
               return res;
             }
             base::PlatformThread::Sleep(base::Milliseconds(100));
           }
-          res.error = is_ru ? "Таймаут запуска сервиса KR Live Translate."
-                            : "KR Live Translate service startup timed out.";
+          res.error = is_ru ? "Таймаут запуска сервиса KR Translate."
+                            : "KR Translate service startup timed out.";
           res.proc.Terminate(0, false);
           return res;
-        }, token, parent_pid, threads, ru),
+        }, token, parent_pid, threads, ru, mode_, voice_gender_,
+           clean_vvol, clean_dvol, use_system_duck, allow_download, has_subtitles),
         base::BindOnce([](uint64_t gen, LaunchResult res) {
           auto* self = KrLiveTranslateHost::GetInstance();
           if (gen != self->generation_) {
@@ -293,13 +426,53 @@ class KrLiveTranslateHost final {
             self->last_payload_.Set("state", "error");
             self->last_payload_.Set("error", res.error);
             self->callbacks_.Notify();
-            self->PushCurrentToActiveTab();
+            if (self->mode_ != "voice") self->PushCurrentToActiveTab();
             return;
           }
           self->proc_ = std::move(res.proc);
           self->port_ = res.port;
+          if (self->pending_sub_load_) {
+            self->PostLocalJson("/subtitles/load", std::move(*self->pending_sub_load_));
+            self->pending_sub_load_.reset();
+          }
           self->StartPolling();
         }, launch_gen));
+  }
+
+  void UpdateLocalConfig(base::DictValue cfg) {
+    if (const auto* g = cfg.FindString("voiceGender")) {
+      voice_gender_ = (*g == "female") ? "female" : "male";
+    }
+    if (port_ > 0 && is_running()) {
+      PostLocalJson("/config", std::move(cfg));
+    }
+  }
+
+  void PushSubtitlesLoad(base::DictValue payload) {
+    if (port_ > 0 && is_running()) {
+      PostLocalJson("/subtitles/load", std::move(payload));
+    } else if (is_running()) {
+      pending_sub_load_ = std::move(payload);
+    }
+  }
+
+  void PushSubtitlesClear() {
+    pending_sub_load_.reset();
+    if (port_ > 0 && is_running()) {
+      PostLocalJson("/subtitles/clear", base::DictValue());
+    }
+  }
+
+  void PushSubtitlesTick(base::DictValue payload) {
+    if (port_ > 0 && is_running() && voice_engine_active()) {
+      PostLocalJson("/subtitles/tick", std::move(payload));
+    }
+  }
+
+  void FlushLocalVoice() {
+    if (port_ > 0 && is_running() && voice_engine_active()) {
+      PostLocalJson("/voice/flush", base::DictValue());
+    }
   }
 
   void Stop(content::WebContents* tab = nullptr) {
@@ -345,7 +518,33 @@ class KrLiveTranslateHost final {
     out.Set("posY", get_dbl("posY", 86.0, 8.0, 92.0));
     out.Set("autoHideSec", get_int("autoHideSec", 8, 0, 60));
     out.Set("threads", get_int("threads", 4, 1, 8));
+    std::string eng = get_str("voiceEngine", "auto");
+    if (eng != "auto" && eng != "cloud" && eng != "local") eng = "auto";
+    out.Set("voiceEngine", eng);
+    std::string gen = get_str("voiceGender", "male");
+    if (gen != "male" && gen != "female") gen = "male";
+    out.Set("voiceGender", gen);
+    out.Set("voiceVol", get_int("voiceVol", 100, 0, 150));
+    out.Set("duckVol", get_int("duckVol", 15, 0, 100));
     return out;
+  }
+
+  static void MergePrefsDict(PrefService* p, const base::DictValue& patch) {
+    if (!p || !p->FindPreference("kr.video_translate") ||
+        !p->FindPreference("kr.video_translate")->IsUserModifiable())
+      return;
+    base::DictValue merged = ReadPrefsDict(p);
+    if (const auto* eng = patch.FindString("voiceEngine");
+        eng && (*eng == "auto" || *eng == "cloud" || *eng == "local"))
+      merged.Set("voiceEngine", *eng);
+    if (const auto* gen = patch.FindString("voiceGender");
+        gen && (*gen == "male" || *gen == "female"))
+      merged.Set("voiceGender", *gen);
+    if (auto vv = patch.FindInt("voiceVol"))
+      merged.Set("voiceVol", std::clamp(*vv, 0, 150));
+    if (auto dv = patch.FindInt("duckVol"))
+      merged.Set("duckVol", std::clamp(*dv, 0, 100));
+    p->SetDict("kr.video_translate", std::move(merged));
   }
 
  private:
@@ -361,6 +560,49 @@ class KrLiveTranslateHost final {
     if (!tab) return nullptr;
     auto* profile = Profile::FromBrowserContext(tab->GetBrowserContext());
     return profile && !profile->IsOffTheRecord() ? profile->GetPrefs() : nullptr;
+  }
+
+  void PostLocalJson(const std::string& path, base::DictValue body) {
+    if (port_ <= 0 || !active_tab_) return;
+    auto* profile = Profile::FromBrowserContext(active_tab_->GetBrowserContext());
+    if (!profile) return;
+    auto json = base::WriteJson(body);
+    if (!json) return;
+    auto req = std::make_unique<network::ResourceRequest>();
+    req->url = GURL("http://127.0.0.1:" + base::NumberToString(port_) + path);
+    req->method = "POST";
+    req->credentials_mode = network::mojom::CredentialsMode::kOmit;
+    req->load_flags = net::LOAD_DISABLE_CACHE;
+    req->headers.SetHeader("X-KR-Token", token_);
+    static constexpr net::NetworkTrafficAnnotationTag traffic =
+        net::DefineNetworkTrafficAnnotation("kr_live_translate_cmd", R"(
+          semantics {
+            sender: "KRbrowser Live Translate"
+            description: "Sends local control or subtitle sync updates to localhost KR Translate service."
+            trigger: "User operates KR Translate."
+            data: "Session auth token and local playback state or subtitle text."
+            destination: LOCAL
+          }
+          policy {
+            cookies_allowed: NO
+            setting: "Controlled by KR Translate toolbar button."
+            policy_exception_justification: "Localhost IPC only."
+          })");
+    auto loader = network::SimpleURLLoader::Create(std::move(req), traffic);
+    loader->AttachStringForUpload(*json, "application/json");
+    loader->SetTimeoutDuration(base::Seconds(4));
+    auto* raw_ptr = loader.get();
+    cmd_loaders_.push_back(std::move(loader));
+    // Cap concurrent fire-and-forget loaders to avoid buildup
+    if (cmd_loaders_.size() > 8) cmd_loaders_.erase(cmd_loaders_.begin());
+    auto factory = profile->GetDefaultStoragePartition()->GetURLLoaderFactoryForBrowserProcess();
+    raw_ptr->DownloadToString(
+        factory.get(),
+        base::BindOnce([](network::SimpleURLLoader* ptr, std::optional<std::string>) {
+          auto* self = KrLiveTranslateHost::GetInstance();
+          std::erase_if(self->cmd_loaders_, [ptr](const auto& u) { return u.get() == ptr; });
+        }, raw_ptr),
+        65536);
   }
 
   static void RunOnTab(content::WebContents* tab,
@@ -387,11 +629,12 @@ class KrLiveTranslateHost final {
     ++generation_;
     poll_timer_.Stop();
     poll_loader_.reset();
+    cmd_loaders_.clear();
+    pending_sub_load_.reset();
     if (active_tab_) {
       RunOnTab(active_tab_, "stop", base::DictValue(), base::DoNothing());
     }
 
-    // Send graceful HTTP POST /stop?exit=1 so models unload cleanly
     if (port_ > 0 && active_tab_) {
       auto* profile = Profile::FromBrowserContext(active_tab_->GetBrowserContext());
       if (profile) {
@@ -404,14 +647,14 @@ class KrLiveTranslateHost final {
             net::DefineNetworkTrafficAnnotation("kr_live_translate_stop", R"(
               semantics {
                 sender: "KRbrowser Live Translate"
-                description: "Stops the local localhost subtitle service and unloads local models."
-                trigger: "User stops KR Live Translate."
+                description: "Stops the local localhost translation service and unloads local models."
+                trigger: "User stops KR Translate."
                 data: "Session auth token only."
                 destination: LOCAL
               }
               policy {
                 cookies_allowed: NO
-                setting: "Controlled by KR Live Translate toolbar button."
+                setting: "Controlled by KR Translate toolbar button."
                 policy_exception_justification: "Localhost IPC only."
               })");
         stop_loader_ = network::SimpleURLLoader::Create(std::move(req), traffic);
@@ -422,7 +665,6 @@ class KrLiveTranslateHost final {
       }
     }
 
-    // Guarantee zero leftover background processes after graceful window
     if (proc_.IsValid()) {
       base::Process old_proc = std::move(proc_);
       base::FilePath old_pf = port_file_;
@@ -445,6 +687,9 @@ class KrLiveTranslateHost final {
     port_file_.clear();
     token_.clear();
     pinned_to_dock_ = false;
+    mode_ = "subtitles";
+    voice_path_ = "idle";
+    voice_speaking_ = false;
     state_ = "off";
     download_pct_ = 0;
     status_text_.clear();
@@ -453,7 +698,7 @@ class KrLiveTranslateHost final {
   }
 
   void StartPolling() {
-    poll_timer_.Start(FROM_HERE, base::Milliseconds(220),
+    poll_timer_.Start(FROM_HERE, base::Milliseconds(200),
                       base::BindRepeating(&KrLiveTranslateHost::PollOnce, base::Unretained(this)));
     PollOnce();
   }
@@ -472,14 +717,14 @@ class KrLiveTranslateHost final {
         net::DefineNetworkTrafficAnnotation("kr_live_translate_poll", R"(
           semantics {
             sender: "KRbrowser Live Translate"
-            description: "Polls local localhost subtitle service for live translated captions."
-            trigger: "KR Live Translate is active."
+            description: "Polls local localhost translation service for live captions and voiceover status."
+            trigger: "KR Translate is active."
             data: "Session auth token only."
             destination: LOCAL
           }
           policy {
             cookies_allowed: NO
-            setting: "Controlled by KR Live Translate toolbar button."
+            setting: "Controlled by KR Translate toolbar button."
             policy_exception_justification: "Localhost IPC only."
           })");
     poll_loader_ = network::SimpleURLLoader::Create(std::move(req), traffic);
@@ -499,13 +744,13 @@ class KrLiveTranslateHost final {
       if (proc_.IsValid() && !proc_.IsRunning()) {
         const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
         state_ = "error";
-        error_text_ = ru ? "Локальный сервис субтитров остановился." : "Local subtitles service stopped.";
+        error_text_ = ru ? "Локальный сервис перевода остановился." : "Local translation service stopped.";
         status_text_ = base::UTF8ToUTF16(error_text_);
         last_payload_.Set("state", "error");
         last_payload_.Set("error", error_text_);
         poll_timer_.Stop();
         callbacks_.Notify();
-        PushCurrentToActiveTab();
+        if (mode_ != "voice") PushCurrentToActiveTab();
       }
       return;
     }
@@ -515,18 +760,25 @@ class KrLiveTranslateHost final {
     const std::string new_state = d.FindString("state") ? *d.FindString("state") : state_;
     const int new_pct = d.FindInt("downloadPct").value_or(0);
     const std::string new_st = d.FindString("statusText") ? *d.FindString("statusText") : "";
-    const bool changed = (new_state != state_) || (new_pct != download_pct_);
+    const bool new_speaking = d.FindBool("speaking").value_or(false);
+    const std::string new_vpath = d.FindString("voicePath") ? *d.FindString("voicePath") : voice_path_;
+    const bool changed = (new_state != state_) || (new_pct != download_pct_) ||
+                         (new_speaking != voice_speaking_) || (new_vpath != voice_path_);
     state_ = new_state;
     download_pct_ = new_pct;
+    voice_speaking_ = new_speaking;
+    voice_path_ = new_vpath;
     status_text_ = base::UTF8ToUTF16(new_st);
     if (const auto* err = d.FindString("error")) error_text_ = *err;
     last_payload_ = d.Clone();
     if (changed) callbacks_.Notify();
-    PushCurrentToActiveTab();
+    if (mode_ != "voice") {
+      PushCurrentToActiveTab();
+    }
   }
 
   void PushCurrentToActiveTab() {
-    if (!active_tab_) return;
+    if (!active_tab_ || mode_ == "voice") return;
     base::DictValue msg = last_payload_.Clone();
     msg.Set("ru", base::i18n::GetConfiguredLocale().starts_with("ru"));
     msg.Set("prefs", ReadPrefsDict(PrefsForTab(active_tab_)));
@@ -563,14 +815,20 @@ class KrLiveTranslateHost final {
   int port_ = 0;
   std::string token_;
   uint64_t generation_ = 0;
+  std::string mode_ = "subtitles";
+  std::string voice_gender_ = "male";
+  std::string voice_path_ = "idle";
+  bool voice_speaking_ = false;
   std::string state_ = "off";
   int download_pct_ = 0;
   std::u16string status_text_;
   std::string error_text_;
   base::DictValue last_payload_;
+  std::optional<base::DictValue> pending_sub_load_;
   base::RepeatingTimer poll_timer_;
   std::unique_ptr<network::SimpleURLLoader> poll_loader_;
   std::unique_ptr<network::SimpleURLLoader> stop_loader_;
+  std::vector<std::unique_ptr<network::SimpleURLLoader>> cmd_loaders_;
 };
 
 class KrVideoTranslate final : public content::WebContentsObserver,
@@ -602,6 +860,15 @@ class KrVideoTranslate final : public content::WebContentsObserver,
     auto* h = KrLiveTranslateHost::GetInstance();
     return h->is_running() && h->active_tab() == web_contents();
   }
+  bool local_voice_on_this_tab() const {
+    auto* h = KrLiveTranslateHost::GetInstance();
+    return h->voice_engine_active() && h->active_tab() == web_contents();
+  }
+  bool local_subs_on_this_tab() const {
+    auto* h = KrLiveTranslateHost::GetInstance();
+    return h->is_running() && h->active_tab() == web_contents() &&
+           (h->mode() == "subtitles" || h->mode() == "both");
+  }
   std::string tab_state() const {
     auto* h = KrLiveTranslateHost::GetInstance();
     return h->active_tab() == web_contents() ? h->state() : std::string("off");
@@ -630,11 +897,16 @@ class KrVideoTranslate final : public content::WebContentsObserver,
 
   void PrimaryPageChanged(content::Page&) override {
     ResetVoice();
-    callbacks_.Notify();
     auto* h = KrLiveTranslateHost::GetInstance();
-    if (h->is_running() && h->active_tab() == web_contents() && can_translate_page()) {
-      h->SetActiveTab(web_contents(), is_dock_, /*force=*/true);
+    if (h->active_tab() == web_contents()) {
+      if (h->voice_engine_active()) {
+        // Navigating to a new page/video cleanly stops local voiceover so user isn't surprised
+        h->Stop(web_contents());
+      } else if (h->is_running() && can_translate_page()) {
+        h->SetActiveTab(web_contents(), is_dock_, /*force=*/true);
+      }
     }
+    callbacks_.Notify();
   }
 
   void WebContentsDestroyed() override {

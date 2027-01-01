@@ -1,4 +1,25 @@
-﻿# KRbrowser 4.5.1 · KR Translate в KR Dock и фикс Media Hunter в чатах · Актуальный релиз на `main` (1 января 2027)
+﻿# KRbrowser 4.6.0 · KR Translate Local Neural Voiceover (GigaEdge TTS), KR Dock Link Routing & Support · Актуальный релиз на `main` (1 января 2027)
+
+- **KR Translate — локальная нейросетевая озвучка GigaEdge TTS (`native/live_translate/krlive/`, `native/vot.h`, `native/kr_voice.inc`, `native/kr_voice.js`, `native/vot.cjs`, `native/control_center.js`, `native/package.ps1`):**
+  - Встроен единственный локальный движок русской нейросетевой озвучки **GigaEdge TTS** (Apache-2.0) через компактный нативный рантайм `audio.cpp` (MIT, `~58 МБ` загрузка по требованию) с полным сохранением облачной озвучки Яндекса (`work/kr-voice/config.json`, вне Git) и 100% локальных субтитров (`TinyASR AVX2 + Silero VAD + OPUS-MT INT8`).
+  - Нулевые технические настройки в UI: только **Авто / Облако / На устройстве** + голос **Мужской / Женский** (`voice_2` / `voice_1`, горячее переключение без перезапуска). Автоопределение железа через `audiocpp_server.exe --list-devices --json` (`Vulkan + GigaEdge F16` при ≥1 ГБ свободной VRAM, иначе `CPU AVX2 + GigaEdge F32`, с тихим рантайм-откатом Vulkan→CPU).
+  - Снята зависимость от списка сайтов Яндекса: кнопка и меню KR Translate работают на **любых сайтах, локальных видео `file://`, прямых эфирах, встроенных плеерах, в Split View и KR Dock**.
+  - Автоматический **Путь A** (готовые субтитры `textTracks` / `<track>` WebVTT / YouTube `captionTracks` с предсинтезом `lookahead=2`, без запуска ASR, и без OPUS-MT для RU) ↔ **Путь B** (ProcessLoopback → Silero VAD → TinyASR → OPUS-MT → потоковый SSE GigaEdge TTS с TTFA ~55–80 мс и плавным ducking).
+  - Строгая защита согласия (никакой загрузки без явного клика, в `Авто` — переключение на установленные модели либо предложение скачать `~240 МБ`; явный выбор `Облако` / `На устройстве` сохраняется в `kr.video_translate` и строго соблюдается) и `0` остаточных процессов `krlive`/`audiocpp_server` после остановки.
+- **Объединение ветки Codex `feat/support-dock-links` (коммит `b7f070a`) + проверка всех замечаний:**
+  - Опциональная автоматическая маршрутизация ссылок в KR Dock (Active / Eco / Unload / скрытая панель, защита OAuth/download/Ctrl/middle/`_blank`/форм/iframe/редиректов).
+  - Добровольные ссылки поддержки KRStudio (DonationAlerts) и группы VK в нативном меню KR, разделе «О KRbrowser» и VPN popup (RU/EN).
+  - Подтверждено точное сохранение пропорции Split View `30/70` после перезапуска (`1190×211 / 1190×506` в `native/split-test.cjs`).
+- **Скриншоты и документация:** обновлены `docs/screenshots/08-control-center.png`, `docs/screenshots/16-kr-translate-menu.png`, `README.md`, `CHANGELOG.md`, `THIRD_PARTY_NOTICES.md`, `native/TRANSLATION.md`, `native/preview.txt`, `TESTS.md`, `PROGRESS.md`.
+- **Проверки и артефакты `v4.6.0` (`Latest`):**
+  - Пройдены все 15/15 живых тестов на `out/KR/chrome.exe` (`voice-links-test.cjs` 74/74, `smoke.cjs`, `local-voice-test.cjs` 5/5, `voice-test.cjs --both` и `--embed`, `live-translate-test.cjs` 10/10, `support-dock-test.cjs --native`, `--en --ui`, `--services`, `split-test.cjs`, `split-fullscreen-test.cjs`, `dock-integration-test.cjs` 5/5, `liquid-test.cjs`, `notes-storage-test.cjs` 4/4), плюс упакованный `smoke.cjs`, `upgrade-test.cjs` (`4.5.1 → 4.6.0`), `assemble.cjs --test` (`161` файл, `0` расхождений), MSI audit (`303` файла) и `verify-versions.ps1` (`VERSION=4.6.0`, `ECDSA=PASS`).
+  - `dist/KRbrowser-Setup-4.6.0-x64.exe` (`272.2 MiB`, `FileVersion 4.6.0.0`, `SHA-256: 0E29AC3ED72E2B1945B31ACA22485451BB7DDF666A37D2E82D49667D17D1C825`)
+  - `dist/KRbrowser-Portable-4.6.0-x64.zip` (`328.4 MiB`, `KRbrowser.exe 4.6.0.0`, `SHA-256: FF18A5D750DFA5FB2D7241BE0264AAF3A823B23663AE26D831CE9CA6D1A2898E`)
+  - `dist/SHA256.txt` и `dist/update-manifest.json` (`KRUPDATE1=true`, `KRSETUP1=true`, `VERSION_PARITY_OK`).
+
+---
+
+# KRbrowser 4.5.1 · KR Translate в KR Dock и фикс Media Hunter в чатах · Предыдущий релиз на `main` (1 января 2027)
 
 - **KR Translate в боковой панели KR Dock (`native/kr_dock.inc`, `native/kr_dock_layout.h`, `native/dock.cjs`, `native/vot.h`, `native/vot.cjs`, `native/kr_voice.inc`, `native/vot_page.js`):**
   - В шапке открытого приложения KR Dock добавлена компактная кнопка волны KR Translate (левая половина — локальные субтитры / стоп, правая — меню **«Субтитры / Озвучка / Вместе»**).

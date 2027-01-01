@@ -17,7 +17,7 @@ const ROOT = path.resolve(__dirname, '..');
 const CHROME = path.join(ROOT, 'native', 'src', 'out', 'KR', 'chrome.exe');
 
 async function main() {
-  const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'kr-split-fs-'));
+  const prof = fs.mkdtempSync(path.join(ROOT, 'work', 'panel-'));
   const hits = { left: 0, right: 0 };
   const srv = http.createServer((req, res) => {
     if (req.url === '/left') hits.left++;
@@ -41,8 +41,10 @@ async function main() {
   const ctx = await chromium.launchPersistentContext(prof, {
     executablePath: CHROME,
     headless: false,
+    chromiumSandbox: true,
+    ignoreDefaultArgs: true,
     viewport: null,
-    args: ['--no-first-run', '--window-position=80,60', '--window-size=1280,820'],
+    args: ['--user-data-dir=' + prof, '--remote-debugging-pipe', '--no-first-run', '--no-default-browser-check', '--lang=ru', '--force-renderer-accessibility', '--window-position=80,60', '--window-size=1280,820'],
     env: {
       ...process.env,
       GOOGLE_API_KEY: 'no',
@@ -56,48 +58,27 @@ async function main() {
     await p1.goto(base + '/left', { waitUntil: 'domcontentloaded' });
     const p2 = await ctx.newPage();
     await p2.goto(base + '/right', { waitUntil: 'domcontentloaded' });
-    await p2.bringToFront();
-    await p2.waitForTimeout(500);
+    await p1.bringToFront();
+    await p1.locator('h1').click();
+    await p1.waitForTimeout(300);
 
-    // Pair the two tabs into Split View via native KR menu button (scoped to THIS test window only)
-    const ps = `
-      Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-      Add-Type -Namespace Win32 -Name Native -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);'
-      $root = [System.Windows.Automation.AutomationElement]::RootElement
-      $wins = $root.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)
-      $win = $null
-      foreach ($w in $wins) {
-        if ($w.Current.Name -like "*KR_SPLIT_TEST_*") { $win = $w; break }
-      }
-      if (-not $win) { exit 2 }
-      [void][Win32.Native]::SetForegroundWindow([IntPtr]$win.Current.NativeWindowHandle)
-      Start-Sleep -Milliseconds 150
-      $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, "KR")
-      $btn = $win.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
-      if ($btn) {
-        $btn.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-      }
-      Start-Sleep -Milliseconds 500
-      $all = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
-      foreach ($e in $all) {
-        $n = $e.Current.Name
-        if ($n -like "*В паре с предыдущей*" -or $n -like "*Pair with previous*") {
-          $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-          Write-Output "PAIRED"
-          break
-        }
-      }
-    `;
-    const pairOut = cp.execFileSync('powershell.exe', ['-NoProfile', '-Command', ps], { encoding: 'utf8' }).trim();
-    assert.equal(pairOut, 'PAIRED', 'Failed to enter Split View via KR menu');
-    await p2.waitForTimeout(700);
-
-    const beforeLeft = await p1.evaluate(() => ({ w: window.innerWidth, loaded: window.__loaded }));
-    const beforeRight = await p2.evaluate(() => ({ w: window.innerWidth, loaded: window.__loaded }));
+    // Pair the two tabs into Split View via native KR menu button using battle-tested panel-uia.ps1
+    cp.execFileSync('powershell.exe', [
+      '-NoProfile', '-NonInteractive', '-File', path.join(ROOT, 'native', 'panel-uia.ps1'),
+      '-Action', 'split', '-Profile', prof, '-Marker', 'KR_SPLIT_TEST_left', '-Adjust', 'join'
+    ], { encoding: 'utf8', env: { ...process.env, KR_CHROME: CHROME }, windowsHide: true });
+    let beforeLeft, beforeRight;
+    for (let i = 0; i < 20; i++) {
+      await p2.waitForTimeout(200);
+      beforeLeft = await p1.evaluate(() => ({ w: window.innerWidth, loaded: window.__loaded }));
+      beforeRight = await p2.evaluate(() => ({ w: window.innerWidth, loaded: window.__loaded }));
+      if (beforeLeft.w > 400 && beforeLeft.w < 750 && beforeRight.w > 400 && beforeRight.w < 750) break;
+    }
     assert.ok(beforeLeft.w > 400 && beforeLeft.w < 750, `Expected left split pane width ~585, got ${beforeLeft.w}`);
     assert.ok(beforeRight.w > 400 && beforeRight.w < 750, `Expected right split pane width ~585, got ${beforeRight.w}`);
 
     // 1. Fullscreen on RIGHT split pane stays inside RIGHT pane while LEFT stays visible
+    await p2.bringToFront();
     await p2.locator('#fs').click();
     await p2.waitForTimeout(700);
     const fsRight = await p2.evaluate(() => {
@@ -138,7 +119,7 @@ async function main() {
       `]);
     };
 
-    // 2. Exit RIGHT fullscreen via real Windows Esc key (focus test window first)
+    // 2. Exit RIGHT fullscreen via real Windows Esc key
     await p2.bringToFront();
     await p2.waitForTimeout(150);
     sendEscToTestWindow();
@@ -154,6 +135,7 @@ async function main() {
     assert.equal(afterEscRight.loaded, beforeRight.loaded);
 
     // 3. Enter fullscreen on LEFT split pane directly in 1 click
+    await p1.bringToFront();
     await p1.locator('#fs').click();
     await p1.waitForTimeout(700);
     const fsLeft = await p1.evaluate(() => {
@@ -177,7 +159,7 @@ async function main() {
     assert.equal(fsLeft.loaded, beforeLeft.loaded, 'Left pane must not reload');
     assert.equal(rightWhileLeftFs.vis, 'visible', 'Right split pane must stay visible');
 
-    // 4. Exit LEFT fullscreen via real Windows Esc key (focus test window first)
+    // 4. Exit LEFT fullscreen via real Windows Esc key
     await p1.bringToFront();
     await p1.waitForTimeout(150);
     sendEscToTestWindow();

@@ -1,6 +1,6 @@
-  bool voice_active() const { return voice_active_; }
+  bool voice_active() const { return voice_active_ || local_voice_on_this_tab(); }
   void ShowTranslateMenu(bool stop) {
-    if (!voice_active_ && !voice_tick_.IsRunning()) {
+    if (!voice_active_ && !local_voice_on_this_tab() && !voice_tick_.IsRunning()) {
       auto* tab=web_contents();
       auto* target=tab->GetPrimaryMainFrame();
       auto* focused=tab->GetFocusedFrame();
@@ -18,6 +18,9 @@
         }
       }
       voice_document_=target->GetWeakDocumentPtr();
+    }
+    if (stop && local_voice_on_this_tab()) {
+      StopTranslation();
     }
     Dispatch(stop?"halt":"menu",base::DictValue());
   }
@@ -38,9 +41,26 @@
       return;
     }
     auto* p=Profile::FromBrowserContext(web_contents()->GetBrowserContext());
-    payload.Set("local",active_on_this_tab());
+    auto* h=KrLiveTranslateHost::GetInstance();
+    const bool this_tab=(h->active_tab()==web_contents());
+    payload.Set("local",local_subs_on_this_tab());
+    payload.Set("localVoice",local_voice_on_this_tab());
+    payload.Set("localState",this_tab?h->state():std::string("off"));
+    payload.Set("localStatus",this_tab?base::UTF16ToUTF8(h->status_text()):std::string());
+    payload.Set("localPct",this_tab?h->download_pct():0);
+    payload.Set("localSpeaking",this_tab && h->voice_speaking());
+    payload.Set("localPath",this_tab?h->voice_path():std::string());
+    payload.Set("voiceModelsReady",KrLiveTranslateHost::AreLocalVoiceModelsReady());
     payload.Set("cloud",p && !p->IsOffTheRecord() && !KrVoiceTransport::kClient.empty());
     payload.Set("ru",base::i18n::GetConfiguredLocale().starts_with("ru"));
+    auto prefs = KrLiveTranslateHost::ReadPrefsDict(
+        p && !p->IsOffTheRecord() ? p->GetPrefs() : nullptr);
+    base::DictValue vp;
+    if (const auto* s = prefs.FindString("voiceEngine")) vp.Set("voiceEngine", *s);
+    if (const auto* s = prefs.FindString("voiceGender")) vp.Set("voiceGender", *s);
+    if (auto v = prefs.FindInt("voiceVol")) vp.Set("voiceVol", *v);
+    if (auto v = prefs.FindInt("duckVol")) vp.Set("duckVol", *v);
+    payload.Set("voicePrefs", std::move(vp));
     KrLiveTranslateHost::RunOnTab(web_contents(),action,std::move(payload),
       base::BindOnce(&KrVideoTranslate::Feedback,weak_voice_.GetWeakPtr()),target);
   }
@@ -52,7 +72,54 @@
       callbacks_.Notify();
       return;
     }
-    if(auto local=d->FindBool("local");local && *local!=active_on_this_tab()) Toggle();
+    auto* p=Profile::FromBrowserContext(web_contents()->GetBrowserContext());
+    auto* h=KrLiveTranslateHost::GetInstance();
+    if(const auto* sp=d->FindDict("savePrefs"); sp && p && !p->IsOffTheRecord()) {
+      KrLiveTranslateHost::MergePrefsDict(p->GetPrefs(), *sp);
+    }
+    if(d->FindBool("localStop").value_or(false)) {
+      StopTranslation();
+    } else if(const auto* ls=d->FindDict("localStart")) {
+      const std::string mode = ls->FindString("mode") ? *ls->FindString("mode") : "voice";
+      const std::string gender = ls->FindString("voiceGender") ? *ls->FindString("voiceGender") : "male";
+      const double vvol = ls->FindDouble("voiceVol").value_or(1.0);
+      const double dvol = ls->FindDouble("duckVol").value_or(0.15);
+      const bool sduck = ls->FindBool("useSystemDuck").value_or(false);
+      const bool allow_dl = ls->FindBool("allowDownload").value_or(true);
+      const bool has_subs = ls->FindBool("hasSubtitles").value_or(false);
+      h->StartWithOptions(web_contents(), is_dock_, mode, gender, vvol, dvol, sduck, allow_dl, has_subs);
+    } else if(auto local=d->FindBool("local")) {
+      if (*local && !local_subs_on_this_tab()) {
+        if (local_voice_on_this_tab()) {
+          base::DictValue cfg; cfg.Set("mode", "both");
+          h->UpdateLocalConfig(std::move(cfg));
+        } else {
+          h->Start(web_contents(), is_dock_);
+        }
+      } else if (!*local && local_subs_on_this_tab()) {
+        if (local_voice_on_this_tab()) {
+          base::DictValue cfg; cfg.Set("mode", "voice");
+          h->UpdateLocalConfig(std::move(cfg));
+        } else {
+          StopTranslation();
+        }
+      }
+    }
+    if(const auto* lc=d->FindDict("localConfig")) {
+      h->UpdateLocalConfig(lc->Clone());
+    }
+    if(const auto* sl=d->FindDict("subLoad")) {
+      h->PushSubtitlesLoad(sl->Clone());
+    }
+    if(d->FindBool("subClear").value_or(false)) {
+      h->PushSubtitlesClear();
+    }
+    if(const auto* st=d->FindDict("subTick")) {
+      h->PushSubtitlesTick(st->Clone());
+    }
+    if(d->FindBool("voiceFlush").value_or(false)) {
+      h->FlushLocalVoice();
+    }
     if(d->FindBool("settings").value_or(false)) OpenOverlaySettings();
     if(d->FindBool("cancel").value_or(false)) {
       voice_.Cancel();
@@ -61,7 +128,6 @@
     }
     const auto* link=d->FindString("url");
     if(link && !KrVoiceTransport::kClient.empty()) {
-      auto* p=Profile::FromBrowserContext(web_contents()->GetBrowserContext());
       const GURL video(*link);
       const double duration=d->FindDouble("duration").value_or(0);
       const auto* lang=d->FindString("lang");
@@ -97,7 +163,8 @@
         base::BindOnce(&KrVideoTranslate::VoiceReady,weak_voice_.GetWeakPtr()));
     }
     if(d->FindBool("watch").value_or(false)) {
-      voice_tick_.Start(FROM_HERE, base::Milliseconds(d->FindBool("open").value_or(false)?140:650),
+      const bool fast = d->FindBool("open").value_or(false) || local_voice_on_this_tab();
+      voice_tick_.Start(FROM_HERE, base::Milliseconds(fast ? 180 : 650),
         base::BindOnce(&KrVideoTranslate::Watch,weak_voice_.GetWeakPtr()));
     } else {
       voice_tick_.Stop();

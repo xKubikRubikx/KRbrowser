@@ -665,3 +665,35 @@
 - **Релизные артефакты (`dist/`):**
   - `KRbrowser-Setup-4.5.1-x64.exe` (272.0 MiB, `FileVersion 4.5.1.0`, SHA-256 `3F8F34C4D1FF185F001857C199C424CF7AFDCECAB15838A8DA0F5E7D7CEC14BB`)
   - `KRbrowser-Portable-4.5.1-x64.zip` (328.3 MiB, `FileVersion 4.5.1.0`, SHA-256 `934828F91E4D6AACC7584486AAB74E812E6A87C4668F9E622E6CF43B62C07CF7`)
+
+
+# 4.6.0 — KR Translate Local Neural Voiceover (GigaEdge TTS), KR Dock Link Routing & Voluntary Support / Локальная нейросетевая озвучка (GigaEdge TTS), маршрутизация ссылок KR Dock и добровольная поддержка
+
+### English
+- **KR Translate — 100% Local Neural Russian Voiceover (`GigaEdge TTS`, `native/live_translate/krlive/`, `native/vot.h`, `native/kr_voice.inc`, `native/kr_voice.js`, `native/vot.cjs`, `native/control_center.js`):**
+  - Integrated **GigaEdge TTS** (Apache-2.0) via a slim native `audio.cpp` (MIT) runtime as KRbrowser's sole local neural voiceover engine, alongside existing **Yandex Cloud voiceover** and **100% local real-time subtitles (`TinyASR AVX2 + Silero VAD + OPUS-MT INT8`)**.
+  - **Zero Technical Settings UI:** Users simply pick **Auto / Cloud / On-Device** + **Male / Female** voice in the existing KR Translate menu (no model pickers, F16/F32 toggles, or Vulkan/CPU switches). KRbrowser auto-detects hardware (`Vulkan + GigaEdge F16` on compatible GPUs with ≥1 GB free VRAM, else `CPU AVX2 + GigaEdge F32`, with silent Vulkan→CPU runtime fallback).
+  - **Works on Any Site & Local Videos:** Removed dependency on the Yandex cloud site allowlist — KR Translate button and menu work on **any website, local `file://` videos, live streams, embedded players, Split View, and KR Dock** wherever media audio is present.
+  - **Automatic Path A ↔ Path B Pipeline:** Uses ready subtitles (`HTMLMediaElement.textTracks`, `<track>` WebVTT, YouTube same-origin `captionTracks`) with lookahead pre-synthesis (skipping TinyASR/Silero VAD, and skipping OPUS-MT for Russian subtitles) when available, and seamlessly falls back to real-time audio recognition (`ProcessLoopback → Silero VAD → TinyASR → OPUS-MT → streaming chunk-by-chunk GigaEdge TTS`, TTFA ~55–80 ms) with smooth audio ducking when subtitles are absent.
+  - **Strict Consent & Clean Shutdown:** Components download once on demand strictly after explicit user click (`~240 MB`); preferences (`voiceEngine`, `voiceGender`, `voiceVol`, `duckVol`) persist across restarts and are never overridden; stopping voiceover terminates all worker processes (`0` `krlive` / `0` `audiocpp_server`, `0 MB` VRAM) and restores original media volume.
+- **KR Dock Optional Automatic Link Routing (`native/kr_dock.inc`, `native/dock.cjs`, `native/kr_network.cc`, `native/control_center.js`):**
+  - Added an opt-in setting to automatically open matching links in their pinned KR Dock app (Telegram Web, VK, Gmail, ChatGPT, custom sites, etc.) across Active / Eco / Unload / Hidden states, while keeping OAuth popups, explicit downloads, `Ctrl`/middle-click, `target="_blank"`, forms, iframes, and cross-domain redirects safe.
+- **Voluntary Support & Community Links (`native/support.cjs`, `native/kr_network.cc`, `native/control_center.js`, `vpn/`):**
+  - Added discreet, purely voluntary **Support KRStudio (DonationAlerts)** and **VK Group** links to the native KR menu, Control Center About section, and VPN popup (with bilingual RU/EN localization and zero paywalls or nags).
+- **Verification & Stability Fixes:**
+  - Verified Split View `30/70` exact ratio persistence across restart (`native/split-test.cjs`), Split View in-pane fullscreen (`native/split-fullscreen-test.cjs`), native KR menu / VPN popup / KR Dock routing (`native/support-dock-test.cjs`), and added comprehensive local voice E2E suite `native/local-voice-test.cjs` (5/5 PASS).
+
+### Русский
+- **KR Translate — полностью локальная нейросетевая русская озвучка (`GigaEdge TTS`, `native/live_translate/krlive/`, `native/vot.h`, `native/kr_voice.inc`, `native/kr_voice.js`, `native/vot.cjs`, `native/control_center.js`):**
+  - Встроена **GigaEdge TTS** (Apache-2.0) на компактном нативном рантайме `audio.cpp` (MIT) как единственный локальный движок озвучки KRbrowser с полным сохранением **облачной озвучки Яндекса** и **локальных субтитров (`TinyASR AVX2 + Silero VAD + OPUS-MT INT8`)**.
+  - **Максимально простой интерфейс без технических настроек:** в привычном меню KR Translate пользователь выбирает только **Авто / Облако / На устройстве** и голос **Мужской / Женский** (никаких ручных переключателей моделей, F16/F32, Vulkan или CPU). Браузер сам определяет железо (`Vulkan + GigaEdge F16` при наличии GPU с ≥1 ГБ свободной VRAM, иначе `CPU AVX2 + GigaEdge F32` с тихим откатом Vulkan→CPU).
+  - **Работает на любых сайтах и локальных видео:** убрана зависимость от списка сайтов Яндекса — кнопка и меню KR Translate доступны на **любых сайтах, локальных файлах `file://`, прямых эфирах, встроенных плеерах, в Split View и KR Dock**.
+  - **Умное автоматическое переключение Путь A ↔ Путь B:** при наличии готовых субтитров (`HTMLMediaElement.textTracks`, `<track>` WebVTT, YouTube `captionTracks`) используется предсинтез без запуска TinyASR/Silero VAD (и без OPUS-MT для русских субтитров); без субтитров включается распознавание речи в реальном времени (`ProcessLoopback → Silero VAD → TinyASR → OPUS-MT → потоковый GigaEdge TTS` с плавным приглушением оригинала).
+  - **Согласие пользователя и полное освобождение ресурсов:** модели и рантайм скачиваются один раз строго по явному клику (`~240 МБ`); предпочтения (`Авто / Облако / На устройстве`, голос, громкость) сохраняются между перезапусками и никогда не перебиваются; при остановке все процессы (`krlive`, `audiocpp_server`) и VRAM освобождаются полностью, а громкость видео возвращается.
+- **Опциональная автомаршрутизация ссылок в KR Dock (`native/kr_dock.inc`, `native/dock.cjs`, `native/kr_network.cc`, `native/control_center.js`):**
+  - Подходящие ссылки (Telegram Web, ВК, почта, ChatGPT, пользовательские сайты) могут автоматически открываться прямо в своём приложении KR Dock (в режимах Активный / Экономичный / Выгрузка / скрытая панель) без поломки OAuth-окон, скачиваний, `Ctrl`/среднего клика, `target="_blank"`, форм, iframe и сторонних редиректов.
+- **Добровольная поддержка KRStudio и группа VK (`native/support.cjs`, `native/kr_network.cc`, `native/control_center.js`, `vpn/`):**
+  - Аккуратные необязательные ссылки «Поддержать KRStudio» (DonationAlerts) и «Группа VK» в нативном меню KR, разделе «О KRbrowser» и окне VPN (на русском и английском языках).
+- **Релизные артефакты (`dist/`):**
+  - `KRbrowser-Setup-4.6.0-x64.exe` (272.2 MiB, `FileVersion 4.6.0.0`, SHA-256 `0E29AC3ED72E2B1945B31ACA22485451BB7DDF666A37D2E82D49667D17D1C825`)
+  - `KRbrowser-Portable-4.6.0-x64.zip` (328.4 MiB, `FileVersion 4.6.0.0`, SHA-256 `FF18A5D750DFA5FB2D7241BE0264AAF3A823B23663AE26D831CE9CA6D1A2898E`)

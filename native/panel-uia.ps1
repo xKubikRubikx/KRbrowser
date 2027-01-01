@@ -1,4 +1,4 @@
-param(
+﻿param(
  [ValidateSet('vpn','shield','colors','pin','permissions','gain','split','capture','savepng','sites','sitePin','siteOpen','siteHide','rate','queue','sortDocs','background','closeFixture','dragTest','translate','confirmTranslation','replaceText','support')][string]$Action,
  [string]$Profile,[string]$Marker,[switch]$Preview,[int]$ExpectedGain=100,[string]$Adjust
 )

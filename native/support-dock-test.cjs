@@ -79,8 +79,8 @@ async function ui(){
   await page.evaluate(()=>document.title='KR-links-test')
   for(const [cmd,url] of [['donate','https://www.donationalerts.com/r/xkubikrubikx'],['community','https://vk.ru/krstudioo']]){
    const popup=ctx.waitForEvent('page',{timeout:18000})
-   await exec('pwsh.exe',['-NoProfile','-File',path.join(root,'native/panel-uia.ps1'),'-Action','support','-Profile',profile,'-Marker','KR-links-test','-Adjust',cmd],{env:{...process.env,KR_CHROME:exe},windowsHide:true})
-   const q=await popup;await q.waitForLoadState();assert.equal(q.url(),url);await q.close()
+   await exec('powershell.exe',['-NoProfile','-File',path.join(root,'native/panel-uia.ps1'),'-Action','support','-Profile',profile,'-Marker','KR-links-test','-Adjust',cmd],{env:{...process.env,KR_CHROME:exe},windowsHide:true})
+   const q=await popup;await q.waitForLoadState('domcontentloaded');assert.equal(q.url(),url);await q.close()
   }
   console.log('Native KR menu PASS')
  }
