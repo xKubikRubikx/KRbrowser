@@ -49,7 +49,7 @@
  error.setAttribute('role','alert')
 
  // No external resources, prefetch, or partner URL in the DOM before activation.
- const offer=el('details',sheet);offer.id='krPartner';offer.hidden=true
+ const offer=el('details',sheet);offer.id='krPartner'
  const summary=el('summary',offer)
  el('span',summary,tr('Нет своего сервера?','Need a VPN server?'))
  el('strong',summary,'Blook VPN')
@@ -319,8 +319,7 @@
    if(!list.ok||!status.ok)throw Error(tr('Не удалось получить состояние KRNet.','KRNet status unavailable.'))
    servers=list.servers||[]
    subscriptions=list.subscriptions||[]
-   offer.hidden=!!(servers.length||subscriptions.length||status.routed)
-   if(offer.hidden)offer.open=false
+   offer.hidden=false
    selected=selected.filter(id=>servers.some(s=>s.id===id))
    if(!selected.length&&servers.length)selected=[servers[0].id]
    paint(status)

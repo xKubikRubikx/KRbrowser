@@ -14,6 +14,7 @@ window.addEventListener('DOMContentLoaded',()=>{
  heart.title=tr('Поддержать независимую разработку KRbrowser','Support independent development of KRbrowser')
  heart.setAttribute('aria-label',heart.title)
  krSmallIcon(heart,krHeartPath)
+ const lbl=document.createElement('span');lbl.textContent=tr('Поддержка','Support');heart.append(lbl)
  heart.onclick=()=>window.open(krSupportUrl,'_blank','noopener,noreferrer')
  document.body.append(heart)
 },{once:true})

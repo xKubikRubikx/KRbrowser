@@ -520,3 +520,10 @@ KR4. Изолированные прогоны work/kr4-final.cjs и work/kr4qa.
 
 - `node native/local-voice-test.cjs`: `5/5 PASS` (`LOCAL_VOICE_E2E_ALL_PASS`), включая новую проверку удержания открытого меню `> 1.2 с` поверх активных `180 мс` тиков `watch` во время локальной озвучки.
 - `node native/assemble.cjs --test` (`161` файл, `changes required: 0`), MSI audit (`294` файла), `verify-versions.ps1` (`VERSION=4.6.2`, `ECDSA=PASS`), упакованный `smoke.cjs` и `upgrade-test.cjs` (`4.6.1 → 4.6.2`) — PASS.
+
+## 4.6.3 · Кнопка «Поддержка» и постоянная карточка Blook VPN (02.01.2027)
+
+- `node native/support-dock-test.cjs --ui` (RU) и `--en --ui` (EN): поддержка, VK, обе ссылки Blook VPN, отсутствие самопроизвольных переходов, переключатель маршрутизации Dock — PASS.
+- `node native/liquid-test.cjs`: RU + EN, 15 разделов, 1280 и 425 px — PASS.
+- Визуальная проверка `work/kr-support/ru-start.png`, `en-start.png` (капсула `♡ Поддержка` / `♡ Support` без наложений) и `ru-vpn.png` (карточка Blook VPN) — PASS.
+- `assemble.cjs --test`, MSI audit, `verify-versions.ps1` (`VERSION=4.6.3`, `ECDSA=PASS`), упакованный `smoke.cjs`, `upgrade-test.cjs` (`4.6.2 → 4.6.3`) — PASS.

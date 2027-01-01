@@ -443,14 +443,16 @@ html[data-kr-atmo] #search .kr-search-go:active {transform:scale(.95)}
 /* KRStudio. Use local vector artwork only, including before activation. */
 #krSupportHeart {
  position:fixed;right:clamp(14px,2vw,32px);bottom:clamp(14px,2.8vh,30px);z-index:5;
- display:grid;place-items:center;width:40px;height:40px;padding:0;
- color:#f3d59e;background:linear-gradient(145deg,#323038be,#121319dc);
- border:1px solid #f2d7aa42;border-radius:50%;cursor:pointer;
- backdrop-filter:blur(17px);box-shadow:0 5px 17px #0003,inset 0 1px #fff1;
- transition:background-color .17s,color .17s,border-color .17s
+ display:inline-flex;align-items:center;justify-content:center;gap:7px;height:40px;padding:0 15px 0 13px;
+ color:#f7dca6;font-size:13px;font-weight:500;letter-spacing:.01em;white-space:nowrap;
+ background:linear-gradient(145deg,#3a332bc8,#15141ae2);
+ border:1px solid #f4d69e66;border-radius:20px;cursor:pointer;
+ backdrop-filter:blur(17px);box-shadow:0 6px 20px #00000055,inset 0 1px 0 #ffe7b824;
+ transition:background-color .17s,color .17s,border-color .17s,box-shadow .17s
 }
-#krSupportHeart:hover {color:#ffe2a8;border-color:#f4d89e99;background-color:#624b2c}
-#krSupportHeart:hover path {fill:#e8b86227}
+#krSupportHeart svg {width:16px;height:16px;flex:0 0 auto}
+#krSupportHeart:hover {color:#ffebc0;border-color:#f6da9ebb;background-color:#684e2c;box-shadow:0 8px 24px #00000068,0 0 16px #e8b8622a}
+#krSupportHeart:hover path {fill:#e8b86238}
 html.kr-cc-open #krSupportHeart,html.kr-vpn-popup #krSupportHeart {display:none}
 #krSupportHeart:focus-visible,#krPartner summary:focus-visible {outline:2px solid #ebce90;outline-offset:3px}
 #krSupportCard .kr-cc-actions button,#krNetwork .kr-partner-actions button {display:inline-flex;align-items:center;justify-content:center;gap:7px}
@@ -467,8 +469,8 @@ html.kr-cc-open #krSupportHeart,html.kr-vpn-popup #krSupportHeart {display:none}
 #krNetwork .kr-partner-actions button {flex:1 0 auto;font-size:13px;min-height:34px;border-radius:18px;padding:7px 11px}
 #krNetwork .kr-partner-actions button:hover,#krSupportCard .kr-cc-actions button:hover {border-color:var(--kr-light,#abe1ff)}
 @media(prefers-reduced-motion:reduce){#krSupportHeart{transition:none}}
-/* Keep the last shortcut and the world switcher clear of the heart. */
-#krWorldDock:not([hidden]){right:calc(clamp(14px,2vw,32px) + 50px);bottom:clamp(14px,2.8vh,30px)}
+/* Keep the last shortcut and the world switcher clear of the support pill. */
+#krWorldDock:not([hidden]){right:calc(clamp(14px,2vw,32px) + 148px);bottom:clamp(14px,2.8vh,30px)}
 @media(max-width:940px){html body #krAutoImportBanner{margin-bottom:72px}}
-@media(max-width:540px){#krSupportHeart{width:36px;height:36px;bottom:12px;right:12px}}
+@media(max-width:540px){#krSupportHeart{width:36px;height:36px;padding:0;border-radius:50%;bottom:12px;right:12px}#krSupportHeart span{display:none}#krWorldDock:not([hidden]){right:58px;bottom:12px}}
 html.kr-dense-board main{padding-bottom:72px}

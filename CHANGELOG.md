@@ -725,3 +725,14 @@
 - **Релизные артефакты (`dist/`):**
   - `KRbrowser-Setup-4.6.2-x64.exe` (272.1 MiB, `FileVersion 4.6.2.0`, SHA-256 `F4F2F3D845CFD0734767EE8CF00544769BF1A20EDE187CD987C6C6C06BFD8896`)
   - `KRbrowser-Portable-4.6.2-x64.zip` (328.3 MiB, `FileVersion 4.6.2.0`, SHA-256 `24065C131A1D4BF5023538C02AF8BED488B4920E74ED3C656FF3192D5704B638`)
+
+
+# 4.6.3 — Support Pill & Always-Visible VPN Partner Card / Заметная кнопка «Поддержка» и постоянная карточка Blook VPN
+
+### English
+- **Support pill (`native/support.js`, `native/liquid.css`):** the Start Page heart is now a compact Dark Liquid Matte pill with a label (`♡ Support` / `♡ Поддержка`); collapses back to a round icon on windows narrower than 540 px. The world switcher dock shifts left to avoid overlap.
+- **VPN partner card (`native/network.js`):** the collapsed Blook VPN card stays visible in the VPN panel even after adding custom servers or subscriptions.
+
+### Русский
+- **Кнопка «Поддержка» (`native/support.js`, `native/liquid.css`):** сердечко на стартовой стало аккуратной капсулой с подписью (`♡ Поддержка` / `♡ Support`), на узком окне сворачивается обратно в кружок; док переключения миров сдвинут, чтобы не перекрывался.
+- **Карточка Blook VPN (`native/network.js`):** свёрнутая партнёрская карточка всегда видна в окне VPN, даже если уже добавлен свой сервер или подписка.
