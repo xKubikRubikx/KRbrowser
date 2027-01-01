@@ -1,4 +1,5 @@
 #include "base/base64.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "base/command_line.h"
 #include "base/environment.h"
 #include "base/files/file_path.h"
@@ -347,9 +348,10 @@ class KrLiveTranslateHost final {
   static void RunOnTab(content::WebContents* tab,
                        const std::string& action,
                        base::DictValue payload,
-                       content::RenderFrameHost::JavaScriptResultCallback cb) {
+                       content::RenderFrameHost::JavaScriptResultCallback cb,
+                       content::RenderFrameHost* target = nullptr) {
     if (!tab) return;
-    auto* frame = tab->GetPrimaryMainFrame();
+    auto* frame = target ? target : tab->GetPrimaryMainFrame();
     if (!frame) return;
     const GURL& u = frame->GetLastCommittedURL();
     if (!u.SchemeIsHTTPOrHTTPS() && !u.SchemeIsFile()) return;

@@ -11,19 +11,23 @@
     if(u.protocol!=='https:' || u.port || u.username || u.password) return '';
     let m;
     if(['youtube.com','youtube-nocookie.com','youtu.be'].includes(h)) {
-      const id=h==='youtu.be'?p.slice(1):p==='/watch'?u.searchParams.get('v'):p.match(/^\/(?:embed|shorts|live)\/([\w-]{11})/)?.[1];
+      const id=h==='youtu.be'?p.slice(1):p==='/watch'?u.searchParams.get('v'):p.match(/^\/(?:embed|shorts|live)\/([\w-]{11})(?:\/|$)/)?.[1];
       if(id && /^[\w-]{11}$/.test(id))return 'https://youtu.be/'+id;
     }
     if(['vkvideo.ru','vk.com','vk.ru'].includes(h)) {
+      m=(u.searchParams.get('z')||p).match(/^\/?clip(-?\d+_\d+)(?:\/|$)/);
+      if(m)return 'https://vk.com/clip'+m[1];
       m=(u.searchParams.get('z')||p).match(/^\/?video(-?\d+_\d+)(?:\/|$)/);
       if(m)return 'https://vk.com/video'+m[1];
       if(p==='/video_ext.php' && /^-?\d+$/.test(u.searchParams.get('oid')) && /^\d+$/.test(u.searchParams.get('id')))
         return 'https://vk.com/video'+u.searchParams.get('oid')+'_'+u.searchParams.get('id');
     }
-    if(h==='rutube.ru' && (m=p.match(/^\/(?:video|play\/embed)\/([a-f0-9]{32})\/?$/i)))return 'https://rutube.ru/video/'+m[1]+'/';
+    if(h==='rutube.ru' && (m=p.match(/^\/(?:video|shorts|play\/embed)\/([a-f0-9]{32})\/?$/i)))return 'https://rutube.ru/video/'+m[1]+'/';
     if(h==='dzen.ru' && (m=p.match(/^\/video\/watch\/([a-z0-9_-]+)\/?$/i)))return 'https://dzen.ru/video/watch/'+m[1];
     if(h==='vimeo.com' && (m=p.match(/^\/(?:video\/)?(\d+)\/?$/)))return 'https://vimeo.com/'+m[1];
     if(h==='dailymotion.com' && (m=p.match(/^\/(?:embed\/)?video\/(\w+)/)))return 'https://www.dailymotion.com/video/'+m[1];
+    if(h==='twitch.tv' && /^\/[\w-]+\/clip\/[\w-]+\/?$/.test(p))return 'https://www.twitch.tv'+p;
+    if(u.hostname==='clips.twitch.tv' && /^\/[\w-]+\/?$/.test(p))return u.origin+p;
     if(h==='twitch.tv' && (m=p.match(/^\/videos\/(\d+)\/?$/)))return 'https://www.twitch.tv/videos/'+m[1];
     if(h==='ted.com' && (m=p.match(/^\/talks\/([\w-]+)\/?$/)))return 'https://www.ted.com/talks/'+m[1];
     if(h==='bilibili.com' && (m=p.match(/^\/video\/(BV[a-zA-Z0-9]+)\/?$/)))return 'https://www.bilibili.com/video/'+m[1];
@@ -33,10 +37,49 @@
     if(h==='coub.com' && /^\/view\/[a-z0-9]+\/?$/.test(p))return 'https://coub.com'+p;
     if(h==='archive.org' && /^\/details\/[\w.-]+\/?$/.test(p))return 'https://archive.org'+p;
     if(h==='peertube.tv' && /^\/(?:w|videos\/watch)\/[\w-]+\/?$/.test(p))return 'https://peertube.tv'+p;
+    if(h==='facebook.com' && p.replace(/\/$/,'')==='/watch' && /^\d+$/.test(u.searchParams.get('v')))
+      return 'https://www.facebook.com/watch/'+u.searchParams.get('v')+'/';
+    if(h==='instagram.com' && /^\/(?:reel|reels|p)\/[\w-]+\/?$/.test(p))return 'https://www.instagram.com'+p;
+    if(h==='tiktok.com' && (m=p.match(/^\/@([\w.]+)\/video\/(\d+)\/?$/)))return 'https://www.tiktok.com/@'+m[1]+'/video/'+m[2];
+    if((h==='twitter.com'||h==='x.com') && (m=p.match(/^\/(\w+)\/status\/(\d+)(?:\/video\/\d+)?\/?$/)))
+      return 'https://twitter.com/'+m[1]+'/status/'+m[2];
+    if(h==='t.me' && (m=p.match(/^\/(?:s\/)?([a-zA-Z][\w]{3,})\/(\d+)\/?$/)))return 'https://t.me/'+m[1]+'/'+m[2];
+    // Public permalink patterns only. Never forward the raw search string or media source.
+    const routes={
+      'facebook.com':/^\/(?:[\w.]+\/videos|reel)\/\d+\/?$/,
+      'kick.com':/^\/[\w-]+\/(?:videos\/[a-fA-F0-9-]{36}|clips\/[\w-]+)\/?$/,
+      'rumble.com':/^\/v[a-z0-9]+-[\w.-]+\.html$/,
+      '9gag.com':/^\/gag\/[\w-]+\/?$/,
+      'douyin.com':/^\/video\/\d+\/?$/,
+      'nicovideo.jp':/^\/watch\/[a-z]{0,2}\d+\/?$/,
+      'bilibili.tv':/^\/(?:[a-z]{2}\/)?video\/\d+\/?$/,
+      'bitchute.com':/^\/video\/[\w-]+\/?$/,
+      'my.mail.ru':/^\/[\w.-]+\/[\w.-]+\/video\/[\w.-]+\/\d+\.html$/,
+      'developer.apple.com':/^\/videos\/play\/[\w-]+\/\d+\/?$/,
+      'imdb.com':/^\/video\/vi\d+\/?$/,
+      'ign.com':/^\/videos\/[\w-]+\/?$/,
+      'newgrounds.com':/^\/portal\/view\/\d+\/?$/,
+      'egghead.io':/^\/lessons\/[\w-]+\/?$/,
+      'jove.com':/^\/v\/\d+\/[\w-]+\/?$/,
+      'olympics.com':/^\/[a-z]{2}\/(?:video|videos)\/[\w-]+\/?$/,
+      'zdf.de':/^\/video\/[\w-]+(?:\/[\w-]+){1,4}\/?$/,
+      'reddit.com':/^\/r\/[\w-]+\/comments\/[a-z0-9]+\/[\w-]+\/?$/,
+      'odysee.com':/^\/@[\w.-]+:[a-f0-9]+\/[\w.-]+:[a-f0-9]+\/?$/,
+      'streamable.com':/^\/[a-z0-9]{4,12}\/?$/,
+      'weibo.com':/^\/\d+\/\w+\/?$/,
+      'weverse.io':/^\/[\w-]+\/media\/[\d-]+\/?$/,
+      'artstation.com':/^\/artwork\/[\w-]+\/?$/,
+      'kickstarter.com':/^\/projects\/[\w-]+\/[\w-]+\/?$/,
+      'linkedin.com':/^\/posts\/[\w-]+\/?$/,
+    };
+    if(Object.hasOwn(routes,h) && routes[h].test(p))return u.origin+p;
     return '';
   }
-  const choose=()=>Array.from(document.querySelectorAll('video')).filter(v=>v.isConnected && v.readyState>=1)
-    .sort((a,b)=>Number(a.paused)-Number(b.paused)||b.clientWidth*b.clientHeight-a.clientWidth*a.clientHeight)[0];
+  const choose=()=>{
+    const videos=Array.from(document.querySelectorAll('video')).filter(v=>v.isConnected && v.readyState>=1);
+    const area=v=>{const r=v.getBoundingClientRect();return Math.max(0,Math.min(innerWidth,r.right)-Math.max(0,r.left))*Math.max(0,Math.min(innerHeight,r.bottom)-Math.max(0,r.top))};
+    return videos.sort((a,b)=>Number(area(b)>0)-Number(area(a)>0)||Number(a.paused)-Number(b.paused)||area(b)-area(a))[0];
+  };
   const ad=()=>!!document.querySelector('#movie_player.ad-showing, #movie_player.ad-interrupting');
   const available=v=>payload.cloud && !!v && Number.isFinite(v.duration) && v.duration>0 && v.duration<=86400 &&
     !ad() && !v.mediaKeys && !document.querySelector('.ytp-live.ytp-time-display, .ytp-live .ytp-live-badge:not([disabled])') && !!canonical(location.href);
@@ -64,12 +107,13 @@
   const close=()=>{open=false;host.remove()};
   button(title,'×',close).setAttribute('aria-label',L('Закрыть','Close'));
   const tabs=add('div',box,'','modes');
-  const modes=[L('Субтитры','Captions'),L('Озвучка','Voice'),L('Вместе','Both')].map((name,i)=>button(tabs,name,()=>{mode=i;error='';draw()}));
+  const modes=[L('Субтитры','Captions'),L('Озвучка','Voice'),L('Вместе','Both')].map((name,i)=>button(tabs,name,()=>{mode=i;error='';start()}));
   const lang=add('div',box,'','line');
   const from=add('select',lang);from.setAttribute('aria-label',L('Язык видео','Source language'));
   for(const [id,ru,en] of [['en','Английский','English'],['de','Немецкий','German'],['fr','Французский','French'],['es','Испанский','Spanish'],['it','Итальянский','Italian'],['zh','Китайский','Chinese'],['ja','Японский','Japanese'],['ko','Корейский','Korean']])
     add('option',from,L(ru,en)).value=id;
   add('span',lang,'→');add('span',lang,L('Русский','Russian'));
+  from.onchange=draw;
   const info=add('p',box);info.setAttribute('aria-live','polite');
   const mixer=add('div',box);
   function slider(name,value,change){
@@ -78,29 +122,29 @@
   }
   const gain=slider(L('Голос','Voice'),95,()=>{if(audio)audio.volume=gain.value/100});
   const duck=slider(L('Оригинал','Original'),15,()=>{if(audio&&!audio.paused)mix()});
-  const go=button(box,'',start,'primary');
   const settings=button(box,L('Настроить субтитры','Caption settings'),()=>{pending.settings=true;close()},'secondary');
   const stop=button(box,L('Остановить перевод','Stop translation'),()=>{halt();pending.local=false;close()},'secondary');
   function draw(){
     const ok=available(choose());
     if(!ok && !busy && !audio)mode=0;
-    modes.forEach((b,i)=>{b.disabled=i>0&&(!ok || (i===2 && (busy||audio) && from.value!=='en'));b.setAttribute('aria-pressed',String(i===mode))});
-    from.disabled=mode!==1||busy||!!audio;if(mode!==1 && !busy && !audio)from.value='en';
+    modes.forEach((b,i)=>{b.disabled=i>0&&!ok;b.setAttribute('aria-pressed',String(i===mode && !!(audio||busy||local)))});
+    from.disabled=!ok||busy||!!audio;
+    modes[2].disabled=!ok||from.value!=='en';
+    modes[2].title=from.value==='en'?'':L('Вместе доступно для английского','Both requires English');
+    if(!ok)from.value='en';
     mixer.hidden=!mode;
     settings.hidden=!local;
     stop.hidden=!(audio||busy||local);
-    info.textContent=error || (mode===0 ?
-      (ok?L('Субтитры создаются на этом компьютере.','Captions are generated locally.'):L('Доступны локальные субтитры. Для озвучки нужна поддерживаемая видеозапись.','Local captions available. Voice requires a supported recording.')):
-      busy?L('Яндекс готовит озвучку…','Waiting for Yandex…'):audio?L('Озвучка Яндекса активна.','Yandex voiceover is active.'):
-      L('Яндекс получит ссылку на видео, длительность и язык. Доступность зависит от ролика.','Yandex receives the video link, duration and language. Availability varies.')+' '+canonical(location.href));
-    go.hidden=!!(mode && (busy||audio) && (mode===2)===local);
-    go.textContent=mode===0?(local&&!audio&&!busy?L('Выключить субтитры','Stop captions'):L('Включить субтитры','Start captions')):
-      audio||busy?L('Применить','Apply'):L('Отправить ссылку и включить','Send link and start');
+    info.textContent=error || (busy?L('Яндекс готовит озвучку…','Waiting for Yandex…'):
+      audio?L('Озвучка Яндекса активна.','Yandex voiceover is active.'):
+      ok?L('Субтитры работают локально. «Озвучка» и «Вместе» сразу отправят ссылку на ролик в Яндекс.',
+           'Captions run locally. Voice and Both send this video link to Yandex immediately.'):
+      L('Доступны локальные субтитры. Для озвучки нужна поддерживаемая запись.','Local captions available. Voice requires a supported recording.'));
   }
   function show(){
     currentPage=canonical(location.href);open=true;
     (document.fullscreenElement||document.documentElement).append(host);
-    draw();go.hidden?modes[mode].focus():go.focus();
+    draw();(audio||busy?stop:modes[0]).focus({preventScroll:true});
   }
   box.onkeydown=e=>{e.stopPropagation();if(e.key==='Escape')close()};
   const outside=e=>{if(open && e.isTrusted && !e.composedPath().includes(host))close()};
@@ -134,6 +178,7 @@
     }
     if(audio||busy){pending.local=mode===2;close();return}
     if(currentPage!==canonical(location.href)||!available(choose()))return fail();
+    if(mode===2 && from.value!=='en')return;
     video=choose();original=video.volume;lastDuration=video.duration;
     requested=currentPage;busy=true;error='';
     pending={url:requested,duration:lastDuration,lang:from.value,local:mode===2};
