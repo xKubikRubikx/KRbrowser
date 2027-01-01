@@ -12,6 +12,7 @@ After first download, works 100% offline.
 """
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import os
@@ -32,7 +33,7 @@ AUDIOCPP_VULKAN_ZIP_URL = (
     "audio-v0.9.10-preview-bin-windows-x64-vulkan-portable.zip"
 )
 GIGAEDGE_BASE_URL = (
-    "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/main/GigaEdge-TTS-GGUF/"
+    "https://huggingface.co/amx-community/GigaEdge-TTS-GGUF/resolve/main/"
 )
 
 GIGAEDGE_FILES = {
@@ -84,8 +85,8 @@ MODEL_LICENSES = [
 ]
 
 TINYASR_URLS = {
-    "en-ru-uk.tzf": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/en-ru-uk.tzf",
-    "silero_vad.onnx": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/silero_vad.onnx",
+    "en-ru-uk.tzf": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/en-ru-uk.tzf.gz",
+    "silero_vad.onnx": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/silero_vad.onnx.gz",
 }
 
 _DETECT_CACHE: Optional[dict] = None
@@ -367,15 +368,35 @@ def ensure_models(
             span_pct = 25 if idx == 0 else 5
             if on_progress:
                 on_progress(base_pct, f"Загрузка {fname}")
-            _download_file(
-                url,
-                target,
-                lambda done, total, bp=base_pct, sp=span_pct, fn=fname: (
-                    on_progress(bp + int(sp * min(1.0, done / max(1, total))), f"Загрузка {fn}")
-                    if on_progress and total > 0
-                    else None
-                ),
-            )
+            if url.endswith(".gz"):
+                gz_file = target.with_suffix(target.suffix + ".gz")
+                _download_file(
+                    url,
+                    gz_file,
+                    lambda done, total, bp=base_pct, sp=span_pct, fn=fname: (
+                        on_progress(bp + int(sp * min(1.0, done / max(1, total))), f"Загрузка {fn}")
+                        if on_progress and total > 0
+                        else None
+                    ),
+                )
+                tmp_out = target.with_suffix(target.suffix + ".part")
+                with gzip.open(gz_file, "rb") as src_f, open(tmp_out, "wb") as dst_f:
+                    shutil.copyfileobj(src_f, dst_f, length=262144)
+                os.replace(tmp_out, target)
+                try:
+                    gz_file.unlink(missing_ok=True)
+                except Exception:
+                    pass
+            else:
+                _download_file(
+                    url,
+                    target,
+                    lambda done, total, bp=base_pct, sp=span_pct, fn=fname: (
+                        on_progress(bp + int(sp * min(1.0, done / max(1, total))), f"Загрузка {fn}")
+                        if on_progress and total > 0
+                        else None
+                    ),
+                )
 
     # 2. OPUS-MT EN->RU INT8 (~67 MB zip with SHA-256 verification -> 36..98%)
     if need_mt and not _has_mt_model(dest_dir):

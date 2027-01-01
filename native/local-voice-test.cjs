@@ -27,9 +27,12 @@ const profile = fs.mkdtempSync(path.join(ROOT, 'work/lv-prof-'));
 
 const speechWav = 'D:\\Project\\KRLiveTranslate\\test_audio\\genres\\01_short_conv.wav';
 const videoPath = path.join(tmp, 'speech_test.webm');
+const audioArgs = fs.existsSync(speechWav)
+  ? ['-i', speechWav]
+  : ['-f', 'lavfi', '-i', 'sine=frequency=440:duration=12'];
 execFileSync('ffmpeg', [
   '-y', '-f', 'lavfi', '-i', 'color=c=0x161c24:s=640x360:d=12',
-  '-i', speechWav, '-t', '12',
+  ...audioArgs, '-t', '12',
   '-c:v', 'libvpx', '-c:a', 'libopus', '-shortest', videoPath
 ], { stdio: 'ignore' });
 const videoBuf = fs.readFileSync(videoPath);
@@ -74,7 +77,7 @@ const server = http.createServer((req, res) => {
 function countProcs() {
   const out = execFileSync('powershell.exe', [
     '-NoProfile', '-Command',
-    "$k=(Get-CimInstance Win32_Process | Where-Object { ($_.Name -like 'python*' -or $_.Name -like 'kr-live*') -and $_.CommandLine -like '*krlive.service*' } | Measure-Object).Count; " +
+    "$k=(Get-CimInstance Win32_Process | Where-Object { ($_.Name -like 'python*' -or $_.Name -like 'kr-live*') -and ($_.CommandLine -like '*krlive.service*' -or $_.CommandLine -like '*run_service.py*') } | Measure-Object).Count; " +
     "$a=(Get-Process audiocpp_server -ErrorAction SilentlyContinue | Measure-Object).Count; Write-Output \"$k,$a\""
   ], { encoding: 'utf8' }).trim();
   const [k, a] = out.split(',').map(Number);

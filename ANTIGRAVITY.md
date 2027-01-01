@@ -1,4 +1,17 @@
-﻿# KRbrowser 4.6.0 · KR Translate Local Neural Voiceover (GigaEdge TTS), KR Dock Link Routing & Support · Актуальный релиз на `main` (1 января 2027)
+﻿# KRbrowser 4.6.1 · Хотфикс первого запуска и загрузки локальной озвучки KR Translate · Актуальный релиз на `main` (1 января 2027)
+
+- **Исправление запуска на чистом Windows (`native/live_translate/run_service.py`, `native/vot.h`, `native/package.ps1`):** встроенный embeddable Python 3.11 (`python311._pth`) игнорирует `PYTHONPATH`; добавлен `LiveTranslate/run_service.py`, запускаемый напрямую из `vot.h`.
+- **Исправление URL моделей (`native/live_translate/krlive/model_manager.py`):** переведено на `amx-community/GigaEdge-TTS-GGUF` и `TelegramMessenger/TinyASR/resolve/main/models/*.gz` с распаковкой `gzip` (подтверждено полным скачиванием с нуля за 52 с на чистом embeddable Python).
+- **Показ ошибок локального сервиса (`native/kr_voice.js`):** вывод `data.localStatus` при `localState === 'error'`.
+- **Проверки и артефакты `v4.6.1` (`Latest`):**
+  - Пройдены `local-voice-test.cjs` (5/5 на чистом embeddable Python), `smoke.cjs` на упакованном `4.6.1`, `upgrade-test.cjs` (`4.6.0 → 4.6.1`), `assemble.cjs --test` (`161` файл, `0` расхождений), MSI audit (`294` файла) и `verify-versions.ps1` (`VERSION=4.6.1`, `ECDSA=PASS`).
+  - `dist/KRbrowser-Setup-4.6.1-x64.exe` (`272.1 MiB`, `FileVersion 4.6.1.0`, `SHA-256: 414FBA1761848AAB47D881C741E5C05C53724AEB33DD365B978B28B6C8A8B3C0`)
+  - `dist/KRbrowser-Portable-4.6.1-x64.zip` (`328.3 MiB`, `KRbrowser.exe 4.6.1.0`, `SHA-256: 0F6F100E30F8AF8A9C31FB5C3B144206F39829DE0F3343F7833CE4B2F748DC67`)
+  - `dist/SHA256.txt` и `dist/update-manifest.json` (`KRUPDATE1=true`, `KRSETUP1=true`, `VERSION_PARITY_OK`).
+
+---
+
+# KRbrowser 4.6.0 · KR Translate Local Neural Voiceover (GigaEdge TTS), KR Dock Link Routing & Support · Предыдущий релиз на `main` (1 января 2027)
 
 - **KR Translate — локальная нейросетевая озвучка GigaEdge TTS (`native/live_translate/krlive/`, `native/vot.h`, `native/kr_voice.inc`, `native/kr_voice.js`, `native/vot.cjs`, `native/control_center.js`, `native/package.ps1`):**
   - Встроен единственный локальный движок русской нейросетевой озвучки **GigaEdge TTS** (Apache-2.0) через компактный нативный рантайм `audio.cpp` (MIT, `~58 МБ` загрузка по требованию) с полным сохранением облачной озвучки Яндекса (`work/kr-voice/config.json`, вне Git) и 100% локальных субтитров (`TinyASR AVX2 + Silero VAD + OPUS-MT INT8`).

@@ -28,10 +28,13 @@ foreach($file in @('yt-dlp.exe','ffmpeg.exe','LICENSE-ffmpeg.txt')){
 }
 if(Test-Path "$from\LiveTranslate"){
  Copy-Item -LiteralPath "$from\LiveTranslate" -Destination "$dir\LiveTranslate" -Recurse -Force
+ if(Test-Path "$PSScriptRoot\live_translate\run_service.py"){
+  Copy-Item -LiteralPath "$PSScriptRoot\live_translate\run_service.py" -Destination "$dir\LiveTranslate\run_service.py" -Force
+ }
  if(Test-Path "$PSScriptRoot\live_translate\krlive"){
   Copy-Item -LiteralPath "$PSScriptRoot\live_translate\krlive\*.py" -Destination "$dir\LiveTranslate\krlive" -Force
  }
- foreach($drop in @('models','voice_bin','python')){
+ foreach($drop in @('models','voice_bin','python','krlive\__pycache__')){
   if(Test-Path "$dir\LiveTranslate\$drop"){ Remove-Item -LiteralPath "$dir\LiveTranslate\$drop" -Recurse -Force }
  }
 }

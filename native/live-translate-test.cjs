@@ -41,7 +41,7 @@ const server = http.createServer((req, res) => {
 function countLiveTranslateServices() {
   const out = execFileSync('powershell.exe', [
     '-NoProfile', '-Command',
-    "(Get-CimInstance Win32_Process | Where-Object { ($_.Name -like 'python*' -or $_.Name -like 'kr-live*') -and $_.CommandLine -like '*krlive.service*' } | Measure-Object).Count"
+    "(Get-CimInstance Win32_Process | Where-Object { ($_.Name -like 'python*' -or $_.Name -like 'kr-live*') -and ($_.CommandLine -like '*krlive.service*' -or $_.CommandLine -like '*run_service.py*') } | Measure-Object).Count"
   ], { encoding: 'utf8' }).trim();
   return Number(out) || 0;
 }

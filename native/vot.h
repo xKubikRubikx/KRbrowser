@@ -333,9 +333,15 @@ class KrLiveTranslateHost final {
           }
 
           base::CommandLine cmd(exe_path);
+          base::FilePath pkg_lt = exe_dir.AppendASCII("LiveTranslate");
+          base::FilePath run_script = pkg_lt.AppendASCII("run_service.py");
           if (!is_standalone_exe) {
-            cmd.AppendArg("-m");
-            cmd.AppendArg("krlive.service");
+            if (base::PathExists(run_script)) {
+              cmd.AppendArgPath(run_script);
+            } else {
+              cmd.AppendArg("-m");
+              cmd.AppendArg("krlive.service");
+            }
           }
           cmd.AppendArg("--port");
           cmd.AppendArg("0");
@@ -364,7 +370,6 @@ class KrLiveTranslateHost final {
 
           base::LaunchOptions opts;
           opts.start_hidden = true;
-          base::FilePath pkg_lt = exe_dir.AppendASCII("LiveTranslate");
           if (base::PathExists(pkg_lt.AppendASCII("krlive"))) {
             opts.current_directory = pkg_lt;
             opts.environment[FILE_PATH_LITERAL("PYTHONPATH")] = pkg_lt.value();

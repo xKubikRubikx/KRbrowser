@@ -666,6 +666,9 @@
   window.addEventListener('pagehide',cleanup);
 
   const handle=globalThis[key]=(cmd,data)=>{
+    if(data.localState==='error' && (localPending || localVoice)){
+      error=data.localStatus||L('Не удалось запустить локальную озвучку.','Failed to start local voiceover.');
+    }
     if(data.localVoice || data.localState==='error')localPending=false;
     const effLocalVoice=!!data.localVoice || localPending;
     const changed=(local!==!!data.local)||(localVoice!==effLocalVoice)||

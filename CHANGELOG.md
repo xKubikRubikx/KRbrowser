@@ -697,3 +697,19 @@
 - **Релизные артефакты (`dist/`):**
   - `KRbrowser-Setup-4.6.0-x64.exe` (272.2 MiB, `FileVersion 4.6.0.0`, SHA-256 `0E29AC3ED72E2B1945B31ACA22485451BB7DDF666A37D2E82D49667D17D1C825`)
   - `KRbrowser-Portable-4.6.0-x64.zip` (328.4 MiB, `FileVersion 4.6.0.0`, SHA-256 `FF18A5D750DFA5FB2D7241BE0264AAF3A823B23663AE26D831CE9CA6D1A2898E`)
+
+
+# 4.6.1 — KR Translate Clean-Install Local Voice Download & Startup Hotfix / Хотфикс первого запуска и загрузки локальной озвучки KR Translate
+
+### English
+- **Embeddable Python Startup Fix (`native/live_translate/run_service.py`, `native/vot.h`, `native/package.ps1`):** Windows embeddable Python 3.11 (`python311._pth`) ignores `PYTHONPATH`, which caused `pythonw.exe -m krlive.service` to fail with `ModuleNotFoundError` on clean systems without a dev `.venv`. Added a dedicated `LiveTranslate/run_service.py` entrypoint that prepends its directory to `sys.path` before starting `krlive.service`.
+- **Corrected On-Demand Model URLs (`native/live_translate/krlive/model_manager.py`):** Updated GigaEdge GGUF source to `amx-community/GigaEdge-TTS-GGUF` and TinyASR / Silero VAD sources to `TelegramMessenger/TinyASR/resolve/main/models/*.gz` with automatic `gzip` decompression (verified end-to-end download on a clean embeddable Python in ~52 s).
+- **Clear Error Display (`native/kr_voice.js`):** Local service startup/download errors are now displayed directly inside the KR Translate menu instead of silently resetting to the consent button.
+
+### Русский
+- **Исправлен запуск на чистом Windows с embeddable Python (`native/live_translate/run_service.py`, `native/vot.h`, `native/package.ps1`):** встроенный `python-3.11.9-embed` с файлом `python311._pth` игнорирует `PYTHONPATH`, из-за чего `pythonw.exe -m krlive.service` падал с `ModuleNotFoundError` на чистой машине. Добавлен запускатель `LiveTranslate/run_service.py`, гарантирующий подключение пакета `krlive`.
+- **Исправлены ссылки загрузки моделей (`native/live_translate/krlive/model_manager.py`):** GigaEdge переключён на официальный `amx-community/GigaEdge-TTS-GGUF`, а TinyASR и Silero VAD — на актуальные `models/en-ru-uk.tzf.gz` и `models/silero_vad.onnx.gz` с автоматической распаковкой `gzip` (проверено полным скачиванием с нуля за ~52 с).
+- **Отображение ошибок в меню KR Translate (`native/kr_voice.js`):** при ошибке запуска или загрузки локального сервиса меню показывает причину вместо тихого возврата к кнопке «Скачать».
+- **Релизные артефакты (`dist/`):**
+  - `KRbrowser-Setup-4.6.1-x64.exe` (272.1 MiB, `FileVersion 4.6.1.0`, SHA-256 `414FBA1761848AAB47D881C741E5C05C53724AEB33DD365B978B28B6C8A8B3C0`)
+  - `KRbrowser-Portable-4.6.1-x64.zip` (328.3 MiB, `FileVersion 4.6.1.0`, SHA-256 `0F6F100E30F8AF8A9C31FB5C3B144206F39829DE0F3343F7833CE4B2F748DC67`)

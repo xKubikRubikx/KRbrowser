@@ -509,3 +509,9 @@ KR4. Изолированные прогоны work/kr4-final.cjs и work/kr4qa.
   - `native/verify-versions.ps1`: `VERSION=4.6.0`, `Launcher=4.6.0.0`, `Setup=4.6.0.0`, `Manifest=4.6.0`, `ECDSA=PASS` (`KRUPDATE1=true`, `KRSETUP1=true`) — PASS.
   - `node native/smoke.cjs` на упакованном `release/KRbrowser-4.6.0-dev/Application/chrome.exe` — PASS.
   - `node native/upgrade-test.cjs`: изолированное подписанное обновление `4.5.1 → 4.6.0` с сохранением профиля `Data` — PASS.
+
+## 4.6.1 · Хотфикс первого запуска и загрузки локальной озвучки KR Translate (01.01.2027)
+
+- Живой тест загрузки с нуля на чистом embeddable Python 3.11 (`run_service.py` + `model_manager.py`): `voice_bin`, `gigaedge-tts-f16.gguf`, `en-ru-uk.tzf.gz`, `silero_vad.onnx.gz`, `opus-mt-en-ru-ct2-int8.zip` — полная загрузка, распаковка и переход в `state=listening` за `52 с` — PASS.
+- `node native/local-voice-test.cjs` на свежесобранном `out/KR/chrome.exe` (чистый embeddable Python без dev `.venv`): `5/5 PASS` (`LOCAL_VOICE_E2E_ALL_PASS`).
+- `node native/assemble.cjs --test` (`161` файл, `changes required: 0`), MSI audit (`294` файла), `verify-versions.ps1` (`VERSION=4.6.1`, `ECDSA=PASS`), упакованный `smoke.cjs` и `upgrade-test.cjs` (`4.6.0 → 4.6.1`) — PASS.
