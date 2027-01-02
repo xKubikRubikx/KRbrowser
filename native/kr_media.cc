@@ -268,8 +268,7 @@ void KrMedia::ResourceLoadComplete(content::RenderFrameHost* frame,
   }
 
   if (is_fragment_path ||
-      (stream.empty() && is_audio && info.http_status_code == 200 &&
-       raw_bytes > 0 && raw_bytes < 32768)) {
+      (stream.empty() && is_audio && raw_bytes > 0 && raw_bytes < 32768)) {
     return;
   }
 

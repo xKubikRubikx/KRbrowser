@@ -40,8 +40,13 @@
 #include "chrome/common/chrome_isolated_world_ids.h"
 #include "content/public/browser/focused_node_details.h"
 #include "content/public/common/referrer.h"
+#include "net/cookies/canonical_cookie.h"
+#include "net/cookies/cookie_access_result.h"
+#include "net/cookies/cookie_options.h"
+#include "net/cookies/cookie_partition_key_collection.h"
 #include "net/cookies/site_for_cookies.h"
 #include "net/http/http_response_headers.h"
+#include "services/network/public/mojom/cookie_manager.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 // KR_DLP_CLASS
 class KrDlp final : public content::WebContentsObserver,
@@ -2468,6 +2473,15 @@ class KrDlp final : public content::WebContentsObserver,
       case -17:
         return ru ? u"Недостаточно свободного места на диске для загрузки."
                   : u"Not enough free disk space for download.";
+      case -18:
+        return ru ? u"YouTube требует вход в аккаунт с этого IP — войди в YouTube в браузере и повтори."
+                  : u"YouTube requires signing in from this IP — sign in to YouTube and retry.";
+      case -19:
+        return ru ? u"Открой нужное видео или наведи курсор прямо на карточку ролика."
+                  : u"Open a video page or hover directly over a video card.";
+      case -20:
+        return ru ? u"Видео приватное или недоступно для этого аккаунта."
+                  : u"This video is private or unavailable for this account.";
       default:
         return ru ? u"Не удалось скачать медиа — сайт ограничил доступ или источник недоступен."
                   : u"Download failed — source unavailable or restricted by the site.";
@@ -2479,6 +2493,16 @@ class KrDlp final : public content::WebContentsObserver,
     if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS() || url.has_username() || url.has_password())
       return;
     const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
+    // On YouTube feed/home pages without a specific video, guide the user clearly.
+    const std::string p_low = base::ToLowerASCII(url.path());
+    const std::string q_low = base::ToLowerASCII(url.query());
+    if ((url.DomainIs("youtube.com") || url.DomainIs("music.youtube.com")) &&
+        q_low.find("v=") == std::string::npos &&
+        !p_low.starts_with("/shorts/") && !p_low.starts_with("/live/") &&
+        !p_low.starts_with("/embed/")) {
+      FailWithCode(-19);
+      return;
+    }
     base::FilePath exe_dir;
     if (!base::PathService::Get(base::DIR_EXE, &exe_dir)) return;
     base::FilePath media_dir = exe_dir.AppendASCII("Media");
@@ -2554,8 +2578,6 @@ class KrDlp final : public content::WebContentsObserver,
     cmd.AppendArgPath(out_dir);
     cmd.AppendArg("-o");
     cmd.AppendArg("%(title).120B [%(id)s].%(ext)s");
-    cmd.AppendArg("--");
-    cmd.AppendArg(url.spec());
 
     auto shared = base::MakeRefCounted<SharedState>();
     active_state_ = shared;
@@ -2567,11 +2589,62 @@ class KrDlp final : public content::WebContentsObserver,
     NotifyOverlay("downloading", base::UTF16ToUTF8(message_));
     callbacks_.Notify();
 
+    // Pass ephemeral, single-domain session cookies only for regular profiles
+    // (never Off-The-Record/Incognito, never persisted, zero-wiped & deleted on exit).
+    if (!profile->IsOffTheRecord()) {
+      auto* cookie_mgr = profile->GetDefaultStoragePartition()
+                             ->GetCookieManagerForBrowserProcess();
+      if (cookie_mgr) {
+        cookie_mgr->GetCookieList(
+            url, net::CookieOptions::MakeAllInclusive(),
+            net::CookiePartitionKeyCollection::ContainsAll(),
+            base::BindOnce(&KrDlp::OnCookiesReadyForYtDlp, weak_.GetWeakPtr(),
+                           url, std::move(cmd), std::move(proxy_arg), std::move(shared)));
+        return;
+      }
+    }
+    LaunchYtDlpWorker(url, std::move(cmd), std::move(proxy_arg), std::string(), std::move(shared));
+  }
+
+  void OnCookiesReadyForYtDlp(
+      GURL url,
+      base::CommandLine cmd,
+      std::string proxy_arg,
+      scoped_refptr<SharedState> shared,
+      const net::CookieAccessResultList& cookies,
+      const net::CookieAccessResultList&) {
+    if (active_state_.get() != shared.get() || shared->IsDone()) return;
+    std::string netscape;
+    if (!cookies.empty()) {
+      netscape = "# Netscape HTTP Cookie File\n";
+      for (const auto& entry : cookies) {
+        const auto& c = entry.cookie;
+        if (c.Name().empty()) continue;
+        std::string dom = c.Domain();
+        const bool include_sub = !dom.empty() && dom[0] == '.';
+        int64_t exp = c.IsPersistent()
+            ? c.ExpiryDate().InSecondsFSinceUnixEpoch()
+            : 0;
+        if (exp < 0) exp = 0;
+        netscape += dom + "\t" + (include_sub ? "TRUE" : "FALSE") + "\t" +
+                    c.Path() + "\t" + (c.SecureAttribute() ? "TRUE" : "FALSE") + "\t" +
+                    base::NumberToString(exp) + "\t" + c.Name() + "\t" + c.Value() + "\n";
+      }
+    }
+    LaunchYtDlpWorker(url, std::move(cmd), std::move(proxy_arg), std::move(netscape), std::move(shared));
+  }
+
+  void LaunchYtDlpWorker(const GURL& url,
+                         base::CommandLine cmd,
+                         std::string proxy_arg,
+                         std::string cookies_txt,
+                         scoped_refptr<SharedState> shared) {
     auto ui_runner = base::SingleThreadTaskRunner::GetCurrentDefault();
     base::ThreadPool::PostTask(
         FROM_HERE, {base::MayBlock(), base::WithBaseSyncPrimitives(), base::TaskPriority::USER_VISIBLE},
         base::BindOnce(&KrDlp::RunWorker, weak_.GetWeakPtr(), ui_runner,
-                       std::move(cmd), std::move(proxy_arg), std::move(shared)));
+                       url, std::move(cmd), std::move(proxy_arg),
+                       std::move(cookies_txt), std::move(shared)));
   }
 
  private:
@@ -2611,15 +2684,56 @@ class KrDlp final : public content::WebContentsObserver,
     ~SharedState() { KillAll(); }
   };
 
+  static void SecureDeleteTempFile(const base::FilePath& path) {
+    if (path.empty()) return;
+    if (auto sz = base::GetFileSize(path); sz && *sz > 0 && *sz <= 1024 * 1024) {
+      std::string zeros(static_cast<size_t>(*sz), '\0');
+      base::WriteFile(path, zeros);
+    }
+    base::DeleteFile(path);
+  }
+
   static void RunWorker(base::WeakPtr<KrDlp> self,
                         scoped_refptr<base::SingleThreadTaskRunner> ui_runner,
+                        GURL url,
                         base::CommandLine cmd,
                         std::string proxy_arg,
+                        std::string cookies_txt,
                         scoped_refptr<SharedState> state) {
     if (!base::PathExists(cmd.GetProgram())) {
+      state->MarkDone();
       ui_runner->PostTask(FROM_HERE, base::BindOnce(&KrDlp::OnFinished, self, state, -3));
       return;
     }
+    base::FilePath cookie_file;
+    if (!cookies_txt.empty() && base::CreateTemporaryFile(&cookie_file)) {
+      if (base::WriteFile(cookie_file, cookies_txt)) {
+        cmd.AppendArg("--cookies");
+        cmd.AppendArgPath(cookie_file);
+      } else {
+        base::DeleteFile(cookie_file);
+        cookie_file.clear();
+      }
+    }
+    // Zero sensitive buffer in RAM immediately after writing temp file.
+    if (!cookies_txt.empty()) {
+      std::fill(cookies_txt.begin(), cookies_txt.end(), '\0');
+      cookies_txt.clear();
+    }
+    cmd.AppendArg("--");
+    cmd.AppendArg(url.spec());
+
+    // Capture stderr to a disposable temp file to provide human-readable errors
+    // (e.g. YouTube bot/sign-in check vs private video) without pipe deadlocks.
+    base::FilePath err_file;
+    base::win::ScopedHandle err_handle;
+    if (base::CreateTemporaryFile(&err_file)) {
+      SECURITY_ATTRIBUTES sa = {sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
+      err_handle.Set(::CreateFileW(
+          err_file.value().c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+          &sa, CREATE_ALWAYS, FILE_ATTRIBUTE_TEMPORARY, nullptr));
+    }
+
     base::win::ScopedHandle job(::CreateJobObjectW(nullptr, nullptr));
     if (job.is_valid()) {
       JOBOBJECT_EXTENDED_LIMIT_INFORMATION info = {};
@@ -2629,10 +2743,16 @@ class KrDlp final : public content::WebContentsObserver,
     }
     base::LaunchOptions opts;
     opts.start_hidden = true;
+    if (err_handle.is_valid()) {
+      opts.stderr_handle = err_handle.get();
+      opts.handles_to_inherit.push_back(err_handle.get());
+    }
     opts.environment[L"HTTP_PROXY"] = base::UTF8ToWide(proxy_arg);
     opts.environment[L"HTTPS_PROXY"] = base::UTF8ToWide(proxy_arg);
     opts.environment[L"ALL_PROXY"] = base::UTF8ToWide(proxy_arg);
     base::Process proc = base::LaunchProcess(cmd, opts);
+    // Parent closes write handle so child exit cleanly releases file.
+    err_handle.Close();
     int exit_code = -1;
     if (proc.IsValid()) {
       if (job.is_valid()) {
@@ -2643,6 +2763,9 @@ class KrDlp final : public content::WebContentsObserver,
         if (state->cancelled) {
           if (job.is_valid()) ::TerminateJobObject(job.get(), 1);
           proc.Terminate(1, false);
+          SecureDeleteTempFile(cookie_file);
+          if (!err_file.empty()) base::DeleteFile(err_file);
+          state->MarkDone();
           ui_runner->PostTask(FROM_HERE, base::BindOnce(&KrDlp::OnFinished, self, state, -2));
           return;
         }
@@ -2660,6 +2783,22 @@ class KrDlp final : public content::WebContentsObserver,
         if (state->cancelled) exit_code = -2;
       }
     }
+    SecureDeleteTempFile(cookie_file);
+    if (exit_code != 0 && exit_code != -2 && !err_file.empty()) {
+      std::string err_text;
+      base::ReadFileToStringWithMaxSize(err_file, &err_text, 16384);
+      const std::string low = base::ToLowerASCII(err_text);
+      if (low.find("sign in to confirm") != std::string::npos ||
+          low.find("not a bot") != std::string::npos ||
+          low.find("use --cookies") != std::string::npos) {
+        exit_code = -18;
+      } else if (low.find("private video") != std::string::npos ||
+                 low.find("members-only") != std::string::npos ||
+                 low.find("sign in if you") != std::string::npos) {
+        exit_code = -20;
+      }
+    }
+    if (!err_file.empty()) base::DeleteFile(err_file);
     state->MarkDone();
     ui_runner->PostTask(FROM_HERE, base::BindOnce(&KrDlp::OnFinished, self, state, exit_code));
   }
