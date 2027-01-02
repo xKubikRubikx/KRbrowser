@@ -53,7 +53,7 @@ function generate(original){
   if(fs.existsSync(voiceConfig))fs.copyFileSync(voiceConfig,path.join(tmp,'native','voice.local.json'))
   git(stage,['init','-q'])
   git(stage,['-c','core.autocrlf=false','apply','../matte.patch'])
-  for(const cmd of ['baseline','session','brand','webui','controls','media','pin','network','filters/overlay','payments','downloads','nuc','audio','split','capture','sites','translate','rate','portable','dns','privacy','privacy_shield','history','center','polish','vot','data_ext','updater','media_dlp','auto_import','cryo','singularity','independence','perf_opt','dock']){
+  for(const cmd of ['baseline','session','brand','webui','controls','media','pin','network','filters/overlay','payments','downloads','media_hunter2','nuc','audio','split','capture','sites','translate','rate','portable','dns','privacy','privacy_shield','history','center','polish','vot','data_ext','updater','media_dlp','auto_import','cryo','singularity','independence','perf_opt','dock']){
    cp.execFileSync(process.execPath,[path.join(tmp,'native',cmd+'.cjs'),'--sources'],{cwd:tmp,windowsHide:true})
   }
   cp.execFileSync(process.execPath,['--check',path.join(stage,'chrome/browser/resources/kr/home.js')],{windowsHide:true})

@@ -1,10 +1,12 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -26,7 +28,10 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/synchronization/lock.h"
+#include "base/system/sys_info.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
+#include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "base/uuid.h"
 #include "base/win/scoped_handle.h"
@@ -36,14 +41,59 @@
 #include "content/public/browser/focused_node_details.h"
 #include "content/public/common/referrer.h"
 #include "net/cookies/site_for_cookies.h"
+#include "net/http/http_response_headers.h"
+#include "services/network/public/mojom/url_response_head.mojom.h"
 // KR_DLP_CLASS
 class KrDlp final : public content::WebContentsObserver,
                     public content::WebContentsUserData<KrDlp> {
   struct SharedState;
+  // Lazy per-Profile keeper that allows in-flight yt-dlp/FFmpeg/direct tasks
+  // to finish cleanly after the initiating tab closes, while still killing
+  // everything cleanly when the Profile / browser shuts down.
+  class DetachedKeeper final : public base::SupportsUserData::Data {
+   public:
+    inline static constexpr int kKey = 0;
+    static DetachedKeeper* GetOrCreate(Profile* profile) {
+      if (!profile) return nullptr;
+      auto* existing = static_cast<DetachedKeeper*>(profile->GetUserData(&kKey));
+      if (!existing) {
+        auto created = std::make_unique<DetachedKeeper>();
+        existing = created.get();
+        profile->SetUserData(&kKey, std::move(created));
+      }
+      return existing;
+    }
+    void AdoptProcess(scoped_refptr<SharedState> st) {
+      if (!st) return;
+      Prune();
+      processes_.push_back(std::move(st));
+    }
+    void AdoptLoader(std::unique_ptr<network::SimpleURLLoader> loader) {
+      if (!loader) return;
+      loaders_.push_back(std::move(loader));
+      if (loaders_.size() > 16) loaders_.erase(loaders_.begin());
+    }
+    ~DetachedKeeper() override {
+      loaders_.clear();
+      for (auto& st : processes_) {
+        if (st) st->KillAll();
+      }
+      processes_.clear();
+    }
+   private:
+    void Prune() {
+      std::erase_if(processes_, [](const scoped_refptr<SharedState>& st) {
+        return !st || st->IsDone();
+      });
+    }
+    std::vector<scoped_refptr<SharedState>> processes_;
+    std::vector<std::unique_ptr<network::SimpleURLLoader>> loaders_;
+  };
   struct StreamSegment {
     GURL url;
     int64_t range_from = -1;
     int64_t range_to = -1;
+    int attempts = 0;
   };
   struct StreamJob {
     uint64_t id = 0;
@@ -53,11 +103,22 @@ class KrDlp final : public content::WebContentsObserver,
     base::FilePath temp_dir;
     std::u16string safe_name;
     std::vector<StreamSegment> segments;
-    size_t index = 0;
+    size_t next_dispatch = 0;
+    size_t next_write = 0;
+    size_t completed = 0;
+    int concurrency = 4;
+    int max_concurrency = 6;
+    int retries = 0;
+    bool writing = false;
+    bool failed = false;
+    base::TimeTicks started_at = base::TimeTicks::Now();
     uint64_t total_bytes = 0;
     int depth = 0;
     bool is_fmp4 = false;
     bool is_mp3 = false;
+    scoped_refptr<base::SequencedTaskRunner> disk_runner;
+    std::map<size_t, std::unique_ptr<network::SimpleURLLoader>> active_loaders;
+    std::map<size_t, std::string> ready_chunks;
   };
   enum class SniffKind {
     kEmpty,
@@ -86,7 +147,7 @@ class KrDlp final : public content::WebContentsObserver,
           base::BindRepeating(&KrDlp::OnKrMediaChanged, weak_.GetWeakPtr()));
     }
   }
-  ~KrDlp() override { Cancel(); }
+  ~KrDlp() override { DetachOrCancelOnTabClose(); }
 
   base::CallbackListSubscription Subscribe(base::RepeatingClosure cb) {
     return callbacks_.Add(std::move(cb));
@@ -244,7 +305,62 @@ class KrDlp final : public content::WebContentsObserver,
     StartUrl(target, mode);
   }
 
-  void WebContentsDestroyed() override { Cancel(); }
+  void WebContentsDestroyed() override { DetachOrCancelOnTabClose(); }
+
+  // Media Hunter 2.0: Closing the originating tab must not abruptly kill an
+  // already-running yt-dlp/FFmpeg/direct download. Transfer ownership to the
+  // Profile-scoped DetachedKeeper so it finishes cleanly, and still terminates
+  // cleanly on browser exit.
+  void DetachOrCancelOnTabClose() {
+    feed_timer_.Stop();
+    Profile* profile = web_contents()
+        ? Profile::FromBrowserContext(web_contents()->GetBrowserContext())
+        : nullptr;
+    if (profile && active_state_ && !active_state_->IsDone()) {
+      if (auto* keeper = DetachedKeeper::GetOrCreate(profile)) {
+        keeper->AdoptProcess(std::move(active_state_));
+      }
+    }
+    if (profile && direct_loader_) {
+      if (auto* keeper = DetachedKeeper::GetOrCreate(profile)) {
+        keeper->AdoptLoader(std::move(direct_loader_));
+      }
+    }
+    // In-progress multi-segment stream jobs depend on callbacks into KrDlp;
+    // clean their temp files safely if the tab is destroyed mid-fetch.
+    if (stream_job_) {
+      ++stream_seq_;
+      base::FilePath to_clean = stream_job_->temp_dir;
+      stream_job_->active_loaders.clear();
+      stream_job_->ready_chunks.clear();
+      stream_job_.reset();
+      if (!to_clean.empty()) {
+        base::ThreadPool::PostTask(
+            FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
+            base::BindOnce(base::IgnoreResult(&base::DeletePathRecursively), to_clean));
+      }
+    }
+    state_.clear();
+    message_.clear();
+  }
+
+  static bool HasEnoughDiskSpace(const base::FilePath& dir, int64_t min_bytes) {
+    base::FilePath check_dir = dir;
+    if (!base::DirectoryExists(check_dir)) {
+      base::CreateDirectory(check_dir);
+    }
+    std::optional<int64_t> free_bytes = base::SysInfo::AmountOfFreeDiskSpace(check_dir);
+    if (!free_bytes.has_value()) return true;  // Unknown filesystem: do not false-fail.
+    return *free_bytes >= min_bytes;
+  }
+
+  static base::FilePath MakeSafeLongWinPath(const base::FilePath& p) {
+    const std::wstring& w = p.value();
+    if (w.size() >= 240 && !w.starts_with(L"\\\\?\\") && w.size() >= 3 && w[1] == L':') {
+      return base::FilePath(L"\\\\?\\" + w);
+    }
+    return p;
+  }
 
   void Cancel() {
     ++stream_seq_;
@@ -252,6 +368,8 @@ class KrDlp final : public content::WebContentsObserver,
     direct_loader_.reset();
     if (stream_job_) {
       base::FilePath to_clean = stream_job_->temp_dir;
+      stream_job_->active_loaders.clear();
+      stream_job_->ready_chunks.clear();
       stream_job_.reset();
       if (!to_clean.empty()) {
         base::ThreadPool::PostTask(
@@ -732,6 +850,10 @@ class KrDlp final : public content::WebContentsObserver,
       return;
     }
     last_dir_ = DownloadPrefs::FromBrowserContext(profile)->DownloadPath();
+    if (!HasEnoughDiskSpace(last_dir_, 128LL * 1024 * 1024)) {
+      FailWithCode(-17);
+      return;
+    }
     last_audio_ = true;
     state_ = "downloading";
     message_ = keep_original
@@ -779,7 +901,7 @@ class KrDlp final : public content::WebContentsObserver,
         base::BindOnce(&KrDlp::OnDirectMp3Downloaded, weak_.GetWeakPtr(),
                        target, last_dir_, safe_name, keep_original,
                        /*verify_mp3=*/false, allow_fallback),
-        256 * 1024 * 1024);
+        2048LL * 1024 * 1024);
   }
 
   void OnDirectMp3Downloaded(GURL source_url,
@@ -1014,11 +1136,13 @@ class KrDlp final : public content::WebContentsObserver,
     }
 
     base::DeleteFile(temp_path);
-    if (exit_code == 0 && !::MoveFileW(dest.value().c_str(), final_path.value().c_str())) {
+    if (exit_code == 0 && !::MoveFileW(MakeSafeLongWinPath(dest).value().c_str(),
+                                       MakeSafeLongWinPath(final_path).value().c_str())) {
       exit_code = -1;
     }
     if (exit_code != 0) base::DeleteFile(dest);
     if (exit_code == -1094995529) exit_code = -14;
+    state->MarkDone();
     ui_runner->PostTask(FROM_HERE, base::BindOnce(&KrDlp::OnAudioWorkerDone, self, state, exit_code, source_url, safe_name, allow_fallback));
   }
 
@@ -1354,6 +1478,10 @@ class KrDlp final : public content::WebContentsObserver,
       return;
     }
     last_dir_ = DownloadPrefs::FromBrowserContext(profile)->DownloadPath();
+    if (!HasEnoughDiskSpace(last_dir_, 128LL * 1024 * 1024)) {
+      FailWithCode(-17);
+      return;
+    }
     last_audio_ = true;
     state_ = "downloading";
     message_ = ru ? u"Загружаю манифест аудиопотока…" : u"Fetching audio stream manifest…";
@@ -1900,11 +2028,24 @@ class KrDlp final : public content::WebContentsObserver,
 
   void StartDownloadingSegments(std::vector<StreamSegment> segs) {
     if (!stream_job_) return;
+    if (!HasEnoughDiskSpace(stream_job_->out_dir, 128LL * 1024 * 1024)) {
+      FailWithCode(-17);
+      return;
+    }
     stream_job_->segments = std::move(segs);
-    stream_job_->index = 0;
+    stream_job_->next_dispatch = 0;
+    stream_job_->next_write = 0;
+    stream_job_->completed = 0;
+    stream_job_->concurrency = stream_job_->segments.size() >= 8 ? 4 : 2;
+    stream_job_->max_concurrency = 6;
+    stream_job_->retries = 0;
+    stream_job_->writing = false;
+    stream_job_->failed = false;
+    stream_job_->started_at = base::TimeTicks::Now();
     stream_job_->total_bytes = 0;
+    stream_job_->disk_runner = base::ThreadPool::CreateSequencedTaskRunner(
+        {base::MayBlock(), base::TaskPriority::USER_VISIBLE});
     const uint64_t job_id = stream_job_->id;
-    auto ui_runner = base::SingleThreadTaskRunner::GetCurrentDefault();
     base::ThreadPool::PostTaskAndReplyWithResult(
         FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
         base::BindOnce([]() {
@@ -1931,26 +2072,85 @@ class KrDlp final : public content::WebContentsObserver,
       return;
     }
     stream_job_->temp_dir = temp_dir;
-    FetchNextStreamSegment();
+    PumpStreamSegments(job_id);
   }
 
-  void FetchNextStreamSegment() {
-    if (!stream_job_ || !web_contents()) return;
-    if (stream_job_->index >= stream_job_->segments.size()) {
+  void UpdateStreamProgressMessage() {
+    if (!stream_job_) return;
+    const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
+    const size_t cur = stream_job_->completed;
+    const size_t total = stream_job_->segments.size();
+    std::u16string msg = (ru ? u"Скачиваю аудиопоток " : u"Downloading audio stream ") +
+                         base::NumberToString16(cur) + u"/" + base::NumberToString16(total);
+    const double secs = (base::TimeTicks::Now() - stream_job_->started_at).InSecondsF();
+    if (secs > 0.15 && stream_job_->total_bytes > 0) {
+      const int64_t bps = static_cast<int64_t>(stream_job_->total_bytes / secs);
+      if (bps >= 1024 * 1024) {
+        const int64_t tenths = (bps * 10) / (1024 * 1024);
+        msg += u" · " + base::NumberToString16(tenths / 10) + u"." +
+               base::NumberToString16(tenths % 10) + (ru ? u" МБ/с" : u" MB/s");
+      } else if (bps >= 1024) {
+        msg += u" · " + base::NumberToString16(bps / 1024) + (ru ? u" КБ/с" : u" KB/s");
+      }
+    }
+    msg += u"…";
+    message_ = std::move(msg);
+    NotifyOverlay("downloading", base::UTF16ToUTF8(message_));
+    callbacks_.Notify();
+  }
+
+  // Adaptive parallel fetcher with bounded out-of-order memory window (<= 8 segments).
+  void PumpStreamSegments(uint64_t job_id) {
+    if (!stream_job_ || stream_job_->id != job_id || stream_job_->failed || !web_contents()) {
+      return;
+    }
+    if (stream_job_->next_write >= stream_job_->segments.size()) {
       FinishStreamAssembly();
       return;
     }
-    const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
-    const size_t cur = stream_job_->index + 1;
-    const size_t total = stream_job_->segments.size();
-    message_ = (ru ? u"Скачиваю аудиопоток " : u"Downloading audio stream ") +
-               base::NumberToString16(cur) + u"/" + base::NumberToString16(total) + u"…";
-    NotifyOverlay("downloading", base::UTF16ToUTF8(message_));
-    callbacks_.Notify();
-
     auto* profile = Profile::FromBrowserContext(web_contents()->GetBrowserContext());
     if (!profile) return;
-    const auto& seg = stream_job_->segments[stream_job_->index];
+    if (IsKillSwitchLocked(profile, nullptr)) {
+      stream_job_->failed = true;
+      stream_job_->active_loaders.clear();
+      const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
+      SetErrorMessage(ru
+          ? u"VPN заблокирован (Kill Switch). Переподключись или отключи VPN."
+          : u"VPN is locked (Kill Switch). Reconnect or disconnect VPN first.");
+      return;
+    }
+    // Scale concurrency up gently from 4 -> 6 on clean streams with >= 12 segments
+    int target = stream_job_->concurrency;
+    if (stream_job_->retries == 0 && stream_job_->segments.size() >= 12 &&
+        stream_job_->completed >= 6) {
+      target = std::min(stream_job_->max_concurrency, 6);
+    }
+    constexpr size_t kMaxReorderWindow = 8;
+    while (static_cast<int>(stream_job_->active_loaders.size()) < target &&
+           stream_job_->next_dispatch < stream_job_->segments.size() &&
+           (stream_job_->next_dispatch - stream_job_->next_write) < kMaxReorderWindow) {
+      const size_t seg_idx = stream_job_->next_dispatch++;
+      DispatchStreamSegment(job_id, seg_idx);
+    }
+    UpdateStreamProgressMessage();
+  }
+
+  void DispatchStreamSegment(uint64_t job_id, size_t seg_idx) {
+    if (!stream_job_ || stream_job_->id != job_id || stream_job_->failed || !web_contents()) {
+      return;
+    }
+    auto* profile = Profile::FromBrowserContext(web_contents()->GetBrowserContext());
+    if (!profile) return;
+    if (IsKillSwitchLocked(profile, nullptr)) {
+      stream_job_->failed = true;
+      stream_job_->active_loaders.clear();
+      const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
+      SetErrorMessage(ru
+          ? u"VPN заблокирован (Kill Switch). Переподключись или отключи VPN."
+          : u"VPN is locked (Kill Switch). Reconnect or disconnect VPN first.");
+      return;
+    }
+    const auto& seg = stream_job_->segments[seg_idx];
     auto req = std::make_unique<network::ResourceRequest>();
     req->url = seg.url;
     req->method = "GET";
@@ -1969,7 +2169,7 @@ class KrDlp final : public content::WebContentsObserver,
     static constexpr auto kTag = net::DefineNetworkTrafficAnnotation("kr_audio_stream_segment", R"(
       semantics {
         sender: "KRbrowser Media Hunter"
-        description: "Downloads unencrypted HLS/DASH audio segments via profile network stack."
+        description: "Downloads unencrypted HLS/DASH audio segments in parallel via profile network stack."
         trigger: "User-initiated HLS/DASH audio download."
         data: "None."
         destination: WEBSITE
@@ -1980,62 +2180,141 @@ class KrDlp final : public content::WebContentsObserver,
         setting: "User-initiated download."
         policy_exception_justification: "Direct user action."
       })");
-    direct_loader_ = network::SimpleURLLoader::Create(std::move(req), kTag);
-    direct_loader_->SetTimeoutDuration(base::Seconds(30));
+    auto loader = network::SimpleURLLoader::Create(std::move(req), kTag);
+    loader->SetTimeoutDuration(base::Seconds(30));
+    auto* raw_loader = loader.get();
+    stream_job_->active_loaders[seg_idx] = std::move(loader);
     auto factory = profile->GetDefaultStoragePartition()
                        ->GetURLLoaderFactoryForBrowserProcess();
-    direct_loader_->DownloadToString(
+    raw_loader->DownloadToString(
         factory.get(),
         base::BindOnce(&KrDlp::OnStreamSegmentLoaded, weak_.GetWeakPtr(),
-                       stream_job_->id, stream_job_->index),
+                       job_id, seg_idx),
         32 * 1024 * 1024);
   }
 
   void OnStreamSegmentLoaded(uint64_t job_id,
                              size_t seg_idx,
                              std::optional<std::string> data) {
-    direct_loader_.reset();
-    if (!stream_job_ || stream_job_->id != job_id) return;
+    if (!stream_job_ || stream_job_->id != job_id || stream_job_->failed) return;
+    int http_code = 0;
+    int retry_after_sec = 0;
+    auto it_loader = stream_job_->active_loaders.find(seg_idx);
+    if (it_loader != stream_job_->active_loaders.end()) {
+      const auto* head = it_loader->second->ResponseInfo();
+      if (head && head->headers) {
+        http_code = head->headers->response_code();
+        std::optional<std::string> ra = head->headers->GetNormalizedHeader("Retry-After");
+        if (ra) base::StringToInt(*ra, &retry_after_sec);
+      }
+      stream_job_->active_loaders.erase(it_loader);
+    }
+
     if (!data || data->empty()) {
+      auto& seg = stream_job_->segments[seg_idx];
+      const bool retryable = (http_code == 0 || http_code == 408 || http_code == 425 ||
+                              http_code == 429 || (http_code >= 500 && http_code <= 504));
+      if (retryable && seg.attempts < 4) {
+        seg.attempts++;
+        stream_job_->retries++;
+        // Automatically step down concurrency when server throttles or drops segments
+        if (stream_job_->concurrency > 1) {
+          stream_job_->concurrency = std::max(1, stream_job_->concurrency / 2);
+        }
+        static constexpr std::array<int, 4> kRetryDelaysMs = {350, 900, 2000, 4200};
+        int delay_ms = kRetryDelaysMs[static_cast<size_t>(std::min(seg.attempts - 1, 3))];
+        if (retry_after_sec > 0) {
+          delay_ms = std::clamp(retry_after_sec * 1000, delay_ms, 15000);
+        }
+        base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
+            FROM_HERE,
+            base::BindOnce(&KrDlp::DispatchStreamSegment, weak_.GetWeakPtr(), job_id, seg_idx),
+            base::Milliseconds(delay_ms));
+        return;
+      }
+      stream_job_->failed = true;
+      stream_job_->active_loaders.clear();
       FailWithCode(-16);
       return;
     }
+
     // Guard against encrypted fMP4 segments (DRM boxes)
     if (stream_job_->is_fmp4 && seg_idx <= 1) {
       std::string_view head(data->data(), std::min<size_t>(data->size(), 65536));
       if (ContainsBytes(head, "pssh") || ContainsBytes(head, "tenc") ||
           ContainsBytes(head, "sinf") || ContainsBytes(head, "encv") ||
           ContainsBytes(head, "enca")) {
+        stream_job_->failed = true;
+        stream_job_->active_loaders.clear();
         FailWithCode(-10);
         return;
       }
     }
+
     stream_job_->total_bytes += data->size();
-    if (stream_job_->total_bytes > 256ULL * 1024 * 1024) {
-      FailWithCode(-16);
-      return;
-    }
-    const base::FilePath stitched_path = stream_job_->temp_dir.AppendASCII("stitched.bin");
-    const bool first = (seg_idx == 0);
-    base::ThreadPool::PostTaskAndReplyWithResult(
-        FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
-        base::BindOnce(
-            [](base::FilePath p, std::string chunk, bool is_first) {
-              if (is_first) return base::WriteFile(p, chunk);
-              return base::AppendToFile(p, chunk);
-            },
-            stitched_path, std::move(*data), first),
-        base::BindOnce(&KrDlp::OnStreamSegmentWritten, weak_.GetWeakPtr(), job_id));
+    stream_job_->completed++;
+    stream_job_->ready_chunks[seg_idx] = std::move(*data);
+    FlushOrderedStreamChunks(job_id);
+    PumpStreamSegments(job_id);
   }
 
-  void OnStreamSegmentWritten(uint64_t job_id, bool ok) {
+  void FlushOrderedStreamChunks(uint64_t job_id) {
+    if (!stream_job_ || stream_job_->id != job_id || stream_job_->writing || stream_job_->failed) {
+      return;
+    }
+    auto it = stream_job_->ready_chunks.find(stream_job_->next_write);
+    if (it == stream_job_->ready_chunks.end()) return;
+
+    // Coalesce contiguous ready segments into a single sequential disk write
+    std::string batch;
+    size_t written_count = 0;
+    const bool is_first = (stream_job_->next_write == 0);
+    while (it != stream_job_->ready_chunks.end() && it->first == stream_job_->next_write + written_count) {
+      batch.append(it->second);
+      auto erase_it = it++;
+      stream_job_->ready_chunks.erase(erase_it);
+      written_count++;
+      if (batch.size() >= 4 * 1024 * 1024) break;
+    }
+    stream_job_->writing = true;
+    const size_t new_next_write = stream_job_->next_write + written_count;
+    const base::FilePath stitched_path = stream_job_->temp_dir.AppendASCII("stitched.bin");
+    const base::FilePath ckpt_path = stream_job_->temp_dir.AppendASCII("progress.json");
+    const size_t total_segs = stream_job_->segments.size();
+    const uint64_t total_bytes = stream_job_->total_bytes;
+
+    stream_job_->disk_runner->PostTaskAndReplyWithResult(
+        FROM_HERE,
+        base::BindOnce(
+            [](base::FilePath p, base::FilePath ckpt, std::string chunk,
+               bool first, size_t done_segs, size_t all_segs, uint64_t bytes) {
+              // Persist strictly non-sensitive progress metadata (zero URLs/cookies/tokens)
+              bool ok = first ? base::WriteFile(p, chunk) : base::AppendToFile(p, chunk);
+              if (ok) {
+                std::string meta = "{\"done\":" + base::NumberToString(done_segs) +
+                                   ",\"total\":" + base::NumberToString(all_segs) +
+                                   ",\"bytes\":" + base::NumberToString(bytes) + "}";
+                base::WriteFile(ckpt, meta);
+              }
+              return ok;
+            },
+            stitched_path, ckpt_path, std::move(batch), is_first,
+            new_next_write, total_segs, total_bytes),
+        base::BindOnce(&KrDlp::OnStreamSegmentWritten, weak_.GetWeakPtr(), job_id, new_next_write));
+  }
+
+  void OnStreamSegmentWritten(uint64_t job_id, size_t new_next_write, bool ok) {
     if (!stream_job_ || stream_job_->id != job_id) return;
+    stream_job_->writing = false;
     if (!ok) {
+      stream_job_->failed = true;
+      stream_job_->active_loaders.clear();
       FailWithCode(-1);
       return;
     }
-    stream_job_->index++;
-    FetchNextStreamSegment();
+    stream_job_->next_write = new_next_write;
+    FlushOrderedStreamChunks(job_id);
+    PumpStreamSegments(job_id);
   }
 
   void FinishStreamAssembly() {
@@ -2143,11 +2422,13 @@ class KrDlp final : public content::WebContentsObserver,
       exit_code = -14;
     }
     base::DeletePathRecursively(temp_dir);
-    if (exit_code == 0 && !::MoveFileW(dest.value().c_str(), final_path.value().c_str())) {
+    if (exit_code == 0 && !::MoveFileW(MakeSafeLongWinPath(dest).value().c_str(),
+                                       MakeSafeLongWinPath(final_path).value().c_str())) {
       exit_code = -1;
     }
     if (exit_code != 0) base::DeleteFile(dest);
     if (exit_code == -1094995529) exit_code = -14;
+    state->MarkDone();
     ui_runner->PostTask(FROM_HERE, base::BindOnce(&KrDlp::OnFinished, self, state, exit_code));
   }
 
@@ -2184,6 +2465,9 @@ class KrDlp final : public content::WebContentsObserver,
       case -16:
         return ru ? u"Не удалось загрузить сегменты аудиопотока (проверь сеть или VPN)."
                   : u"Failed to download audio stream segments (check network or VPN).";
+      case -17:
+        return ru ? u"Недостаточно свободного места на диске для загрузки."
+                  : u"Not enough free disk space for download.";
       default:
         return ru ? u"Не удалось скачать медиа — сайт ограничил доступ или источник недоступен."
                   : u"Download failed — source unavailable or restricted by the site.";
@@ -2202,6 +2486,10 @@ class KrDlp final : public content::WebContentsObserver,
     auto* profile = Profile::FromBrowserContext(web_contents()->GetBrowserContext());
     base::FilePath out_dir = DownloadPrefs::FromBrowserContext(profile)->DownloadPath();
     last_dir_ = out_dir;
+    if (!HasEnoughDiskSpace(out_dir, 128LL * 1024 * 1024)) {
+      FailWithCode(-17);
+      return;
+    }
 
     std::string proxy_arg;
     if (IsKillSwitchLocked(profile, &proxy_arg)) {
@@ -2214,8 +2502,17 @@ class KrDlp final : public content::WebContentsObserver,
     base::CommandLine cmd(ytdlp);
     cmd.AppendArg("--ignore-config");
     cmd.AppendArg("--no-playlist");
-    cmd.AppendArg("--no-part");
     cmd.AppendArg("--no-warnings");
+    cmd.AppendArg("--concurrent-fragments");
+    cmd.AppendArg("4");
+    cmd.AppendArg("--retries");
+    cmd.AppendArg("8");
+    cmd.AppendArg("--fragment-retries");
+    cmd.AppendArg("8");
+    cmd.AppendArg("--retry-sleep");
+    cmd.AppendArg("fragment:exp=1:10");
+    cmd.AppendArg("--file-access-retries");
+    cmd.AppendArg("5");
     cmd.AppendArg("--ffmpeg-location");
     cmd.AppendArgPath(media_dir);
     if (web_contents() && web_contents()->GetLastCommittedURL().SchemeIsHTTPOrHTTPS()) {
@@ -2283,10 +2580,22 @@ class KrDlp final : public content::WebContentsObserver,
     base::win::ScopedHandle job;
     base::Process proc;
     bool cancelled = false;
+    bool done = false;
+
+    bool IsDone() {
+      base::AutoLock guard(lock);
+      return done || cancelled;
+    }
+
+    void MarkDone() {
+      base::AutoLock guard(lock);
+      done = true;
+    }
 
     void KillAll() {
       base::AutoLock guard(lock);
       cancelled = true;
+      done = true;
       if (job.is_valid()) {
         ::TerminateJobObject(job.get(), 1);
         job.Close();
@@ -2351,6 +2660,7 @@ class KrDlp final : public content::WebContentsObserver,
         if (state->cancelled) exit_code = -2;
       }
     }
+    state->MarkDone();
     ui_runner->PostTask(FROM_HERE, base::BindOnce(&KrDlp::OnFinished, self, state, exit_code));
   }
 
