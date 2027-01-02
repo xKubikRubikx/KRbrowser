@@ -2,7 +2,10 @@
 
 - **`native/support.js`, `native/liquid.css`:** сердечко на стартовой → капсула `♡ Поддержка` / `♡ Support` (узкие окна ≤540 px — круглая иконка), док миров сдвинут на `+148px`.
 - **`native/network.js`:** `#krPartner` (Blook VPN) больше не скрывается при наличии своих серверов/подписок.
-- **Проверки:** `support-dock-test.cjs --ui` (RU + EN), `liquid-test.cjs` (RU/EN, 15 разделов, 1280/425), визуальная проверка скриншотов стартовой (RU/EN) и окна VPN, упакованный `smoke.cjs`, `upgrade-test.cjs` (`4.6.2 → 4.6.3`), `assemble.cjs --test`, MSI audit, `verify-versions.ps1` (`ECDSA=PASS`).
+- **Проверки и артефакты `v4.6.3` (`Latest`):** `support-dock-test.cjs --ui` (RU + EN), `liquid-test.cjs` (RU/EN, 15 разделов, 1280/425), визуальная проверка скриншотов стартовой (RU/EN) и окна VPN, упакованный `smoke.cjs`, `upgrade-test.cjs` (`4.6.2 → 4.6.3`), `assemble.cjs --test` (`161` файл, `0` расхождений), MSI audit (`294` файла), `verify-versions.ps1` (`VERSION=4.6.3`, `ECDSA=PASS`).
+  - `dist/KRbrowser-Setup-4.6.3-x64.exe` (`272.1 MiB`, `FileVersion 4.6.3.0`, `SHA-256: 61B9EADFDC6A2B9B3A0D5383D666C255EB518BF80DE2318E28AA887DDBD74E31`)
+  - `dist/KRbrowser-Portable-4.6.3-x64.zip` (`328.3 MiB`, `KRbrowser.exe 4.6.3.0`, `SHA-256: B67463673839190E042E5946950ED3336B719C5AD211EA5E76E4174A0245CD02`)
+  - `dist/SHA256.txt` и `dist/update-manifest.json` (`KRUPDATE1=true`, `KRSETUP1=true`, `VERSION_PARITY_OK`).
 
 ---
 
