@@ -65,6 +65,7 @@ class KrMedia final : public content::WebContentsObserver,
   std::vector<std::u16string> variants_;
   int completed_ = 0;
   int total_ = 0;
+  int64_t speed_bps_ = 0;
   uint64_t request_ = 0;
   std::string token_;
   std::optional<Item> current_;

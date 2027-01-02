@@ -2,11 +2,11 @@
 
 <img src="app/kr/128.png" alt="KRbrowser Logo" width="88" height="88" />
 
-# KRbrowser 4.6 · Dark Liquid Matte
+# KRbrowser 4.7 · Dark Liquid Matte
 
 **Your Internet. Your Rules.** · **Твой интернет. Твои правила.**
 
-[![Version](https://img.shields.io/badge/Version-4.6.3-D8A95A?style=for-the-badge)](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
+[![Version](https://img.shields.io/badge/Version-4.7.0-D8A95A?style=for-the-badge)](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
 [![Edition](https://img.shields.io/badge/KR%20Translate-Local%20Voice%20%2B%20Subs-3AAFA1?style=for-the-badge)](#-english)
 [![Design](https://img.shields.io/badge/Design-Dark%20Liquid%20Matte-1A1D24?style=for-the-badge)](#-english)
 [![Chromium](https://img.shields.io/badge/Chromium-159.0.8154.107-232730?style=for-the-badge)](https://www.chromium.org/)
@@ -14,7 +14,7 @@
 [![Languages](https://img.shields.io/badge/Languages-EN%20%7C%20RU%20%2B%2050%2B-6E7AF2?style=for-the-badge)](#-english)
 [![License](https://img.shields.io/badge/License-MIT-3AAFA1?style=for-the-badge)](LICENSE)
 
-[**🇬🇧 English**](#-english) · [**🇷🇺 Русский**](#-русский) · [**⚡ Benchmarks**](#-performance-400--450) · [**⬇ Download / Скачать v4.6.3**](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
+[**🇬🇧 English**](#-english) · [**🇷🇺 Русский**](#-русский) · [**⚡ Benchmarks**](#-performance-400--450) · [**⬇ Download / Скачать v4.7.0**](https://github.com/xKubikRubikx/KRbrowser/releases/latest)
 
 <br />
 
@@ -26,20 +26,20 @@
 
 ## 🇬🇧 English
 
-**KRbrowser 4.6** is an independent desktop web browser for Windows x64 by **Kubik Rubik**, built directly on **Chromium 159** (`proprietary_codecs = true`, H.264/AAC/VP9/AV1/Opus) with the native **Dark Liquid Matte** interface, **KR Translate — unified wave capsule with 100% local neural Russian voiceover (`GigaEdge TTS`, Auto / Cloud / On-Device, Male / Female, smart subtitle pre-synthesis + real-time audio fallback on ANY site, local files, live streams, Split View & KR Dock)** alongside **100% local real-time subtitles (`TinyASR AVX2 + OPUS-MT INT8`) and opt-in cloud voiceover**, **KR Dock universal sidebar for web apps with optional automatic link routing** (Telegram, WhatsApp, VK, Discord, ChatGPT, Gemini, Gmail, Yandex Mail & any site on real `WebContents`), adaptive world-matched capsule chrome, 2K NASA planetary worlds, **built-in VPN client (`KRNet`, requires your own server or subscription)**, Zero-RAM native ad blocking (`KRShield`), native anti-fingerprinting, Media Hunter video & audio downloader, **tactile Paper Notebook side panel with local media attachments**, **local offline KR Media Studio (audio/video trimmer & converter)**, Quick Extensions Toggle, adaptive EN/RU localization, and instant 1-click text translation.
+**KRbrowser 4.7** is an independent desktop web browser for Windows x64 by **Kubik Rubik**, built directly on **Chromium 159** (`proprietary_codecs = true`, H.264/AAC/VP9/AV1/Opus) with the native **Dark Liquid Matte** interface, **Media Hunter 2.0** (adaptive multi-connection HTTP downloading up to 4.6× faster on per-socket capped CDNs, parallel HLS/DASH engine with retry/backoff, disk-backed OPFS streaming, ephemeral single-domain session cookies for authorized video downloads, and full Suno/TikTok/VK preservation), **KR Translate — unified wave capsule with 100% local neural Russian voiceover (`GigaEdge TTS`, Auto / Cloud / On-Device, Male / Female, smart subtitle pre-synthesis + real-time audio fallback on ANY site, local files, live streams, Split View & KR Dock)** alongside **100% local real-time subtitles (`TinyASR AVX2 + OPUS-MT INT8`) and opt-in cloud voiceover**, **KR Dock universal sidebar for web apps with optional automatic link routing** (Telegram, WhatsApp, VK, Discord, ChatGPT, Gemini, Gmail, Yandex Mail & any site on real `WebContents`), adaptive world-matched capsule chrome, 2K NASA planetary worlds, **built-in VPN client (`KRNet`, requires your own server or subscription)**, Zero-RAM native ad blocking (`KRShield`), native anti-fingerprinting, **tactile Paper Notebook side panel with local media attachments**, **local offline KR Media Studio (audio/video trimmer & converter)**, Quick Extensions Toggle, adaptive EN/RU localization, and instant 1-click text translation.
 
 Zero Google telemetry, no forced browser accounts, no ads, and no AI clutter in the omnibox — engineered to match and outperform stock Google Chrome on multi-tab memory efficiency, closed-tab memory release, and video CPU usage while keeping 100% of the approved Dark Liquid Matte visuals and security.
 
 ### ⬇ Quick Download
 
-Head to [**Releases → v4.6.3**](https://github.com/xKubikRubikx/KRbrowser/releases/latest) and choose your package:
-- **`KRbrowser-Setup-4.6.3-x64.exe`** *(recommended)* — single-file Windows x64 installer in Dark Liquid Matte style:
+Head to [**Releases → v4.7.0**](https://github.com/xKubikRubikx/KRbrowser/releases/latest) and choose your package:
+- **`KRbrowser-Setup-4.7.0-x64.exe`** *(recommended)* — single-file Windows x64 installer in Dark Liquid Matte style:
   - automatically adapts to your Windows language (Russian on Russian Windows, English on English and all other Windows locales);
   - requires no administrator rights;
   - seamlessly upgrades from `4.6.x` / `4.5.x` / `4.4.0` / `4.3.x` / `4.2.0` / `4.1.x` / `4.0.0` / `3.2.x` while preserving your `Data` profile, passwords, history, bookmarks, speed dial, extensions, and VPN;
   - never hijacks your default browser without permission;
   - supports custom install paths and clean Windows uninstall.
-- **`KRbrowser-Portable-4.6.3-x64.zip`** — portable build with a self-contained `Data` folder next to `KRbrowser.exe`.
+- **`KRbrowser-Portable-4.7.0-x64.zip`** — portable build with a self-contained `Data` folder next to `KRbrowser.exe`.
 
 > [!NOTE]
 > Binaries are not signed with a commercial Authenticode EV certificate (self-signed certificates are intentionally never installed into Windows), so Windows SmartScreen may show an "Unknown publisher" prompt on first launch. Click **More info → Run anyway**. Always verify downloads against [SHA256.txt](https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/SHA256.txt).
@@ -207,7 +207,7 @@ KRbrowser checks the signed GitHub Releases manifest quietly on startup and ever
    ```powershell
    pwsh -NoProfile -ExecutionPolicy Bypass -File native\update-apply.ps1 `
      -InstallDir "C:\Path\To\KRbrowser" `
-     -ZipPath "KRbrowser-Portable-4.6.3-x64.zip" `
+     -ZipPath "KRbrowser-Portable-4.7.0-x64.zip" `
      -ManifestPath "update-manifest.json"
    ```
 
@@ -215,20 +215,20 @@ KRbrowser checks the signed GitHub Releases manifest quietly on startup and ever
 
 ## 🇷🇺 Русский
 
-**KRbrowser 4.6** — самостоятельный настольный браузер для Windows x64 от **Kubik Rubik**, собранный на базе **Chromium 159** (`proprietary_codecs = true`, H.264/AAC/VP9/AV1/Opus) с нативным дизайном **Dark Liquid Matte**, **единым переводчиком видео KR Translate с полностью локальной нейросетевой русской озвучкой (`GigaEdge TTS`, режимы «Авто / Облако / На устройстве», мужской и женский голос, автоматическое переключение «готовые субтитры ↔ распознавание речи» на ЛЮБЫХ сайтах, локальных файлах, стримах, Split View и KR Dock)**, локальными субтитрами (`TinyASR AVX2 + OPUS-MT INT8`) и облачной озвучкой, **нативной боковой панелью веб-приложений KR Dock с опциональной автомаршрутизацией ссылок**, адаптивными вкладками-капсулами, 2K-планетами NASA, **встроенным VPN-клиентом (`KRNet`, требует собственного сервера или подписки)**, Zero-RAM нативным блокировщиком рекламы (`KRShield`), защитой от трекинга, загрузчиком видео и аудио Media Hunter, **тактильным бумажным Блокнотом с локальными медиа-вложениями**, **встроенной оффлайн KR Медиа-студией**, быстрыми тумблерами расширений, адаптивной локализацией (RU/EN) и мгновенным переводом текста.
+**KRbrowser 4.7** — самостоятельный настольный браузер для Windows x64 от **Kubik Rubik**, собранный на базе **Chromium 159** (`proprietary_codecs = true`, H.264/AAC/VP9/AV1/Opus) с нативным дизайном **Dark Liquid Matte**, **Media Hunter 2.0** (адаптивная многопоточная загрузка до 4.6× быстрее на серверах с ограничением на сокет, параллельный HLS/DASH-движок с повторами и потоковой записью на диск через OPFS, одноразовые cookies сессии для авторизованного скачивания видео и полное сохранение Suno/TikTok/VK), **единым переводчиком видео KR Translate с полностью локальной нейросетевой русской озвучкой (`GigaEdge TTS`, режимы «Авто / Облако / На устройстве», мужской и женский голос, автоматическое переключение «готовые субтитры ↔ распознавание речи» на ЛЮБЫХ сайтах, локальных файлах, стримах, Split View и KR Dock)**, локальными субтитрами (`TinyASR AVX2 + OPUS-MT INT8`) и облачной озвучкой, **нативной боковой панелью веб-приложений KR Dock с опциональной автомаршрутизацией ссылок**, адаптивными вкладками-капсулами, 2K-планетами NASA, **встроенным VPN-клиентом (`KRNet`, требует собственного сервера или подписки)**, Zero-RAM нативным блокировщиком рекламы (`KRShield`), защитой от трекинга, **тактильным бумажным Блокнотом с локальными медиа-вложениями**, **встроенной оффлайн KR Медиа-студией**, быстрыми тумблерами расширений, адаптивной локализацией (RU/EN) и мгновенным переводом текста.
 
 Никакой телеметрии Google, навязанных аккаунтов, рекламы и «ИИ-помощников» в адресной строке — браузер оптимизирован по памяти, запуску, CPU/GPU и диску, догнав и во многих сценариях обогнав обычный Google Chrome при полном сохранении дизайна Dark Liquid Matte и всех функций.
 
 ### ⬇ Быстрая установка
 
-Перейди в [**Releases → v4.6.3**](https://github.com/xKubikRubikx/KRbrowser/releases/latest) и выбери нужный вариант:
-- **`KRbrowser-Setup-4.6.3-x64.exe`** *(рекомендуется)* — однофайловый установщик Windows x64 в стиле Dark Liquid Matte:
+Перейди в [**Releases → v4.7.0**](https://github.com/xKubikRubikx/KRbrowser/releases/latest) и выбери нужный вариант:
+- **`KRbrowser-Setup-4.7.0-x64.exe`** *(рекомендуется)* — однофайловый установщик Windows x64 в стиле Dark Liquid Matte:
   - автоматически подстраивается под язык Windows (русский для русскоязычной Windows, английский для английской и остальных языков);
   - не требует прав администратора;
   - обновляет версию `4.6.x` / `4.5.x` / `4.4.0` / `4.3.x` / `4.2.0` / `4.1.x` / `4.0.0` / `3.2.x` поверх с полным сохранением профиля `Data`, паролей, истории, закладок, табло, расширений и VPN;
   - не меняет браузер по умолчанию без твоего согласия;
   - поддерживает выбор папки и чистое удаление через Windows.
-- **`KRbrowser-Portable-4.6.3-x64.zip`** — портативная версия (профиль хранится рядом в папке `Data`).
+- **`KRbrowser-Portable-4.7.0-x64.zip`** — портативная версия (профиль хранится рядом в папке `Data`).
 
 > [!NOTE]
 > При первом запуске Windows SmartScreen может показать «Неизвестный издатель», так как сборка не подписана платным коммерческим EV-сертификатом Windows (самоподписанные сертификаты в систему намеренно не ставятся). Нажми **«Подробнее» → «Выполнить в любом случае»**. Проверить подлинность файлов всегда можно по [SHA256.txt](https://github.com/xKubikRubikx/KRbrowser/releases/latest/download/SHA256.txt).

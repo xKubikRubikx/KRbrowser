@@ -268,8 +268,7 @@ void KrMedia::ResourceLoadComplete(content::RenderFrameHost* frame,
   }
 
   if (is_fragment_path ||
-      (stream.empty() && is_audio && info.http_status_code == 200 &&
-       raw_bytes > 0 && raw_bytes < 32768)) {
+      (stream.empty() && is_audio && raw_bytes > 0 && raw_bytes < 32768)) {
     return;
   }
 
@@ -384,6 +383,7 @@ void KrMedia::CancelStream() {
   variants_.clear();
   state_.clear();
   completed_ = total_ = 0;
+  speed_bps_ = 0;
   changed_.Notify();
 }
 
@@ -438,6 +438,7 @@ void KrMedia::StreamReply(uint64_t request, base::Value result) {
   if (data) {
     completed_ = data->FindInt("done").value_or(0);
     total_ = data->FindInt("total").value_or(0);
+    speed_bps_ = static_cast<int64_t>(data->FindDouble("bps").value_or(0.0));
     if (state_ == "ready") {
       variants_.clear();
       if (const auto* labels = data->FindList("labels")) {
@@ -470,9 +471,18 @@ std::u16string KrMedia::Status(bool ru) const {
     return ru ? u"Чтение списка потоков…" : u"Reading streams…";
   }
   if (state_ == "saving") {
-    return (ru ? u"Фрагменты  " : u"Segments  ") +
-           base::NumberToString16(completed_) + u" / " +
-           base::NumberToString16(total_);
+    std::u16string s = (ru ? u"Фрагменты  " : u"Segments  ") +
+                       base::NumberToString16(completed_) + u" / " +
+                       base::NumberToString16(total_);
+    if (speed_bps_ >= 1024 * 1024) {
+      const int64_t tenths = (speed_bps_ * 10) / (1024 * 1024);
+      s += u" · " + base::NumberToString16(tenths / 10) + u"." +
+           base::NumberToString16(tenths % 10) + (ru ? u" МБ/с" : u" MB/s");
+    } else if (speed_bps_ >= 1024) {
+      s += u" · " + base::NumberToString16(speed_bps_ / 1024) +
+           (ru ? u" КБ/с" : u" KB/s");
+    }
+    return s;
   }
   if (state_ == "ready") {
     return ru ? u"Выбери качество или дорожку" : u"Choose quality or track";

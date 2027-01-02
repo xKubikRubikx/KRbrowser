@@ -9,6 +9,25 @@ function edit(name,changes){
  }
  fs.writeFileSync(file,data)
 }
+edit('chrome/browser/ui/views/location_bar/location_bar_view.cc',[
+ [`  const float radius = static_cast<float>(size.height()) * 0.5f;
+  return CreateBackgroundFromPainter(
+      std::make_unique<KrSingularityGlassPainter>(
+          background_color, stroke_color, radius));`,
+  `  // Respect non-SrcOver blend modes (e.g. OmniboxPopupViewViews uses SkBlendMode::kClear
+  // to punch a transparent cutout over the typed omnibox text when suggestions open).
+  if (blend_mode != SkBlendMode::kSrcOver ||
+      (background_color == SK_ColorTRANSPARENT && stroke_color == SK_ColorTRANSPARENT)) {
+    const int radius = ComputeBorderRadius(size);
+    return CreateBackgroundFromPainter(
+        views::Painter::CreateSolidRoundRectPainter(
+            background_color, radius, gfx::Insets(), blend_mode, antialias));
+  }
+  const float radius = static_cast<float>(size.height()) * 0.5f;
+  return CreateBackgroundFromPainter(
+      std::make_unique<KrSingularityGlassPainter>(
+          background_color, stroke_color, radius));`]
+])
 edit('chrome/browser/ui/omnibox/ai_mode_page_action_controller.cc',[
  ['  if (!profile->GetPrefs()->GetBoolean(omnibox::kShowAiModeOmniboxButton)) {',
   '  if (profile->GetPrefs() || !profile->GetPrefs()->GetBoolean(omnibox::kShowAiModeOmniboxButton)) {']

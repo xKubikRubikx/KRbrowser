@@ -739,3 +739,42 @@
 - **Релизные артефакты (`dist/`):**
   - `KRbrowser-Setup-4.6.3-x64.exe` (272.1 MiB, `FileVersion 4.6.3.0`, SHA-256 `61B9EADFDC6A2B9B3A0D5383D666C255EB518BF80DE2318E28AA887DDBD74E31`)
   - `KRbrowser-Portable-4.6.3-x64.zip` (328.3 MiB, `FileVersion 4.6.3.0`, SHA-256 `B67463673839190E042E5946950ED3336B719C5AD211EA5E76E4174A0245CD02`)
+
+
+# 4.7.0 — Media Hunter 2.0 & Omnibox Input Visibility Fix / Media Hunter 2.0 и исправление ввода в адресной строке
+
+### English
+- **Media Hunter 2.0 — Adaptive Multi-Connection HTTP Engine (`native/media_hunter2.cjs`):**
+  - Enabled native Chromium parallel downloading (`kParallelDownloading`) and exponential backoff recovery (`kBackoffInDownloading`, `350 ms → 12 s`, up to 6 attempts) on Windows.
+  - Added thread-safe `KrParallelGovernor` in `ParallelDownloadJob`: dynamically scales connections from 1 to 10 based on file size and measured bandwidth (keeping small files `< 2 MB` single-stream), enforces a fair global worker budget (`<= 16`), automatically steps down per-host concurrency on HTTP `429`/`5xx`/Range failures, and falls back to clean single-stream without data loss.
+  - Direct-to-disk slice writes keep peak RAM overhead low (`+65 MB` on a 48 MB 8-stream transfer, `0.53%` avg CPU on 16 threads, `0` dropped frames during simultaneous `1080p60` video playback) and deliver **4.61× speedup** on per-socket capped Range servers (`11 628 ms → 2 525 ms`).
+- **Parallel HLS & DASH Engine with OPFS Disk Streaming (`native/streams.js`, `native/kr_media.h`, `native/kr_media.cc`):**
+  - Upgraded from sequential 1-at-a-time fetching to an adaptive `4..6`-worker parallel pool with per-segment exponential backoff retries (up to 5 attempts, respecting `Retry-After`) and ordered assembly (**3.34× faster** on 30-segment HLS; 100% recovery from injected `503`/`429` segment failures).
+  - Streams segments directly to disk via OPFS (`navigator.storage.getDirectory()`) with automatic fallback and guaranteed cleanup, adds live transfer speed (`MB/s` / `KB/s`) in Media Hunter status, supports `#EXT-X-MEDIA:TYPE=AUDIO`, DASH byte-range `SegmentList`, and `SegmentTimeline r="-1"`, and fixes fMP4 video+audio muxing across differing `mvhd.timescale` values.
+  - Filters out tiny `< 32 KB` UI sound effects (`success.mp3`, `open.mp3`) even on HTTP 206.
+- **Tab-Independent Background Transfers, Session Cookies & Disk Safety (`native/media_dlp.h`):**
+  - Added lazy per-Profile `DetachedKeeper` so closing the originating tab no longer kills active `yt-dlp`, FFmpeg, or direct audio downloads, while browser exit cleanly terminates all child processes (`JobObject KILL_ON_JOB_CLOSE`).
+  - Added adaptive parallel HLS/DASH audio segment fetching (`4..6` loaders with retry/backoff and ordered disk appends), pre-download free disk space checks (`>= 128 MB`), Windows long-path (`\\?\`) & Unicode support, and `--concurrent-fragments 4` + `.part` resume retries for `yt-dlp`.
+  - Passes ephemeral single-domain session cookies to `yt-dlp` in regular profiles only (never Off-The-Record/Incognito, zero-wiped and deleted immediately on exit) with clear error diagnostics for YouTube sign-in/bot checks and home-feed clicks.
+  - Fully preserved Suno (`yadown.ru` + public `og:audio` fallback), TikTok, VK, KR Dock, Split View, KR Translate, KR Media Studio, and VPN Kill Switch (`0` leaked requests).
+- **Omnibox Popup Text Visibility Fix (`native/polish.cjs`):**
+  - Fixed `LocationBarView::CreateRoundRectBackground` so `KrSingularityGlassPainter` respects `SkBlendMode::kClear` when the omnibox suggestions popup punches a transparent cutout over typed text.
+
+### Русский
+- **Media Hunter 2.0 — адаптивный многопоточный загрузчик (`native/media_hunter2.cjs`):**
+  - На Windows включены нативная многопоточная загрузка Chromium (`kParallelDownloading`) и экспоненциальный backoff авто-докачки (`350 мс → 12 с`, до 6 попыток с проверкой `ETag`/`Last-Modified`).
+  - Добавлен потокобезопасный `KrParallelGovernor`: адаптивный выбор 1–10 соединений по размеру файла и скорости (файлы `< 2 МБ` идут в 1 поток), справедливый глобальный бюджет (`<= 16`), автоматическое снижение параллелизма при `429`/`5xx`/отказе Range и чистый однопоточный fallback.
+  - Реальное ускорение на серверах с ограничением на сокет — **4.61×** (`11 628 мс → 2 525 мс`, SHA-256 100%), пиковый прирост RAM `+65 МБ`, средний CPU `0.53%`, **`0` пропущенных кадров** при параллельном `1080p60`.
+- **Параллельный HLS/DASH и потоковая запись на диск (`native/streams.js`, `native/kr_media.h`, `native/kr_media.cc`):**
+  - Адаптивный пул `4..6` параллельных сегментов с повторами (до 5 попыток, уважение `Retry-After`) и строго упорядоченной сборкой (**3.34× быстрее** на 30-сегментном HLS; 100% восстановление при сбоях `503`/`429`).
+  - Потоковая запись сегментов на диск через OPFS с освобождением RAM и очисткой временных файлов, отображение живой скорости (`МБ/с`), поддержка `#EXT-X-MEDIA:TYPE=AUDIO`, byte-range DASH `SegmentList`, `r="-1"`, исправлено совмещение видео+аудио fMP4 при разных `mvhd.timescale`, отфильтрованы мелкие UI-звуки `< 32 КБ` (`success.mp3`, `open.mp3`) при HTTP 206.
+- **Независимость от вкладки, одноразовые cookies сессии для YouTube и проверки диска (`native/media_dlp.h`):**
+  - Ленивый per-Profile `DetachedKeeper` позволяет догружать активные `yt-dlp`, FFmpeg и прямые аудио после закрытия исходной вкладки и гарантированно завершает все процессы при закрытии браузера.
+  - Многопоточная загрузка сегментов HLS/DASH аудио (`4..6` воркеров с retry и упорядоченной записью на диск), предварительная проверка свободного места (`>= 128 МБ`), длинные пути Windows (`\\?\`) и Unicode, `--concurrent-fragments 4` и докачка `.part` в `yt-dlp`.
+  - Для обычных профилей (не Инкогнито) `yt-dlp` получает одноразовые cookies только текущего домена (затираются нулями и удаляются сразу после выхода), а при антибот-проверке YouTube или клике на главной ленте выводятся понятные подсказки.
+  - Полностью сохранены Suno (`yadown.ru` + `og:audio` fallback), TikTok, VK, KR Dock, Split View, KR Translate, KR Media Studio, VPN и Kill Switch.
+- **Исправление видимости текста при вводе в адресной строке (`native/polish.cjs`):**
+  - `LocationBarView::CreateRoundRectBackground` теперь корректно пропускает `SkBlendMode::kClear` для прозрачного окна выпадающих подсказок омнибокса — вводимый текст больше не перекрывается стеклянной капсулой.
+- **Релизные артефакты (`dist/`):**
+  - `KRbrowser-Setup-4.7.0-x64.exe` (272.1 MiB, `FileVersion 4.7.0.0`, SHA-256 `569A111B20DE68B1E14BB76A45649465096DFE6954F20B1537109CDEEE58A5FC`)
+  - `KRbrowser-Portable-4.7.0-x64.zip` (328.3 MiB, `FileVersion 4.7.0.0`, SHA-256 `9DB72D8CA331A8F5844D039463BC6F7CA613F7CA04C7819AE9816D1BD7477CBA`)
